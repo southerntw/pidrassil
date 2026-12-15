@@ -307,8 +307,11 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 /* chat: message actions, copy buttons, the new-messages pill, the title editor */
 .m{position:relative}
 .macts{position:absolute;top:-12px;right:6px;display:none;gap:2px;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:2px;box-shadow:var(--sh);z-index:2}
-.m:hover>.macts{display:flex}
-.m.user>.macts{right:auto;left:-6px}
+.m:hover>.macts,.uwrap:hover>.macts{display:flex}
+/* a user message scrolls when long, which would clip its actions, so they sit on a wrapper around it */
+.uwrap{align-self:flex-end;max-width:78%;position:relative;display:flex;flex-direction:column;align-items:flex-end}
+.uwrap>.m.user{max-width:100%}
+.uwrap>.macts{right:auto;left:-6px}
 .macts button{padding:2px 8px;border-radius:6px;font-size:11.5px;color:var(--dim)}.macts button:hover{background:var(--side);color:var(--ink)}
 .m.say pre{position:relative}
 .m.say pre .cpy{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:6px;font:11px var(--sans);color:#c9c6ba;background:rgba(255,255,255,.08);opacity:0;transition:opacity .1s}
@@ -978,7 +981,7 @@ function chatHTML() {
     if (!isTool(e)) {
       if (e.k === 'user') {
         const acts = `<div class="macts"><button type="button" data-act="fork" data-id="${esc(e.id)}" data-n="${nUser}" title="Start a new chat from here, with this message ready to edit">Fork from here</button><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div>`;
-        out += (e.txt || !e.img ? `<div class="m user">${acts}${esc(e.txt)}</div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
+        out += (e.txt || !e.img ? `<div class="uwrap">${acts}<div class="m user">${esc(e.txt)}</div></div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
       }
       else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>`;
