@@ -74,11 +74,32 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
 - Attach images with the paperclip, by pasting, or by dropping them on the chat. Images over 2000 px or 4.5 MB
   are scaled down in the browser before they are sent. Unsent text and images are kept per chat until reload.
 - Sessions driven by a pi running in a terminal are followed read-only as their file changes.
+- Mouse-free: everything is in a command palette (Ctrl+K) and most of it has a shortcut; `?` shows them all.
+  Ctrl+P jumps to any chat on any machine (recent first). Ctrl+E flips to the previous chat; hold Ctrl and tap E
+  to walk further back. Ctrl+J goes to the next chat that needs you, Alt+↑/↓ steps through the sidebar, and
+  Ctrl+Shift+E puts the keyboard in the chat list (arrows, Enter, N new chat, P pin, Del delete, F2 rename).
+  Esc leaves the message box so single keys work: `1`–`9` / `Y` `N` answer the agent's questions, `I` or `/` come back.
+- Chats get a title generated after their first reply (`PIDRASSIL_AUTO_TITLE=0` turns that off), and can be renamed
+  (F2, or click the title) or re-titled (the wand button, or `/title`).
+- Deleting a chat stops its pi and moves its session file and canvas pages to `~/.local/share/pidrassil/trash`;
+  Undo (Ctrl+Z) puts them back. The trash is emptied after 30 days.
+- Message box: `/` lists commands (`/model`, `/think`, `/rename`, `/fork`, `/compact`, `/export`, ...; anything else,
+  like `/skill:name`, goes to pi as typed), `@` completes file paths from the chat's folder (on the remote, for remote
+  workspaces), ↑ recalls your earlier messages. While the agent works, Enter queues a message for when it is done and
+  Alt+Enter steers it now; queued messages show above the box and can be taken back to edit. Esc twice stops the agent.
+- Fork from any of your messages (hover it, or `/fork` for the last one): a new chat with everything before it, and
+  that message in the box to edit. Pin chats to the top of their folder; a dot marks chats that changed since you
+  last looked; a context meter next to the model compacts on click. Copy buttons on replies and code blocks;
+  export a chat as Markdown.
+- Browser notifications when a chat finishes or needs you while the tab is in the background, and a `(n)` count in the
+  tab title. Browsers only allow them over https or on localhost (use `tailscale serve`); the desktop app sends its own.
 - Extension dialogs (confirm, select, input) are forwarded to the UI.
 
 ## Known gaps
 
 - Do not send a message to a chat that is also open in a terminal pi: both would write the same session file.
+  Renaming, titling and forking such a chat start a keeper pi for it too.
+- Pins, drafts, recent chats and what you have seen are kept per browser (localStorage), not on the keeper.
 - A keeper already running on another machine is not replaced when `keeper.mjs` changes; stop it there to update.
 - The keeper forgets live state on restart (chats reload from their session files).
 - No file or diff views, no canvas annotations, no session branching, no thinking display.

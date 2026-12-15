@@ -263,6 +263,72 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 #dlg .row{display:flex;justify-content:flex-end;gap:8px}
 #lb{position:fixed;inset:0;z-index:98;background:rgba(34,38,31,.72);display:none;place-items:center;cursor:zoom-out}
 #lb img{max-width:90vw;max-height:88vh;border-radius:12px;box-shadow:var(--sh2);background:var(--surface)}
+#toast .tbtn{margin-left:12px;padding:2px 10px;border-radius:6px;background:rgba(255,255,255,.16);color:#fff;font-weight:500}#toast .tbtn:hover{background:rgba(255,255,255,.28)}
+kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
+
+/* keyboard: command palette and chat switcher, the Ctrl+E ring, the shortcut sheet */
+#pal,#help{position:fixed;inset:0;z-index:99;background:rgba(34,38,31,.28);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
+.pbox{width:min(620px,92vw);background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh2);display:flex;flex-direction:column;max-height:70vh;overflow:hidden}
+.pbox>input{border:0;border-bottom:1px solid var(--line);padding:14px 18px;font-size:15px;outline:0;background:transparent}
+#plist{padding:6px}
+.prow2{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;font-size:13.5px;min-width:0}
+.prow2.kb{background:var(--side)}
+.prow2 .pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow2 small{color:var(--faint);font:11.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.prow2 .dot{margin:0 1px}
+.phead{margin:8px 10px 2px;font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.pfoot{border-top:1px solid var(--line);padding:7px 14px;font-size:11.5px;color:var(--faint);display:flex;gap:14px;flex-wrap:wrap}
+.pempty{padding:14px;color:var(--dim);font-size:13px}
+#cyc{position:fixed;left:50%;top:22vh;transform:translateX(-50%);z-index:99;width:min(460px,90vw);background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh2);padding:6px}
+#cyc .phead{margin:6px 10px 4px}
+.hbox{width:min(720px,94vw);background:var(--surface);border-radius:16px;box-shadow:var(--sh2);padding:20px 24px;max-height:76vh;overflow:auto}
+.hbox h4{margin:0 0 12px;font:600 20px var(--serif)}
+.hcols{columns:2 300px;column-gap:28px}
+.hgrp{break-inside:avoid;margin-bottom:14px}
+.hgrp h5{margin:0 0 4px;font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.hrow{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.hrow span:last-child{display:flex;gap:3px;flex:none}
+
+/* sidebar: keyboard focus, pins, unread, row actions */
+#side [data-nav]:focus{outline:0;box-shadow:inset 0 0 0 2px rgba(47,107,58,.45)}
+.srow .pin{color:var(--gold);flex:none;display:grid}
+.srow .sacts{display:none;gap:2px;flex:none}
+.srow:hover .sacts,.srow:focus .sacts{display:flex}.srow:hover>small,.srow:focus>small{display:none}
+.srow .sacts button{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--faint)}
+.srow .sacts button:hover{background:var(--surface);color:var(--ink)}.srow .sacts button.del:hover{color:var(--bad)}
+.dot.unread{background:var(--navy);width:6px;height:6px}
+.srow.unread span{font-weight:600}
+
+/* chat: message actions, copy buttons, the new-messages pill, the title editor */
+.m{position:relative}
+.macts{position:absolute;top:-12px;right:6px;display:none;gap:2px;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:2px;box-shadow:var(--sh);z-index:2}
+.m:hover>.macts{display:flex}
+.m.user>.macts{right:auto;left:-6px}
+.macts button{padding:2px 8px;border-radius:6px;font-size:11.5px;color:var(--dim)}.macts button:hover{background:var(--side);color:var(--ink)}
+.m.say pre{position:relative}
+.m.say pre .cpy{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:6px;font:11px var(--sans);color:#c9c6ba;background:rgba(255,255,255,.08);opacity:0;transition:opacity .1s}
+.m.say pre:hover .cpy{opacity:1}.m.say pre .cpy:hover{background:rgba(255,255,255,.18);color:#fff}
+.ask .btns kbd{margin-left:6px;background:transparent;color:inherit;opacity:.6;border-color:currentColor}
+#chat:focus{outline:0}
+.composer{position:relative}
+.newpill{position:absolute;left:50%;top:-44px;transform:translateX(-50%);z-index:5;padding:6px 14px;border-radius:999px;background:var(--ink);color:#fff;font-size:12.5px;box-shadow:var(--sh2);display:flex;align-items:center;gap:6px}
+.head input.rn{flex:0 1 420px;min-width:120px;font:600 15px var(--sans);padding:4px 8px;border:1px solid var(--forest);border-radius:8px;outline:0;background:var(--surface)}
+.head h2.rnable{cursor:text}
+
+/* composer: slash commands and @ files, queued messages, context meter */
+.cpop{position:absolute;left:6px;right:6px;bottom:calc(100% + 8px);background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh2);z-index:41;max-height:min(320px,50vh);padding:5px}
+.cpop .prow2{padding:5px 9px;font-size:13px}
+.cpop .prow2 b{font:500 12.5px var(--mono)}
+.queue{padding:10px 14px 0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--dim)}
+.queue .q{display:flex;gap:8px;align-items:center;min-width:0}
+.queue .q span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.queue .q b{font:500 10.5px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--gold);flex:none}
+.queue button{font-size:12px;color:var(--forest);flex:none}
+.ctx{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:8px;font:11px var(--mono);color:var(--faint)}
+.ctx:hover{background:var(--hover);color:var(--ink)}
+.ctx i{display:block;width:38px;height:5px;border-radius:5px;background:var(--side);overflow:hidden;position:relative;border:1px solid var(--line)}
+.ctx i::after{content:"";position:absolute;inset:0;width:var(--p);background:var(--leaf)}
+.ctx.warm i::after{background:var(--gold)}.ctx.hot i::after{background:var(--bad)}.ctx.hot{color:var(--bad)}
 
 /* login */
 #login{position:fixed;inset:0;z-index:120;background:var(--bg);display:grid;grid-template-columns:1.05fr 1fr}
@@ -301,19 +367,23 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
     <div class="sb-top" data-drag><div class="brand"><img class="mark px" alt=""><b>pidrassil</b></div><div class="sb-acts"><button class="icon-btn" data-act="addmachine" title="Add machine" id="addm"></button><button class="icon-btn" data-act="left" title="Hide sidebar (Ctrl+B)" id="hideleft"></button></div></div>
     <button class="newchat" data-act="newhere" id="newchat"></button>
     <div class="search" id="search"><input id="q" placeholder="Search chats" autocomplete="off" spellcheck="false"></div>
-    <div id="side" class="scroll" style="flex:1;padding-bottom:10px"></div>
+    <div id="side" class="scroll" style="flex:1;padding-bottom:10px" aria-label="Chats"></div>
     <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
   </aside>
-  <main><div id="head" class="head" data-drag></div><div id="chat" class="scroll"></div>
-    <form id="composer" class="composer"><div class="cbox">
+  <main><div id="head" class="head" data-drag></div><div id="chat" class="scroll" tabindex="-1"></div>
+    <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button><div class="cbox">
       <div id="mpop" class="mpop" hidden></div>
+      <div id="cpop" class="cpop scroll" hidden></div>
+      <div id="queue" class="queue" hidden></div>
       <div id="atts" class="atts" hidden></div>
       <textarea id="msg" placeholder="Pick a chat first" disabled></textarea>
       <div class="cbar" id="cbar"></div>
     </div><input type="file" id="file" accept="image/*" multiple hidden><div class="hint" id="hint"></div></form></main>
-  <section class="rp"><div class="rz" data-rz="r" title="Drag to resize · double-click to reset"></div><div id="tabs" class="tabs" data-drag></div><div id="panel"></div></section>
+  <section class="rp"><div class="rz" data-rz="r" title="Drag to resize · double-click to reset"></div><div id="tabs" class="tabs" data-drag></div><div id="panel" tabindex="-1" style="outline:0"></div></section>
 </div>
 <div id="toast"></div><div id="lb"></div>
+<div id="pal" hidden><div class="pbox"><input id="pq" autocomplete="off" spellcheck="false"><div id="plist" class="scroll"></div><div class="pfoot" id="pfoot"></div></div></div>
+<div id="help" hidden></div><div id="cyc" hidden></div>
 <div id="dlg"><form><h4>Add a machine</h4>
   <p class="dim">Any machine you can <span class="mono">ssh</span> into from this one, such as <span class="mono">xcamp@aicenter</span>.</p>
   <input id="dest" placeholder="devbox, or user@devbox" autocomplete="off" spellcheck="false">
@@ -363,6 +433,10 @@ const ICO = {
   down: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>',
   spark: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/></svg>',
+  pin: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z"/></svg>',
+  pinO: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z"/></svg>',
+  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  wand: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 15 9M14 4v2M19 9h2M18 5l1.5-1.5M12 7l5 5"/></svg>',
 };
 
 /* ---------- the pixel Yggdrasil: brand mark and login illustration ---------- */
@@ -549,7 +623,7 @@ async function pollAll() {
     machines = list.map(x => Object.assign(machines.find(m => m.key === x.key) || {tree: null, ms: null}, x, {link: x.status, base: x.kind === 'agent' ? '/m/' + encodeURIComponent(x.key) : '', tq: x.kind === 'workspace' ? '?host=' + encodeURIComponent(x.name) : ''}));
   } catch (e) { if (locked) return; machines.forEach(m => { m.link = 'offline'; m.err = e.message; }); }
   await Promise.all(machines.map(pollMachine));
-  drawSide();
+  watchChats(); drawSide();
 }
 
 /* ---------- login: shown when there is no token, or the keeper rejects it ---------- */
@@ -675,7 +749,9 @@ async function setModel(body, label) {
 
 /* ---------- image attachments: picked, pasted or dropped; scaled down before they travel ---------- */
 let att = [];            // {name, mimeType, data (base64), url} waiting for the next message
-const drafts = {};       // unsent text and images per chat
+// unsent text and images per chat. The text survives a reload; images only live until then.
+const drafts = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('pidrassil.drafts') || '{}')).map(([k, text]) => [k, {text, att: []}]));
+const saveDrafts = () => { if (st.id) drafts[chatKey()] = {text: $('#msg').value, att}; localStorage.setItem('pidrassil.drafts', JSON.stringify(Object.fromEntries(Object.entries(drafts).filter(([, d]) => d.text?.trim()).map(([k, d]) => [k, d.text])))); };
 async function readImage(file) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error(`${file.name || 'That file'} is not an image this browser can read.`);
@@ -711,26 +787,38 @@ function drawSide() {
   $('#avatar').textContent = (local?.host || local?.name || '·')[0];
   $('#newchat').disabled = !newTarget(); $('#newchat').title = newTarget() ? `New chat in ${newTarget().label}` : 'Open a folder on a machine first';
   if (!machines.length) { $('#side').innerHTML = `<div class="dim" style="padding:14px;font-size:13px">${TOKEN ? 'Connecting to the keeper…' : ''}</div>`; return; }
-  const q = st.q.toLowerCase();
+  const q = st.q.toLowerCase(), focusNav = document.activeElement?.closest?.('#side [data-nav]')?.dataset.nav;
   $('#side').innerHTML = machines.map(m => {
     const hc = st.col['m:' + m.key] && !q, mi = esc(m.key);
     const meta = m.status === 'online' ? (m.ms != null ? m.ms + 'ms' : 'online') : m.status;
-    let out = `<div class="mach ${m.status === 'offline' ? 'off' : ''}"><div class="hostrow" data-act="fold" data-k="m:${mi}" title="${esc(m.key ? 'over ssh: ' + m.key : 'this keeper')}"><i class="dot ${m.status}"></i>${esc(m.key ? m.name : m.host || m.name)}${m.kind === 'agent' ? '<span class="tag" title="pi runs on that machine, with its own skills and keys">pi there</span>' : ''}${!m.key ? '<span class="tag">this keeper</span>' : ''}<small>${esc(meta)}</small>${m.key ? `<button class="rm" data-act="rm" data-m="${mi}" title="Remove this machine">×</button>` : ''}</div>`
+    let out = `<div class="mach ${m.status === 'offline' ? 'off' : ''}"><div class="hostrow" data-act="fold" data-k="m:${mi}" data-nav="m:${mi}" tabindex="-1" title="${esc(m.key ? 'over ssh: ' + m.key : 'this keeper')}"><i class="dot ${m.status}"></i>${esc(m.key ? m.name : m.host || m.name)}${m.kind === 'agent' ? '<span class="tag" title="pi runs on that machine, with its own skills and keys">pi there</span>' : ''}${!m.key ? '<span class="tag">this keeper</span>' : ''}<small>${esc(meta)}</small>${m.key ? `<button class="rm" data-act="rm" data-m="${mi}" title="Remove this machine">×</button>` : ''}</div>`
       + (m.status !== 'online' && m.err ? `<div class="herr">${esc(m.err)}${m.auth ? `<br><button class="btn" data-act="pw" data-m="${mi}">Enter password</button>` : ''}</div>` : '');
     if (!hc) {
       out += (m.tree || []).map(p => {
-        const k = m.key + '|' + p.cwd, c = st.col[k] && !q, n = st.more[k] || q ? 999 : 6;
-        const chats = q ? p.chats.filter(x => x.title.toLowerCase().includes(q)) : p.chats;
-        if (q && !chats.length) return '';
+        const k = m.key + '|' + p.cwd, c = st.col[k] && !q;
+        const found = q ? p.chats.filter(x => x.title.toLowerCase().includes(q)) : p.chats;
+        if (q && !found.length) return '';
+        // pinned chats stay at the top of their folder and are never hidden under "older"
+        const pinned = found.filter(x => pins.has(ckey(m.key, x.id))), chats = [...pinned, ...found.filter(x => !pins.has(ckey(m.key, x.id)))];
+        const n = st.more[k] || q ? 999 : Math.max(6, pinned.length);
         const top = ['needs-you', 'running'].find(s => p.chats.some(x => x.status === s));
-        return `<div class="prow${c ? ' folded' : ''}" data-act="fold" data-k="${esc(k)}" title="${esc(p.label || p.cwd)}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${c && top ? `<i class="dot ${top}"></i>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here">${ICO.plus}</button></div>`
-          + (c ? '' : chats.slice(0, n).map(x => `<div class="srow${m.key === st.m && x.id === st.id ? ' on' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" title="${esc(x.title)}"><span>${esc(x.title)}</span>${['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : `<small>${ago(x.mtime)}</small>`}</div>`).join('')
-            + (chats.length > n ? `<div class="srow dim" data-act="more" data-k="${esc(k)}">${chats.length - n} older…</div>` : ''));
+        const row = x => {
+          const key = ckey(m.key, x.id), on = key === chatKey(), pin = pins.has(key), un = !on && isUnread(key, x);
+          return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(p.cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title)}">`
+            + (pin ? `<i class="pin" title="Pinned">${ICO.pin}</i>` : '') + `<span>${esc(x.title)}</span>`
+            + (['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : `<small>${ago(x.mtime)}</small>`)
+            + `<span class="sacts"><button type="button" data-act="pinchat" data-m="${mi}" data-id="${esc(x.id)}" title="${pin ? 'Unpin' : 'Pin'} (P)">${pin ? ICO.pin : ICO.pinO}</button><button type="button" class="del" data-act="delchat" data-m="${mi}" data-id="${esc(x.id)}" title="Delete (Del)">${ICO.trash}</button></span></div>`;
+        };
+        return `<div class="prow${c ? ' folded' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${c && top ? `<i class="dot ${top}"></i>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
+          + (c ? '' : chats.slice(0, n).map(row).join('')
+            + (chats.length > n ? `<div class="srow dim" data-act="more" data-k="${esc(k)}" data-nav="o:${esc(k)}" tabindex="-1">${chats.length - n} older…</div>` : ''));
       }).join('');
-      if (!q) out += `<div class="prow" data-act="openfolder" data-m="${mi}">${ICO.plus}<span>Open folder…</span></div>`;
+      if (!q) out += `<div class="prow" data-act="openfolder" data-m="${mi}" data-nav="f:${mi}" tabindex="-1">${ICO.plus}<span>Open folder…</span></div>`;
     }
     return out + `</div>`;
   }).join('');
+  // the list is redrawn every few seconds; keep the keyboard where it was
+  if (focusNav) $(`#side [data-nav="${CSS.escape(focusNav)}"]`)?.focus({preventScroll: true});
 }
 // "New chat" opens in the folder of the chat you are in, else the most recent folder on this keeper
 function newTarget() {
@@ -790,7 +878,7 @@ function summary(g) {
 const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 function md(src) {
   return src.split('```').map((part, i) => {
-    if (i % 2) return `<pre><code>${esc(part.replace(/^[\w+-]*\n/, ''))}</code></pre>`;
+    if (i % 2) return `<pre><button type="button" class="cpy" data-act="copycode" title="Copy">Copy</button><code>${esc(part.replace(/^[\w+-]*\n/, ''))}</code></pre>`;
     const out = []; let list = null, tbl = null, para = [];
     const flush = () => {
       if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`);
@@ -818,17 +906,21 @@ function chatHTML() {
   const line = e => `<div class="tl${e.err ? ' err' : ''}${st.sel === e.id ? ' sel' : ''}" data-act="node" data-id="${esc(e.id)}">${badge(e)}<b>${esc(e.tool)}</b><span class="mono">${esc(e.arg)}</span><em>${dur(e.ms)}</em></div>`
     + (e.nested || []).map(c => `<div class="tl sub${c.err ? ' err' : ''}" data-act="node" data-id="${esc(e.id)}">${badge({k: 'tool', tool: c.tool, err: c.err})}<b>${esc(c.tool)}</b><span class="mono">${esc(c.arg)}</span><em>${dur(c.ms)}</em></div>`).join('')
     + (e.img ? `<div class="thumbs">${shots(e)}</div>` : '');
-  let out = '', i = 0, afterUser = true;
+  let out = '', i = 0, afterUser = true, nUser = 0;
+  const kb = (k, n) => n < 9 ? `<kbd>${k}</kbd>` : '';
   while (i < items.length) {
     const e = items[i];
     if (!isTool(e)) {
-      if (e.k === 'user') { out += (e.txt || !e.img ? `<div class="m user">${esc(e.txt)}</div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; }
-      else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
+      if (e.k === 'user') {
+        const acts = `<div class="macts"><button type="button" data-act="fork" data-id="${esc(e.id)}" data-n="${nUser}" title="Start a new chat from here, with this message ready to edit">Fork from here</button><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div>`;
+        out += (e.txt || !e.img ? `<div class="m user">${acts}${esc(e.txt)}</div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
+      }
+      else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>`;
       else if (e.k === 'ask') out += `<div class="ask"><h4>${ICO.ask}${esc(e.title || 'The agent needs an answer')}</h4>${e.message ? `<div class="msgtxt">${esc(e.message)}</div>` : ''}` + (e.res ? `<div class="res">${esc(e.res)}</div>`
-        : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No</button></div>`
-        : e.method === 'select' ? `<div class="btns">${(e.options || []).map((o, k) => `<button class="btn${k ? '' : ' go'}" data-act="ans" data-rid="${esc(e.rid)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}<button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`
-        : `<input placeholder="${esc(e.placeholder || '')}" value="${esc(e.prefill || '')}"><div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-in="1">Send</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`) + `</div>`;
+        : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes${kb('Y', 0)}</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No${kb('N', 0)}</button></div>`
+        : e.method === 'select' ? `<div class="btns">${(e.options || []).map((o, k) => `<button class="btn${k ? '' : ' go'}" data-act="ans" data-rid="${esc(e.rid)}" data-v="${esc(o)}">${esc(o)}${kb(k + 1, k)}</button>`).join('')}<button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`
+        : `<input class="askin" placeholder="${esc(e.placeholder || '')}" value="${esc(e.prefill || '')}"><div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-in="1">Send</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`) + `</div>`;
       i++; continue;
     }
     let j = i; while (j < items.length && isTool(items[j])) j++;
@@ -1012,17 +1104,37 @@ function drawHead() {
   const dot = st.conn === 'online' ? (s?.status === 'idle' || !s?.status ? 'online' : s.status) : st.conn;
   const lbtn = ui.left ? '' : `<button class="icon-btn" data-act="left" title="Show sidebar (Ctrl+B)">${ICO.sideL}</button>`;
   const rbtn = `<button class="icon-btn${ui.right ? ' on' : ''}" data-act="right" title="${ui.right ? 'Hide' : 'Show'} the Harness and Canvas panel (Ctrl+Alt+B)">${ICO.sideR}</button>`;
-  $('#head').innerHTML = lbtn + (!st.id ? `<h2>pidrassil</h2><span class="sp"></span>` : `<h2 title="${esc(titleOf())}">${esc(titleOf())}</h2><span class="chip mono" title="${esc(s?.cwd || '')}">${ICO.folder}${esc(s?.where || short(s?.cwd || '', m))}</span><span class="chip"><i class="dot ${dot}"></i>${esc(m.name)}</span><span class="sp"></span>${s?.tok ? `<span class="dim mono">${(s.tok / 1000).toFixed(1)}k tok</span>` : ''}`) + rbtn;
+  const rnOpen = st.renaming && document.activeElement?.id === 'rn';
+  if (!rnOpen) $('#head').innerHTML = lbtn + (!st.id ? `<h2>pidrassil</h2><span class="sp"></span>`
+    : (st.renaming ? `<input id="rn" class="rn" value="${esc(titleOf())}" spellcheck="false" aria-label="Chat name">` : `<h2 class="rnable" data-act="rename" title="${esc(titleOf())} · click or F2 to rename">${esc(titleOf())}</h2>`)
+      + `<button class="icon-btn" data-act="gentitle" title="Generate a title from the conversation">${ICO.wand}</button>`
+      + `<span class="chip mono" title="${esc(s?.cwd || '')}">${ICO.folder}${esc(s?.where || short(s?.cwd || '', m))}</span><span class="chip"><i class="dot ${dot}"></i>${esc(m.name)}</span><span class="sp"></span>`
+      + `<button class="icon-btn" data-act="delchat" data-m="${esc(st.m)}" data-id="${esc(st.id)}" title="Delete this chat (${KEYS('Mod+Shift+Backspace')})">${ICO.trash}</button>`) + rbtn;
+  if (st.renaming && !rnOpen) { const r = $('#rn'); r.focus(); r.select(); }
   $('#msg').disabled = !st.id;
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : running ? `Steer the agent on ${m.name}…` : `Message pi on ${m.name}…  (Enter to send, Shift+Enter for a new line)`;
+  $('#msg').placeholder = !st.id ? 'Pick a chat first' : running ? `Queue a message for when the agent finishes (Enter) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (Enter to send · / for commands · @ for files)`;
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
-  $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (or paste, or drop them here)"${st.id ? '' : ' disabled'}>${ICO.clip}</button>`
-    + `<button type="button" class="mbtn${mp.open ? ' on' : ''}" data-act="models" title="Change model"${st.id ? '' : ' disabled'}>${ICO.spark}<span class="mn">${esc(mname || 'Model')}</span>${s?.thinking && s.thinking !== 'off' ? `<span class="th">${esc(s.thinking)}</span>` : ''}${ICO.down}</button>`
+  const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
+  $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (${KEYS('Mod+U')}, or paste, or drop them here)"${st.id ? '' : ' disabled'}>${ICO.clip}</button>`
+    + `<button type="button" class="mbtn${mp.open ? ' on' : ''}" data-act="models" title="Change model (${KEYS('Mod+.')}) · thinking level (${KEYS('Mod+Shift+.')})"${st.id ? '' : ' disabled'}>${ICO.spark}<span class="mn">${esc(mname || 'Model')}</span>${s?.thinking && s.thinking !== 'off' ? `<span class="th">${esc(s.thinking)}</span>` : ''}${ICO.down}</button>`
+    + (pct != null ? `<button type="button" class="ctx${pct >= 85 ? ' hot' : pct >= 65 ? ' warm' : ''}" data-act="compact" style="--p:${pct}%" title="Context: ${Math.round(s.tok / 1000)}k of ${Math.round(s.ctxw / 1000)}k tokens. Click to compact."><i></i>${pct}%</button>` : '')
     + `<span class="sp"></span>`
     + (running ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
   $('#hint').innerHTML = st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
-  document.title = st.id ? `${titleOf()} · pidrassil` : 'pidrassil';
+  setTitle();
+  drawQueue();
   $('#newchat').disabled = !newTarget();
+}
+// "(2) …" in the tab title while chats wait for you
+function setTitle() {
+  const n = chatList().filter(c => c.status === 'needs-you').length;
+  document.title = (n ? `(${n}) ` : '') + (st.id ? `${titleOf()} · pidrassil` : 'pidrassil');
+}
+// messages waiting in pi's queue: steering ones go in after the current tool calls, the rest when the agent is done
+function drawQueue() {
+  const q = st.meta?.queue || {}, list = [...(q.steering || []).map(t => ['steer', t]), ...(q.followUp || []).map(t => ['next', t])], el = $('#queue');
+  el.hidden = !st.id || !list.length;
+  el.innerHTML = list.map(([k, t], i) => `<div class="q"><b>${k === 'steer' ? 'steering' : 'queued'}</b><span>${esc(t)}</span>${i ? '' : `<button type="button" data-act="unqueue" title="Take queued messages back into the message box">Edit</button>`}</div>`).join('');
 }
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
@@ -1044,9 +1156,10 @@ function drawPanel() {
   }
 }
 function drawChat() {
-  const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120;
-  c.innerHTML = st.id ? chatHTML() : `<div class="empty"><div>${markImg()}<b style="font:600 20px var(--serif)">Pick a chat on the left</b><br><span class="dim" style="font-size:13px">or start one in a project folder. Chats keep running on their machine when you close this tab.</span></div></div>`;
+  const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
+  c.innerHTML = st.id ? chatHTML() : `<div class="empty"><div>${markImg()}<b style="font:600 20px var(--serif)">Pick a chat on the left</b><br><span class="dim" style="font-size:13px">or start one in a project folder. Chats keep running on their machine when you close this tab.</span><br><br><span class="dim" style="font-size:12.5px"><kbd>${KEYS('Mod+P')}</kbd> go to a chat · <kbd>${KEYS('Mod+K')}</kbd> commands · <kbd>?</kbd> all shortcuts</span></div></div>`;
   if (stick) c.scrollTop = c.scrollHeight;
+  else if (st.id && c.scrollHeight > h + 4) $('#newpill').hidden = false; // something arrived below where you are reading
 }
 const drawAll = () => { drawSide(); drawHead(); drawPanel(); drawChat(); };
 let queued = false;
@@ -1065,26 +1178,45 @@ function doneSound() {
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + .05);
   }
 }
-function toast(t, bad) { const el = $('#toast'); el.textContent = t; el.className = bad ? 'bad' : ''; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 4200); }
+// act: {label, run} adds a button (Undo, …); Ctrl+Z runs it while the toast is up
+function toast(t, bad, act) {
+  const el = $('#toast');
+  el.innerHTML = esc(t) + (act ? `<button type="button" class="tbtn">${esc(act.label)} <kbd style="background:transparent;color:inherit;border-color:rgba(255,255,255,.35)">${KEYS('Mod+Z')}</kbd></button>` : '');
+  el.className = bad ? 'bad' : ''; el.style.display = 'block'; toast.act = act || null;
+  if (act) el.querySelector('.tbtn').onclick = () => { hideToast(); act.run(); };
+  clearTimeout(toast.t); toast.t = setTimeout(hideToast, act ? 9000 : 4200);
+}
+function hideToast() { $('#toast').style.display = 'none'; toast.act = null; }
 
 /* ---------- the event stream: resumable, so a dropped link only costs a replay ---------- */
-function openChat(mi, id) {
-  if (st.id) drafts[chatKey()] = {text: $('#msg').value, att};
-  closeModels();
+function openChat(mi, id, {keepFocus} = {}) {
+  if (!machines.some(m => m.key === mi)) return toast('That machine is not connected.', true);
+  if (st.id) saveDrafts();
+  closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0}});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0}, renaming: false});
   Object.assign(hx, {data: null, of: '', sel: null, cur: null, open: {}});
+  hist.i = -1; $('#newpill').hidden = true;
   history.replaceState(null, '', `#${encodeURIComponent(mi)}/${id}`);
-  const dr = drafts[chatKey()] || {text: '', att: []}; att = dr.att; $('#msg').value = dr.text; drawAtts();
+  const k = chatKey(); mru = [k, ...mru.filter(x => x !== k)].slice(0, 60); LS.set('mru', mru); markSeen();
+  const dr = drafts[k] || {text: '', att: []}; att = dr.att; $('#msg').value = dr.text; drawAtts();
   drawSide(); drawHead(); drawPanel(); $('#chat').scrollTop = 0; drawChat(); connect();
-  $('#msg').focus(); grow();
+  if (!keepFocus) $('#msg').focus();
+  grow();
+}
+// back to the empty view, as after deleting the open chat
+function closeChat() {
+  st.es?.close(); closeModels(); closeCpop();
+  Object.assign(st, {m: null, id: null, items: new Map(), meta: null, sel: null, renaming: false});
+  att = []; $('#msg').value = ''; drawAtts();
+  history.replaceState(null, '', location.pathname); drawAll();
 }
 function connect() {
   const m = cur(), my = ++st.gen;
   const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}`);
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
-  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle') doneSound(); if (d.status !== st.meta?.status) loadHarness(); st.meta = d; drawHead(); draw(); if (mp.open) drawModels(); });
+  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle') doneSound(); if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); });
   on('item', d => { st.items.set(d.id, d); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
@@ -1093,7 +1225,7 @@ function connect() {
     if (!el) return draw();
     const stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120;
     el.innerHTML = md(it.txt);
-    if (stick) c.scrollTop = c.scrollHeight;
+    if (stick) c.scrollTop = c.scrollHeight; else $('#newpill').hidden = false;
   });
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
@@ -1122,13 +1254,19 @@ async function pollCanvas() {
 }
 
 /* ---------- actions ---------- */
-async function send() {
+// mode: while the agent works, 'followUp' waits until it is done (Enter), 'steer' goes in after its current tool calls (Alt+Enter)
+async function send(mode = 'followUp') {
   const el = $('#msg'), text = el.value.trim(), imgs = att;
   if ((!text && !imgs.length) || !st.id) return;
+  if (!imgs.length && runSlash(text)) { el.value = ''; grow(); saveDrafts(); return; }
   if (imgs.length && st.meta?.vision === false) return toast(`${st.meta.model} cannot read images. Pick another model first.`, true);
-  el.value = ''; att = []; drawAtts(); grow();
+  el.value = ''; att = []; drawAtts(); grow(); closeCpop(); hist.i = -1; saveDrafts();
+  if (text) { const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent); }
+  askNotify(true);
   try {
-    await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: text, images: imgs.map(a => ({data: a.data, mimeType: a.mimeType}))});
+    const running = ['running', 'needs-you'].includes(st.meta?.status);
+    await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: text, images: imgs.map(a => ({data: a.data, mimeType: a.mimeType})), mode});
+    if (running) toast(mode === 'steer' ? 'Steering: the agent reads this after its current tool calls.' : 'Queued: the agent reads this when it finishes. Alt+Enter steers instead.');
     imgs.forEach(a => URL.revokeObjectURL(a.url)); pollAll();
   } catch (e) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); toast(e.message, true); }
 }
@@ -1138,6 +1276,7 @@ async function newChat(mi, cwd, label) {
 }
 document.addEventListener('click', async ev => {
   if (mp.open && !ev.target.closest('#mpop,[data-act=models]')) closeModels();
+  if (cpop.open && !ev.target.closest('#cpop,#msg')) closeCpop();
   const t = ev.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act, d = t.dataset, chatPath = `/api/chats/${encodeURIComponent(st.id)}`;
   if (a === 'fold') { st.col[d.k] = !st.col[d.k]; drawSide(); }
@@ -1174,7 +1313,19 @@ document.addEventListener('click', async ev => {
   else if (a === 'img') { $('#lb').innerHTML = `<img src="${esc(d.src)}">`; $('#lb').style.display = 'grid'; }
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
   else if (a === 'cvfile') { st.cv.file = d.f; drawPanel(); }
-  else if (a === 'stop') api(cur(), chatPath + '/abort', {}).catch(e => toast(e.message, true));
+  else if (a === 'stop') stopAgent();
+  else if (a === 'rename') startRename();
+  else if (a === 'gentitle') genTitle();
+  else if (a === 'delchat') { ev.stopPropagation(); delChat(d.m, d.id); }
+  else if (a === 'pinchat') { ev.stopPropagation(); togglePin(ckey(d.m, d.id)); }
+  else if (a === 'compact') compactChat();
+  else if (a === 'fork') forkAt(+d.n, st.items.get(d.id)?.txt);
+  else if (a === 'copy') copyText(st.items.get(d.id)?.txt || '', 'Message copied');
+  else if (a === 'copycode') copyText(t.parentElement.querySelector('code').textContent, 'Code copied');
+  else if (a === 'unqueue') unqueue();
+  else if (a === 'bottom') scrollBottom();
+  else if (a === 'cpick') { pickCpop(+d.i, false); }
+  else if (a === 'pick') { pal.items[+d.i] && runPalItem(pal.items[+d.i], ev); }
   else if (a === 'ans') {
     const box = t.closest('.ask'), body = d.x ? {cancelled: true} : d.c ? {confirmed: d.c === '1'} : d.in ? {value: box.querySelector('input').value} : {value: d.v};
     api(cur(), chatPath + '/answer', {rid: d.rid, ...body}).catch(e => toast(e.message, true));
@@ -1203,8 +1354,6 @@ $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').
 $('#lb').addEventListener('click', e => e.currentTarget.style.display = 'none');
 $('#composer').addEventListener('submit', e => { e.preventDefault(); send(); });
 const grow = () => { const el = $('#msg'); el.style.height = '52px'; el.style.height = Math.min(el.scrollHeight, 220) + 'px'; };
-$('#msg').addEventListener('input', grow);
-$('#msg').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 $('#q').addEventListener('input', e => { st.q = e.target.value.trim(); drawSide(); });
 window.addEventListener('resize', draw);
 
@@ -1230,15 +1379,549 @@ $('#msg').addEventListener('paste', e => {
   mainEl.addEventListener('dragleave', e => { if (!mainEl.contains(e.relatedTarget)) box.classList.remove('drop'); });
   mainEl.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); box.classList.remove('drop'); addFiles([...e.dataTransfer.files]); });
 }
-// Ctrl+B: sidebar · Ctrl+Alt+B: Harness/Canvas panel · Esc: close the picker, the image, or the full view
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyB' && !locked) { e.preventDefault(); toggle(e.altKey ? 'right' : 'left'); }
-  else if (e.key === 'Escape') {
-    if (mp.open) { closeModels(); $('#msg').focus(); }
-    else if ($('#lb').style.display === 'grid') $('#lb').style.display = 'none';
-    else if (ui.full) toggle('full');
+/* ---------- on this device: recent chats (for Ctrl+E and the switcher), pins, what you have seen, what you sent ---------- */
+const LS = {get: (k, d) => { try { return JSON.parse(localStorage.getItem('pidrassil.' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('pidrassil.' + k, JSON.stringify(v))};
+const ckey = (m, id) => m + '|' + id;
+let mru = LS.get('mru', []);
+const pins = new Set(LS.get('pins', []));
+const seen = LS.get('seen', {});                         // chat key -> when you last had it open
+const SEEN0 = LS.get('seen0', 0) || Date.now(); LS.set('seen0', SEEN0); // chats that changed before your first visit are not "new"
+let seenT = 0;
+function markSeen() {
+  if (!st.id) return;
+  seen[chatKey()] = Date.now();
+  clearTimeout(seenT); seenT = setTimeout(() => LS.set('seen', Object.fromEntries(Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 500))), 800);
+}
+const isUnread = (key, c) => c.status === 'idle' && c.mtime > Math.max(seen[key] || 0, SEEN0) + 1500;
+function togglePin(key) { pins.has(key) ? pins.delete(key) : pins.add(key); LS.set('pins', [...pins]); drawSide(); toast(pins.has(key) ? 'Pinned to the top of its folder.' : 'Unpinned.'); }
+// every chat on every machine, flat
+function chatList() {
+  const out = [];
+  for (const m of machines) for (const p of m.tree || []) for (const c of p.chats)
+    out.push({...c, m: m.key, key: ckey(m.key, c.id), cwd: p.cwd, mname: m.key ? m.name : (m.host || m.name), folder: p.name || p.label || short(p.cwd, m).split('/').pop() || p.cwd});
+  return out;
+}
+const chatByKey = k => chatList().find(c => c.key === k);
+// subsequence match, best first; -1 when it does not match
+function fuzzy(q, s) {
+  q = q.toLowerCase().trim(); s = s.toLowerCase();
+  if (!q) return 0;
+  const at = s.indexOf(q); if (at >= 0) return 1000 - at - s.length / 100;
+  let i = 0, score = 0, run = 0;
+  for (const ch of q.replace(/\s+/g, '')) { const j = s.indexOf(ch, i); if (j < 0) return -1; run = j === i ? run + 1 : 0; score += 1 + run * 2 - Math.min(j - i, 10) / 10; i = j + 1; }
+  return score;
+}
+
+/* ---------- notifications: in the background, for chats that finish or need you. The desktop app sends its own. ---------- */
+const TAURI = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
+const canNotify = () => !TAURI && 'Notification' in window && isSecureContext;
+function askNotify(auto) {
+  if (!canNotify() || Notification.permission !== 'default' || (auto && LS.get('askedNotify', 0))) return;
+  LS.set('askedNotify', 1);
+  Notification.requestPermission().then(p => p === 'granted' && toast('Notifications on: you hear about chats that finish or need you while this tab is in the background.'));
+}
+let lastStatus = null;
+function watchChats() {
+  const list = chatList(), away = document.hidden || !document.hasFocus();
+  if (lastStatus) for (const c of list) {
+    const was = lastStatus.get(c.key); if (was === undefined || was === c.status) continue;
+    if (c.status === 'needs-you') { notifyChat(c, 'A chat needs you', away); if (!away && c.key !== chatKey()) toast(`"${c.title}" needs you · ${KEYS('Mod+J')} goes there`); }
+    else if (was === 'running' && c.status === 'idle') notifyChat(c, 'Chat finished', away);
   }
+  lastStatus = new Map(list.map(c => [c.key, c.status]));
+  if (st.id && !document.hidden) markSeen();
+  setTitle();
+}
+function notifyChat(c, head, away) {
+  if (!away || !canNotify() || Notification.permission !== 'granted') return;
+  const n = new Notification(head, {body: `${c.title} · ${c.mname}`, tag: c.key, icon: MARK});
+  n.onclick = () => { window.focus(); openChat(c.m, c.id); n.close(); };
+}
+
+/* ---------- chat actions ---------- */
+const busy = () => ['running', 'needs-you'].includes(st.meta?.status);
+const chatApi = (path, body) => api(cur(), `/api/chats/${encodeURIComponent(st.id)}${path}`, body);
+function focusMsg() { if (st.id) $('#msg').focus(); }
+function scrollBottom() { const c = $('#chat'); c.scrollTop = c.scrollHeight; $('#newpill').hidden = true; }
+function stopAgent() { if (st.id) chatApi('/abort', {}).then(() => toast('Stopping the agent…'), e => toast(e.message, true)); }
+function startRename() { if (!st.id) return; st.renaming = true; drawHead(); }
+function finishRename(save) {
+  if (!st.renaming) return;
+  const v = $('#rn')?.value.trim(); st.renaming = false; drawHead(); $('#msg').focus();
+  if (save && v && v !== titleOf()) renameTo(v);
+}
+async function renameTo(name) {
+  const m = cur();
+  try { await chatApi('/name', {name}); toast(`Renamed to "${name}".`); pollMachine(m).then(drawSide); } catch (e) { toast(e.message, true); }
+}
+async function genTitle() {
+  if (!st.id) return;
+  const m = cur(); toast('Writing a title…');
+  try { const r = await chatApi('/title', {}); toast(`Title: ${r.name}`); pollMachine(m).then(drawSide); } catch (e) { toast(e.message, true); }
+}
+async function delChat(mi, id) {
+  const m = machines.find(x => x.key === mi), key = ckey(mi, id), c = chatByKey(key); if (!m || !id) return;
+  const title = c?.title || (st.id === id ? titleOf() : 'this chat'), pinned = pins.has(key), open = st.m === mi && st.id === id;
+  if (['running', 'needs-you'].includes(c?.status || (open && st.meta?.status)) && !confirm(`"${title}" is still working. Stop it and delete the chat?`)) return;
+  try {
+    if (open) st.es?.close();
+    await api(m, `/api/chats/${encodeURIComponent(id)}/delete`, {});
+    mru = mru.filter(k => k !== key); LS.set('mru', mru); pins.delete(key); LS.set('pins', [...pins]); delete drafts[key]; saveDrafts();
+    await pollMachine(m);
+    if (open) { const next = mru.map(chatByKey).find(Boolean); next ? openChat(next.m, next.id) : closeChat(); }
+    drawSide();
+    toast(`Deleted "${title}".`, false, {label: 'Undo', run: () => restoreChat(mi, id, pinned)});
+  } catch (e) { toast(e.message, true); if (open) connect(); }
+}
+async function restoreChat(mi, id, pinned) {
+  const m = machines.find(x => x.key === mi);
+  try {
+    await api(m, '/api/trash/restore', {id});
+    if (pinned) { pins.add(ckey(mi, id)); LS.set('pins', [...pins]); }
+    await pollMachine(m); openChat(mi, id); toast('Chat restored.');
+  } catch (e) { toast(e.message, true); }
+}
+function compactChat() {
+  if (!st.id) return;
+  if (busy()) return toast('Wait for the agent to finish before compacting.', true);
+  chatApi('/compact', {}).then(() => toast('Compacting the context…'), e => toast(e.message, true));
+}
+// a new chat holding everything before that message, with the message in the box to edit and send again
+async function forkAt(n, text) {
+  if (!st.id) return;
+  const m = cur(), mi = st.m; toast('Forking…');
+  try {
+    const r = await chatApi('/fork', {index: n, text});
+    await pollMachine(m); openChat(mi, r.id);
+    const el = $('#msg'); el.value = r.text || text || ''; grow(); el.setSelectionRange(el.value.length, el.value.length); saveDrafts();
+    toast('Forked into a new chat. Edit the message and send it.');
+  } catch (e) { toast(e.message, true); }
+}
+function forkLast() { const us = [...st.items.values()].filter(e => e.k === 'user'); if (us.length) forkAt(us.length - 1, us[us.length - 1].txt); }
+function copyLast() { const say = [...st.items.values()].filter(e => e.k === 'say').pop(); say ? copyText(say.txt, 'Last reply copied') : toast('No reply to copy yet.'); }
+async function copyText(t, msg) {
+  const prev = document.activeElement;
+  try {
+    if (navigator.clipboard && isSecureContext) await navigator.clipboard.writeText(t);
+    else { // plain-http keepers (a tailnet address) have no clipboard API
+      const ta = Object.assign(document.createElement('textarea'), {value: t}); ta.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); prev?.focus?.();
+    }
+    toast(msg || 'Copied');
+  } catch (e) { toast('Could not copy: ' + e.message, true); }
+}
+function exportMd() {
+  if (!st.id) return;
+  const s = st.meta || {}, out = [`# ${titleOf()}`, '', `_${cur()?.name || ''} · ${s.where || s.cwd || ''} · ${s.model || ''} · exported ${new Date().toLocaleString()}_`, ''];
+  let tools = [], last = '';
+  const flush = () => { if (tools.length) out.push(`<details><summary>${esc(summary(tools))}</summary>`, '', ...tools.map(e => `- \`${e.tool}\` ${e.arg || ''}${e.err ? ' (failed)' : ''}`), '', '</details>', ''); tools = []; };
+  for (const e of st.items.values()) {
+    if (e.k === 'tool') { tools.push(e); continue; }
+    flush();
+    if (e.k === 'user') out.push('## You', '', e.txt || '_(image)_', '');
+    else if (e.k === 'say') out.push(...(last === 'say' ? [] : ['## pi', '']), e.txt, '');
+    else if (e.k === 'note') out.push(`> ${e.txt}`, '');
+    else if (e.k === 'ask') out.push(`> **${e.title || 'Question'}** ${e.message || ''} → ${e.res || 'not answered'}`, '');
+    last = e.k;
+  }
+  flush();
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(new Blob([out.join('\n')], {type: 'text/markdown'})), download: (titleOf().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'chat') + '.md'});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Exported as Markdown.');
+}
+async function unqueue() {
+  try {
+    const r = await chatApi('/unqueue', {}), el = $('#msg');
+    el.value = [el.value.trim(), ...r.steering, ...r.followUp].filter(Boolean).join('\n\n'); grow(); el.focus(); saveDrafts();
+  } catch (e) { toast(e.message, true); }
+}
+async function thinkingLevels() {
+  if (!(mp.data && mp.of === chatKey())) {
+    try { mp.data = await chatApi('/models'); mp.of = chatKey(); } catch (e) { toast(e.message, true); return []; }
+  }
+  return mp.data.levels || [];
+}
+async function cycleThinking() {
+  const lv = await thinkingLevels(); if (lv.length < 2) return toast('This model has no thinking levels.');
+  const now = st.meta?.thinking || mp.data.thinking, next = lv[(lv.indexOf(now) + 1) % lv.length];
+  setModel({thinking: next}, `Thinking: ${next}`);
+}
+async function pickThinking() {
+  const lv = await thinkingLevels(); if (lv.length < 2) return toast('This model has no thinking levels.');
+  const now = st.meta?.thinking || mp.data.thinking;
+  openPal('list', {title: 'Thinking level', items: lv.map(l => ({t: l, hint: l === now ? 'current' : '', run: () => setModel({thinking: l}, `Thinking: ${l}`)}))});
+}
+function pickFolder() {
+  const items = [];
+  for (const m of machines) if (m.status === 'online') for (const p of m.tree || []) items.push({t: p.name || p.cwd.split('/').pop() || '/', hint: `${p.label ?? short(p.cwd, m)} · ${m.key ? m.name : m.host || m.name}`, run: () => newChat(m.key, p.cwd, p.label || short(p.cwd, m))});
+  if (!items.length) return toast('Open a folder on a machine first.', true);
+  openPal('list', {title: 'New chat in which folder?', items});
+}
+function showTab(t) { if (!ui.right || ui.full && st.tab === t) { if (!ui.right) toggle('right'); } if (st.tab !== t) { st.tab = t; drawPanel(); } $('#panel').focus(); }
+
+/* ---------- moving between chats: next in the sidebar, the next one that needs you, the sidebar itself ---------- */
+function stepSide(d) {
+  const rows = [...document.querySelectorAll('#side .srow[data-act=sess]')]; if (!rows.length) return;
+  const i = rows.findIndex(r => r.classList.contains('on')), r = rows[i < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + d))];
+  if (r && !r.classList.contains('on')) openChat(r.dataset.m, r.dataset.id);
+}
+function nextAttention() {
+  const all = chatList(), by = s => all.filter(c => c.status === s).sort((a, b) => b.mtime - a.mtime), list = [...by('needs-you'), ...by('running')];
+  if (!list.length) return toast('No chat needs you or is working right now.');
+  const i = list.findIndex(c => c.key === chatKey()), next = list[(i + 1) % list.length];
+  if (next.key === chatKey()) return toast('This is the only chat that is working or needs you.');
+  openChat(next.m, next.id);
+}
+function focusSide() {
+  if (!ui.left) toggle('left');
+  const el = $('#side .srow.on') || $('#side [data-nav]'); if (el) { el.focus(); el.scrollIntoView({block: 'nearest'}); }
+}
+$('#side').addEventListener('keydown', e => {
+  const el = e.target.closest('[data-nav]'); if (!el || e.ctrlKey || e.metaKey || e.altKey) return;
+  const rows = [...$('#side').querySelectorAll('[data-nav]')], i = rows.indexOf(el), d = el.dataset, k = e.key;
+  const sess = d.act === 'sess', folder = d.nav.startsWith('p:'), host = d.nav.startsWith('m:');
+  const go = r => { if (r) { r.focus(); r.scrollIntoView({block: 'nearest'}); } };
+  const up = pre => { for (let j = i - 1; j >= 0; j--) if (rows[j].dataset.nav.startsWith(pre)) return rows[j]; };
+  let used = true;
+  if (k === 'ArrowDown' || k === 'j') go(rows[i + 1]);
+  else if (k === 'ArrowUp' || k === 'k') go(rows[i - 1]);
+  else if (k === 'Home') go(rows[0]);
+  else if (k === 'End') go(rows[rows.length - 1]);
+  else if (k === 'Enter') sess ? openChat(d.m, d.id) : el.click();
+  else if (k === ' ') sess ? openChat(d.m, d.id, {keepFocus: true}) : el.click();
+  else if (k === 'ArrowLeft' || k === 'h') { if ((folder || host) && !st.col[d.k]) el.click(); else if (!host) go(up(folder ? 'm:' : 'p:')); }
+  else if (k === 'ArrowRight' || k === 'l') { if ((folder || host) && st.col[d.k]) el.click(); else if (folder || host) go(rows[i + 1]); }
+  else if ((k === 'n' || k === 'N') && d.cwd) newChat(d.m, d.cwd);
+  else if ((k === 'p' || k === 'P') && sess) togglePin(ckey(d.m, d.id));
+  else if ((k === 'Delete' || k === 'Backspace') && sess) delChat(d.m, d.id);
+  else if (k === 'F2' && sess) { if (ckey(d.m, d.id) !== chatKey()) openChat(d.m, d.id); startRename(); }
+  else if (k === '/') $('#q').focus();
+  else if (k === 'Escape') focusMsg();
+  else used = false;
+  if (used) { e.preventDefault(); e.stopPropagation(); }
 });
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); const r = $('#side .srow[data-nav]'); r?.focus(); }
+  else if (e.key === 'Enter') { e.preventDefault(); $('#side .srow[data-act=sess]')?.click(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.target.value) { e.target.value = ''; st.q = ''; drawSide(); } else focusMsg(); }
+});
+
+/* ---------- Ctrl+E: hold Ctrl, tap E to walk back through recent chats, let go to open. A quick tap flips to the last one. ---------- */
+const ring = {on: false, i: 0, list: [], t: 0};
+function ringKey(e) {
+  if (ring.on && e.key === 'Escape') { e.preventDefault(); endRing(false); return true; }
+  if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyE' && (ring.on || !e.shiftKey))) return false; // Ctrl+Shift+E is the chat list
+  e.preventDefault();
+  if (!ring.on) {
+    ring.list = mru.filter(k => k !== chatKey() && chatByKey(k)).slice(0, 12);
+    if (!ring.list.length) { toast('No other recent chat yet.'); return true; }
+    Object.assign(ring, {on: true, i: 0}); clearTimeout(ring.t); ring.t = setTimeout(drawRing, 180);
+  } else { const n = ring.list.length; ring.i = (ring.i + (e.shiftKey ? n - 1 : 1)) % n; drawRing(); }
+  return true;
+}
+function drawRing() {
+  if (!ring.on) return;
+  $('#cyc').hidden = false;
+  $('#cyc').innerHTML = `<div class="phead">Recent chats · E again to go further, Shift+E back, let go of ${MAC ? '⌘' : 'Ctrl'} to open</div>` + ring.list.map((k, i) => chatRow(chatByKey(k), i === ring.i)).join('');
+}
+function endRing(go) { clearTimeout(ring.t); ring.on = false; $('#cyc').hidden = true; const c = go && chatByKey(ring.list[ring.i]); if (c) openChat(c.m, c.id); }
+addEventListener('keyup', e => { if (ring.on && (e.key === 'Control' || e.key === 'Meta')) endRing(true); });
+addEventListener('blur', () => ring.on && endRing(false));
+
+const chatRow = (c, kb, i) => `<button type="button" class="prow2${kb ? ' kb' : ''}"${i != null ? ` data-act="pick" data-i="${i}"` : ''}>`
+  + `<i class="dot ${c.status !== 'idle' ? c.status : c.key !== chatKey() && isUnread(c.key, c) ? 'unread' : ''}"></i>${pins.has(c.key) ? `<i style="color:var(--gold);display:grid">${ICO.pin}</i>` : ''}`
+  + `<span class="pt">${esc(c.title)}</span><small>${esc(c.folder)} · ${esc(c.mname)}</small><small>${ago(c.mtime)}</small></button>`;
+
+/* ---------- command palette (Ctrl+K), chat switcher (Ctrl+P), and pick-one lists (thinking level, folder) ---------- */
+const pal = {open: false, mode: 'cmd', q: '', kb: 0, items: [], list: null, ret: null};
+function openPal(mode, opts = {}) {
+  closeModels(); closeCpop();
+  Object.assign(pal, {mode, q: '', kb: 0, list: opts.items || null, ret: pal.open ? pal.ret : document.activeElement, open: true});
+  $('#pal').hidden = false; $('#pq').value = '';
+  $('#pq').placeholder = mode === 'chat' ? 'Go to a chat on any machine…' : mode === 'cmd' ? 'Type a command, or a chat name…' : opts.title;
+  drawPal(); $('#pq').focus();
+}
+function closePal(keepFocus) {
+  if (!pal.open) return;
+  pal.open = false; $('#pal').hidden = true;
+  if (!keepFocus) { const r = pal.ret; (r && document.contains(r) && !r.disabled && r !== document.body ? r : $('#msg')).focus?.(); }
+}
+function palItems() {
+  const q = pal.q.trim();
+  const chats = () => {
+    const all = chatList().filter(c => c.key !== chatKey());
+    if (!q) { const rank = k => { const i = mru.indexOf(k); return i < 0 ? 1e9 : i; }; return all.sort((a, b) => rank(a.key) - rank(b.key) || b.mtime - a.mtime).slice(0, 80).map(c => ({chat: c})); }
+    return all.map(c => ({chat: c, s: fuzzy(q, `${c.title} ${c.folder} ${c.mname}`)})).filter(x => x.s >= 0).sort((a, b) => b.s - a.s || b.chat.mtime - a.chat.mtime).slice(0, 80);
+  };
+  if (pal.mode === 'chat') return chats();
+  if (pal.mode === 'list') return pal.list.map(x => ({...x, s: fuzzy(q, `${x.t} ${x.hint || ''}`)})).filter(x => x.s >= 0).sort((a, b) => q ? b.s - a.s : 0);
+  const cmds = CMDS.filter(c => c.run && (!c.when || c.when())).map(c => { const t = typeof c.t === 'function' ? c.t() : c.t; return {cmd: c, t, hint: q ? c.g : '', s: fuzzy(q, `${t} ${c.g}`)}; })
+    .filter(x => x.s >= 0).sort((a, b) => q ? b.s - a.s : 0);
+  return q ? [...cmds, ...chats().slice(0, 6)] : cmds;
+}
+function drawPal() {
+  const items = pal.items = palItems(), q = pal.q.trim();
+  pal.kb = Math.max(0, Math.min(pal.kb, items.length - 1));
+  let head = '', html = '';
+  items.forEach((it, i) => {
+    const h = it.chat ? (pal.mode === 'cmd' ? 'Chats' : q ? '' : mru.includes(it.chat.key) ? 'Recent' : 'Other chats') : it.cmd && !q ? it.cmd.g : '';
+    if (h && h !== head) html += `<div class="phead">${esc(head = h)}</div>`;
+    html += it.chat ? chatRow(it.chat, i === pal.kb, i)
+      : `<button type="button" class="prow2${i === pal.kb ? ' kb' : ''}" data-act="pick" data-i="${i}"><span class="pt">${esc(it.t)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}${it.cmd?.k ? `<kbd>${KEYS(it.cmd.k)}</kbd>` : ''}</button>`;
+  });
+  $('#plist').innerHTML = html || `<div class="pempty">${pal.mode === 'chat' ? 'No chat matches.' : 'Nothing matches.'}</div>`;
+  const k = s => `<span><kbd>${s}</kbd></span>`;
+  $('#pfoot').innerHTML = `${k('↑↓')} move ${k('Enter')} ${pal.mode === 'chat' ? 'open' : 'run'}` + (pal.mode === 'chat' ? ` ${k(KEYS('Mod+Enter'))} new chat in its folder` : '')
+    + (pal.mode === 'cmd' ? ` ${k(KEYS('Mod+P'))} chats` : pal.mode === 'chat' ? ` ${k(KEYS('Mod+K'))} commands` : '') + ` ${k('Esc')} close`;
+  $('#plist .kb')?.scrollIntoView({block: 'nearest'});
+}
+function runPalItem(it, e) {
+  closePal(!!it.chat);
+  if (it.chat) { if (e?.ctrlKey || e?.metaKey) newChat(it.chat.m, it.chat.cwd, it.chat.folder); else openChat(it.chat.m, it.chat.id); }
+  else if (it.cmd) it.cmd.run();
+  else it.run?.();
+}
+$('#pq').addEventListener('input', e => { pal.q = e.target.value; pal.kb = 0; drawPal(); });
+$('#pq').addEventListener('keydown', e => {
+  const n = pal.items.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.ctrlKey && (e.key === 'n' || e.key === 'p') && !e.shiftKey)) {
+    e.preventDefault(); e.stopPropagation(); if (n) { pal.kb = (pal.kb + (e.key === 'ArrowDown' || e.key === 'n' ? 1 : n - 1)) % n; drawPal(); }
+  }
+  else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); pal.kb = Math.max(0, Math.min(n - 1, pal.kb + (e.key === 'PageDown' ? 8 : -8))); drawPal(); }
+  else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const it = pal.items[pal.kb]; if (it) runPalItem(it, e); }
+});
+$('#pal').addEventListener('click', e => { if (e.target.id === 'pal') closePal(); });
+
+/* ---------- the shortcut sheet (?) ---------- */
+function showHelp() {
+  closePal(true);
+  const kb = s => s.split(' ').map(p => `<kbd>${KEYS(p)}</kbd>`).join(''), groups = {};
+  for (const c of CMDS) if (c.k) (groups[c.g] ||= []).push([typeof c.t === 'function' ? c.t() : c.t, c.k]);
+  const extra = {
+    'Message box': [['Send (queues it while the agent works)', 'Enter'], ['Steer the agent now', 'Alt+Enter'], ['New line', 'Shift+Enter'], ['Your earlier messages', '↑ ↓'], ['Commands', '/'], ['Mention a file', '@'], ['Stop the agent (empty box)', 'Mod+C'], ['Leave the box', 'Esc']],
+    'Chat list': [['Move', '↑ ↓'], ['Open · preview', 'Enter Space'], ['Fold · unfold', '← →'], ['New chat in that folder', 'N'], ['Pin', 'P'], ['Delete', 'Del'], ['Rename', 'F2'], ['Search', '/']],
+    'In the chat': [['Answer a question', '1–9 Y N'], ['Scroll', 'PgUp PgDn'], ['Undo a delete', 'Mod+Z']],
+    'Harness panel': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
+  };
+  for (const [g, rows] of Object.entries(extra)) (groups[g] ||= []).push(...rows);
+  $('#help').hidden = false;
+  $('#help').innerHTML = `<div class="hbox"><h4>Keyboard shortcuts</h4><div class="hcols">${Object.entries(groups).map(([g, rows]) => `<div class="hgrp"><h5>${esc(g)}</h5>${rows.map(([t, k]) => `<div class="hrow"><span>${esc(t)}</span><span>${kb(k)}</span></div>`).join('')}</div>`).join('')}</div>`
+    + `<p class="dim" style="font-size:12.5px;margin:10px 0 0">Everything is also in the command palette (<kbd>${KEYS('Mod+K')}</kbd>). Single-letter keys work when you are not typing; press <kbd>Esc</kbd> to leave the message box.</p></div>`;
+}
+function closeHelp() { $('#help').hidden = true; }
+$('#help').addEventListener('click', e => { if (e.target.id === 'help') closeHelp(); });
+
+/* ---------- every command, with its shortcut. The palette, the shortcut sheet and the key handler all read this. ---------- */
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const KEYS = spec => spec.split(' ').map(s => s.split('+').map(p => p === 'Mod' ? (MAC ? '⌘' : 'Ctrl') : MAC && p === 'Alt' ? '⌥' : MAC && p === 'Shift' ? '⇧' : p).join(MAC ? '' : '+')).join(' ');
+const CODE = {'.': 'Period', '↓': 'ArrowDown', '↑': 'ArrowUp'};
+function hit(e, spec) {
+  const parts = spec.split('+'), key = parts.pop();
+  if ((e.ctrlKey || e.metaKey) !== parts.includes('Mod') || e.altKey !== parts.includes('Alt')) return false;
+  if (key === '?') return e.key === '?';
+  if (e.shiftKey !== parts.includes('Shift')) return false;
+  return e.code === (CODE[key] || (/^[A-Z]$/.test(key) ? 'Key' + key : /^\d$/.test(key) ? 'Digit' + key : key));
+}
+const has = () => !!st.id;
+const CMDS = [
+  {g: 'Chats', t: 'Go to chat…', k: 'Mod+P', run: () => openPal('chat')},
+  {g: 'Chats', t: 'Previous chat (hold to go further back)', k: 'Mod+E', manual: true, run: () => { const c = chatByKey(mru.find(k => k !== chatKey() && chatByKey(k))); c ? openChat(c.m, c.id) : toast('No other recent chat yet.'); }},
+  {g: 'Chats', t: 'Next chat that needs you', k: 'Mod+J', run: nextAttention},
+  {g: 'Chats', t: 'Next chat in the sidebar', k: 'Alt+↓', run: () => stepSide(1)},
+  {g: 'Chats', t: 'Previous chat in the sidebar', k: 'Alt+↑', run: () => stepSide(-1)},
+  {g: 'Chats', t: 'New chat here', k: 'Alt+N', when: () => !!newTarget(), run: () => { const n = newTarget(); newChat(n.m, n.cwd, n.label); }},
+  {g: 'Chats', t: 'New chat in folder…', run: pickFolder},
+  {g: 'Chats', t: 'Focus the chat list', k: 'Mod+Shift+E', run: focusSide},
+  {g: 'This chat', t: 'Rename chat', k: 'F2', when: has, run: startRename},
+  {g: 'This chat', t: 'Generate title', when: has, run: genTitle},
+  {g: 'This chat', t: () => pins.has(chatKey()) ? 'Unpin chat' : 'Pin chat', when: has, run: () => togglePin(chatKey())},
+  {g: 'This chat', t: 'Delete chat', k: 'Mod+Shift+Backspace', when: has, run: () => delChat(st.m, st.id)},
+  {g: 'This chat', t: 'Fork from your last message', when: () => has() && [...st.items.values()].some(e => e.k === 'user'), run: forkLast},
+  {g: 'This chat', t: 'Compact context', when: has, run: compactChat},
+  {g: 'This chat', t: 'Export as Markdown', when: has, run: exportMd},
+  {g: 'This chat', t: 'Copy last reply', when: has, run: copyLast},
+  {g: 'This chat', t: 'Stop the agent', k: 'Esc Esc', manual: true, when: busy, run: stopAgent},
+  {g: 'This chat', t: 'Jump to the newest message', k: 'Mod+End', when: has, run: scrollBottom},
+  {g: 'Message box', t: 'Focus the message box', k: 'I', when: has, run: focusMsg},
+  {g: 'Message box', t: 'Change model', k: 'Mod+.', when: has, run: () => mp.open ? closeModels() : openModels()},
+  {g: 'Message box', t: 'Next thinking level', k: 'Mod+Shift+.', when: has, run: cycleThinking},
+  {g: 'Message box', t: 'Thinking level…', when: has, run: pickThinking},
+  {g: 'Message box', t: 'Attach images', k: 'Mod+U', when: has, run: () => $('#file').click()},
+  {g: 'Layout', t: 'Toggle the sidebar', k: 'Mod+B', run: () => toggle('left')},
+  {g: 'Layout', t: 'Toggle the Harness/Canvas panel', k: 'Mod+Alt+B', run: () => toggle('right')},
+  {g: 'Layout', t: 'Show Harness', k: 'Mod+1', run: () => showTab('harness')},
+  {g: 'Layout', t: 'Show Canvas', k: 'Mod+2', run: () => showTab('canvas')},
+  {g: 'Layout', t: 'Panel fills the window', k: 'Mod+Shift+F', run: () => toggle('full')},
+  {g: 'App', t: 'Command palette', k: 'Mod+K', run: () => openPal('cmd')},
+  {g: 'App', t: 'Keyboard shortcuts', k: '?', run: showHelp},
+  {g: 'App', t: 'Turn on notifications', when: () => canNotify() && Notification.permission === 'default', run: () => askNotify()},
+  {g: 'App', t: 'Add a machine', run: () => openDialog()},
+  {g: 'App', t: 'Sign out', run: () => { if (confirm('Sign out of this keeper on this device?')) signOut(); }},
+];
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(a.type)) || a.isContentEditable); };
+let escAt = 0;
+document.addEventListener('keydown', e => {
+  if (locked || e.isComposing) return;
+  if ($('#dlg').style.display === 'grid') { if (e.key === 'Escape') $('#dlg').style.display = 'none'; return; }
+  if (!$('#help').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelp(); } return; }
+  if (pal.open) {
+    if (e.key === 'Escape') { e.preventDefault(); closePal(); }
+    else if (hit(e, 'Mod+K')) { e.preventDefault(); pal.mode === 'cmd' ? closePal() : openPal('cmd'); }
+    else if (hit(e, 'Mod+P')) { e.preventDefault(); pal.mode === 'chat' ? closePal() : openPal('chat'); }
+    return;
+  }
+  if (ringKey(e)) return;
+  if (toast.act && hit(e, 'Mod+Z')) { e.preventDefault(); const a = toast.act; hideToast(); a.run(); return; }
+  for (const c of CMDS) {
+    if (!c.k || c.manual || (!/Mod|Alt|F\d/.test(c.k) && typing()) || !hit(e, c.k)) continue;
+    e.preventDefault();
+    if (!c.when || c.when()) c.run();
+    return;
+  }
+  if (e.key === 'Escape') return onEsc();
+  if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/' && st.id) { e.preventDefault(); focusMsg(); if (!$('#msg').value) { $('#msg').value = '/'; updateCpop(); } return; }
+  answerKey(e);
+});
+// Esc closes the innermost thing; with nothing open it leaves the message box, and twice in a row stops a working agent
+function onEsc() {
+  if (cpop.open) return closeCpop();
+  if (mp.open) { closeModels(); return $('#msg').focus(); }
+  if ($('#lb').style.display === 'grid') { $('#lb').style.display = 'none'; return; }
+  if (ui.full) return toggle('full');
+  if (document.activeElement?.closest?.('#side,#panel,.ask')) return focusMsg();
+  if (busy()) {
+    if (Date.now() - escAt < 1500) { escAt = 0; return stopAgent(); }
+    escAt = Date.now();
+    if (st.meta?.status === 'needs-you' && $('#chat .ask .btns')) { $('#chat').focus(); return toast('Answer with 1–9 (or Y / N). Esc again stops the agent.'); }
+    return toast('Press Esc again to stop the agent.');
+  }
+  if (document.activeElement === $('#msg')) $('#chat').focus(); // out of the box, so single-key shortcuts work
+}
+// the open question in the chat: digits pick an option, Y / N answer a yes-or-no, any digit focuses a text answer
+function answerKey(e) {
+  const box = [...document.querySelectorAll('#chat .ask')].reverse().find(b => b.querySelector('.btns')); if (!box) return false;
+  const btns = [...box.querySelectorAll('.btns button')], input = box.querySelector('input'), yn = btns[0]?.dataset.c;
+  let b = null;
+  if (/^[1-9]$/.test(e.key)) { if (input) { e.preventDefault(); input.focus(); return true; } b = btns[+e.key - 1]; }
+  else if (yn && /^[yn]$/i.test(e.key)) b = btns[e.key.toLowerCase() === 'y' ? 0 : 1];
+  if (!b) return false;
+  e.preventDefault(); b.click(); return true;
+}
+$('#chat').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ask input')) { e.preventDefault(); e.target.closest('.ask').querySelector('.btn.go')?.click(); } });
+$('#chat').addEventListener('scroll', () => { const c = $('#chat'); if (c.scrollHeight - c.scrollTop - c.clientHeight < 60) $('#newpill').hidden = true; }, {passive: true});
+// the harness timeline, while the panel has the keyboard
+$('#panel').addEventListener('keydown', e => {
+  if (typing() || e.ctrlKey || e.metaKey || e.altKey || st.tab !== 'harness') return;
+  const n = [...st.items.values()].filter(x => x.k !== 'note').length; if (!n) return;
+  const c = hx.cur ?? n - 1, step = e.shiftKey ? 10 : 1;
+  const to = e.key === 'ArrowLeft' ? c - step : e.key === 'ArrowRight' ? c + step : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
+  if (to == null) return;
+  e.preventDefault(); hx.cur = to >= n - 1 ? null : Math.max(0, to); st.sel = null; drawHarness();
+});
+$('#head').addEventListener('keydown', e => {
+  if (e.target.id !== 'rn') return;
+  if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishRename(false); }
+});
+$('#head').addEventListener('focusout', e => { if (e.target.id === 'rn') setTimeout(() => finishRename(true)); });
+
+/* ---------- the message box: history, / commands, @ files ---------- */
+const hist = {i: -1, list: [], draft: ''};
+function histStep(d) {
+  const el = $('#msg');
+  if (hist.i < 0) {
+    hist.draft = el.value;
+    hist.list = [...new Set([...[...st.items.values()].filter(e => e.k === 'user' && e.txt).map(e => e.txt).reverse(), ...LS.get('sent', [])])];
+  }
+  const i = hist.i + d; if (i >= hist.list.length || i < -1) return;
+  hist.i = i; el.value = i < 0 ? hist.draft : hist.list[i]; grow(); el.setSelectionRange(el.value.length, el.value.length);
+}
+const SLASH = [
+  {n: 'model', a: '[search]', d: 'Change model', run: a => { openModels(); if (a) { $('#mq').value = mp.q = a; drawModels(); } }},
+  {n: 'think', a: '[level]', d: 'Thinking level', run: a => a ? setModel({thinking: a}, `Thinking: ${a}`) : pickThinking()},
+  {n: 'new', d: 'New chat in this folder', run: () => { const n = newTarget(); if (n) newChat(n.m, n.cwd, n.label); }},
+  {n: 'rename', a: '[name]', d: 'Rename this chat', run: a => a ? renameTo(a) : startRename()},
+  {n: 'title', d: 'Generate a title', run: genTitle},
+  {n: 'fork', d: 'Fork from your last message', run: forkLast},
+  {n: 'compact', d: 'Compact the context', run: compactChat},
+  {n: 'export', d: 'Download the chat as Markdown', run: exportMd},
+  {n: 'copy', d: 'Copy the last reply', run: copyLast},
+  {n: 'pin', d: 'Pin or unpin this chat', run: () => togglePin(chatKey())},
+  {n: 'delete', d: 'Delete this chat', run: () => delChat(st.m, st.id)},
+  {n: 'stop', d: 'Stop the agent', run: stopAgent},
+  {n: 'help', d: 'Keyboard shortcuts', run: showHelp},
+];
+// our own commands run here; anything else (skills, prompt templates, extension commands) goes to pi as typed
+function runSlash(text) {
+  const m = text.match(/^\/([\w-]+)(?:\s+([\s\S]*))?$/), c = m && SLASH.find(x => x.n === m[1]);
+  if (!c) return false;
+  c.run((m[2] || '').trim()); return true;
+}
+const cpop = {open: false, mode: '', kb: 0, items: [], start: 0, end: 0};
+const files = {key: '', at: 0, list: null, loading: false};
+function loadFiles() {
+  const key = chatKey();
+  if ((files.key === key && Date.now() - files.at < 30000) || files.loading) return;
+  files.loading = true;
+  chatApi('/files').then(r => { if (key === chatKey()) Object.assign(files, {key, at: Date.now(), list: r.files}); }, () => { if (key === chatKey()) Object.assign(files, {key, at: Date.now(), list: []}); })
+    .finally(() => { files.loading = false; if (cpop.open && cpop.mode === 'at') updateCpop(); });
+}
+function updateCpop() {
+  const el = $('#msg'), v = el.value, at = el.selectionStart;
+  if (!st.id || el.selectionEnd !== at) return closeCpop();
+  const before = v.slice(0, at);
+  let m, items;
+  if ((m = before.match(/^\/([\w:-]*)$/))) {
+    const q = m[1], skills = (hx.data?.skills || []).map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true}));
+    items = [...SLASH, ...skills].map(c => ({...c, s: c.n.startsWith(q) ? 2000 - c.n.length : fuzzy(q, c.n)})).filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30)
+      .map(c => ({label: '/' + c.n, hint: (c.a ? c.a + '  ' : '') + (c.d || ''), cmd: c}));
+    Object.assign(cpop, {mode: 'slash', start: 0, end: at + (v.slice(at).match(/^[\w:-]*/)[0].length)});
+  } else if ((m = before.match(/(?:^|\s)@([^\s@]*)$/))) {
+    loadFiles();
+    const q = m[1], base = p => p.split('/').pop();
+    items = files.key === chatKey() && files.list ? files.list.map(p => ({p, s: q ? Math.max(fuzzy(q, base(p)) + 50, fuzzy(q, p)) : -p.split('/').length})).filter(x => x.s >= (q ? 0 : -1e9)).sort((a, b) => b.s - a.s).slice(0, 40).map(x => ({label: x.p, path: x.p})) : null;
+    Object.assign(cpop, {mode: 'at', start: at - q.length - 1, end: at});
+  } else return closeCpop();
+  const sig = cpop.mode + ':' + (m[1] ?? ''); if (!cpop.open || cpop.sig !== sig) cpop.kb = 0;
+  Object.assign(cpop, {items: items || [], open: true, sig});
+  cpop.kb = Math.max(0, Math.min(cpop.kb, cpop.items.length - 1));
+  const el2 = $('#cpop'); el2.hidden = false;
+  el2.innerHTML = items == null ? `<div class="pempty">Listing files on ${esc(cur()?.name || 'the machine')}…</div>`
+    : items.map((it, i) => `<button type="button" class="prow2${i === cpop.kb ? ' kb' : ''}" data-act="cpick" data-i="${i}"><b class="pt">${esc(it.label)}</b>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</button>`).join('')
+      || `<div class="pempty">${cpop.mode === 'at' ? 'No file matches.' : 'No command matches; Enter sends it to pi as typed.'}</div>`;
+  $('#cpop .kb')?.scrollIntoView({block: 'nearest'});
+}
+function closeCpop() { if (!cpop.open) return; cpop.open = false; $('#cpop').hidden = true; }
+function moveCpop(d) { const n = cpop.items.length; if (!n) return; cpop.kb = (cpop.kb + d + n) % n; updateCpop(); }
+// complete the highlighted item; Enter on one of our own commands that needs nothing more runs it right away
+function pickCpop(i, complete) {
+  const it = cpop.items[i], el = $('#msg'); if (!it) return closeCpop();
+  if (cpop.mode === 'slash' && !complete && !it.cmd.a && !it.cmd.skill) { el.value = ''; grow(); closeCpop(); saveDrafts(); it.cmd.run(''); return; }
+  const ins = cpop.mode === 'slash' ? it.label + ' ' : '@' + it.path + ' ', v = el.value;
+  el.value = v.slice(0, cpop.start) + ins + v.slice(cpop.end).replace(/^ /, '');
+  const pos = cpop.start + ins.length; closeCpop(); el.focus(); el.setSelectionRange(pos, pos); grow(); saveDrafts();
+}
+let draftT = 0;
+$('#msg').addEventListener('input', () => { grow(); hist.i = -1; updateCpop(); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 400); });
+$('#msg').addEventListener('click', updateCpop);
+$('#msg').addEventListener('blur', () => setTimeout(() => { if (!document.activeElement?.closest?.('#cpop,#msg')) closeCpop(); }, 150));
+$('#msg').addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  const el = e.target, plain = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
+  if (cpop.open) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return moveCpop(e.key === 'ArrowDown' ? 1 : -1); }
+    if (((e.key === 'Enter' && plain) || (e.key === 'Tab' && !e.shiftKey)) && cpop.items.length) { e.preventDefault(); return pickCpop(cpop.kb, e.key === 'Tab'); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeCpop(); }
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return send(e.altKey ? 'steer' : 'followUp'); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return send(); }
+  if (e.key === 'ArrowUp' && plain && !el.value.slice(0, el.selectionStart).includes('\n') && el.selectionStart === el.selectionEnd && (!el.value || hist.i >= 0)) { e.preventDefault(); return histStep(1); }
+  if (e.key === 'ArrowDown' && plain && hist.i >= 0 && !el.value.slice(el.selectionEnd).includes('\n')) { e.preventDefault(); return histStep(-1); }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && !e.shiftKey && !el.value && !getSelection().toString() && busy()) { e.preventDefault(); stopAgent(); }
+});
+$('#msg').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateCpop(); });
+addEventListener('beforeunload', saveDrafts);
 
 function boot() {
   drawAll();
