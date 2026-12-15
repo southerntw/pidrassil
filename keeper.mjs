@@ -23,8 +23,21 @@ const SESS_DIR = process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IDLE_KILL_MS = 10 * 60 * 1000;
 // a chat without a name gets one generated after its first reply, with the chat's own model
-const AUTO_TITLE = process.env.PIDRASSIL_AUTO_TITLE !== '0';
-const TITLE_MODEL = process.env.PIDRASSIL_TITLE_MODEL || '';
+// the env vars are the defaults; the settings page writes ~/.config/pidrassil/settings.json, which wins
+const SETTINGS_FILE = path.join(os.homedir(), '.config/pidrassil/settings.json');
+const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '' };
+try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (typeof s.autoTitle === 'boolean') settings.autoTitle = s.autoTitle; if (typeof s.titleModel === 'string') settings.titleModel = s.titleModel; } catch {}
+async function saveSettings(b) {
+  if (typeof b.autoTitle === 'boolean') settings.autoTitle = b.autoTitle;
+  if (typeof b.titleModel === 'string') settings.titleModel = b.titleModel.trim().slice(0, 200);
+  await fsp.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
+  await fsp.writeFile(SETTINGS_FILE, JSON.stringify(settings, null, 2) + '\n');
+  return settings;
+}
+// one-line chat summaries (opt-in in the browser), kept beside the trash: id -> { text, turns, at }
+const SUMMARY_FILE = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'pidrassil/summaries.json');
+const summaries = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(SUMMARY_FILE, 'utf8')); } catch { return {}; } })()));
+const saveSummaries = () => fsp.mkdir(path.dirname(SUMMARY_FILE), { recursive: true }).then(() => fsp.writeFile(SUMMARY_FILE, JSON.stringify(Object.fromEntries(summaries)))).catch(() => {});
 // deleted chats are moved here (session file and canvas) so they can be restored, and purged after 30 days
 const TRASH = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'pidrassil/trash');
 const TRASH_DAYS = 30;
@@ -114,15 +127,21 @@ async function harnessOf(file) {
 // ---- session index: machine > project folder > chats, read from pi's own session files
 const metaCache = new Map(); // file -> { mtimeMs, size, meta }
 const fileById = new Map();
+function addSpent(s, u) {
+  if (!u) return;
+  s.cost += u.cost?.total || 0; s.input += u.input || 0; s.output += u.output || 0; s.cacheRead += u.cacheRead || 0; s.cacheWrite += u.cacheWrite || 0; s.replies++;
+}
 async function scanMeta(file) {
   const st = await fsp.stat(file), hit = metaCache.get(file);
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.meta;
-  const meta = { id: null, cwd: null, title: '', name: '', mtime: st.mtimeMs, file };
+  // spent: what every reply in the file cost, abandoned branches included (pi records usage and dollars per reply)
+  const meta = { id: null, cwd: null, title: '', name: '', mtime: st.mtimeMs, file, spent: { cost: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, replies: 0 } };
   for (const line of (await fsp.readFile(file, 'utf8')).split('\n')) {
     try {
       if (!meta.id && line.startsWith('{"type":"session"')) { const h = JSON.parse(line); meta.id = h.id; meta.cwd = h.cwd; }
       else if (line.startsWith('{"type":"session_info"')) meta.name = JSON.parse(line).name || '';
       else if (!meta.title && line.includes('"message":{"role":"user"')) meta.title = textOf(JSON.parse(line).message.content).trim().slice(0, 90);
+      else if (line.includes('"role":"assistant"') && line.includes('"usage"')) addSpent(meta.spent, JSON.parse(line).message?.usage);
     } catch {}
   }
   metaCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, meta });
@@ -143,7 +162,7 @@ async function allChats() {
       const live = chats.get(m.id);
       // no keeper process but the file just changed: a pi running in a terminal is writing it
       const status = live?.proc ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
-      out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status } });
+      out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
     }
   }
   for (const c of chats.values()) if (!fileById.has(c.id)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
@@ -229,11 +248,11 @@ class Chat {
   constructor(id, cwd, file) {
     Object.assign(this, { id, cwd, file, items: new Map(), images: new Map(), subs: new Set(), pending: new Map(), asks: new Set(),
       seq: 0, ep: 1, n: 0, rid: 0, am: 0, proc: null, running: false, loaded: false, loadedM: 0, name: '', model: '', provider: '', thinking: '', vision: null, tok: 0, ctxw: 0,
-      queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, stderr: '', born: Date.now(), active: Date.now() });
+      queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, summing: null, spent: null, stderr: '', born: Date.now(), active: Date.now() });
   }
   get epoch() { return `${BOOT}-${this.ep}`; }
   get status() { return this.asks.size ? 'needs-you' : this.running ? 'running' : 'idle'; }
-  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue }; }
+  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue, spent: this.spent, summary: summaries.get(this.id) || null, summarizing: !!this.summing }; }
   firstText() { for (const it of this.items.values()) if (it.k === 'user') return it.txt.slice(0, 90); return ''; }
   emit(type, data) { const f = `id: ${this.epoch}.${this.seq}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of this.subs) r.write(f); }
   metaChanged() { this.emit('meta', this.meta()); }
@@ -260,6 +279,7 @@ class Chat {
     if (this.proc) return;
     const st = this.file && await fsp.stat(this.file).catch(() => null);
     if (!st) { this.loaded = true; return; }
+    this.spent = { ...(await scanMeta(this.file)).spent };
     if (this.loaded && st.mtimeMs === this.loadedM) return;
     const branch = await readBranch(this.file);
     const out = new Map(), images = new Map(), old = this.images;
@@ -380,9 +400,26 @@ class Chat {
         if (parts.length >= 6) break;
       }
       if (!parts.length) throw Object.assign(new Error('Nothing to name yet: send a message first'), { code: 400 });
-      const model = TITLE_MODEL || (this.model ? `${this.provider ? this.provider + '/' : ''}${this.model}` : '');
-      return this.setName(await titleFor(parts.join('\n\n').slice(0, 6000), model));
+      return this.setName(await titleFor(parts.join('\n\n').slice(0, 6000), this.helperModel()));
     })().finally(() => { this.titling = null; });
+  }
+  helperModel() { return settings.titleModel || (this.model ? `${this.provider ? this.provider + '/' : ''}${this.model}` : ''); }
+  // a sentence or two on what the chat is about and where it stands; the browser asks for it when the setting is on
+  summarize() {
+    if (this.summing) return this.summing;
+    this.summing = (async () => {
+      await this.ensureLoaded();
+      const all = [...this.items.values()].filter(it => (it.k === 'user' || it.k === 'say') && it.txt?.trim()), turns = all.filter(it => it.k === 'user').length;
+      if (!turns) throw Object.assign(new Error('Nothing to summarize yet'), { code: 400 });
+      const line = it => `${it.k === 'user' ? 'User' : 'Assistant'}: ${it.txt.trim().slice(0, 700)}`;
+      const parts = all.length > 14 ? [line(all[0]), '[…]', ...all.slice(-13).map(line)] : all.map(line);
+      const text = await oneShot('You summarize conversations between a user and a coding agent for a chat list. Reply with one or two plain sentences, at most 35 words: what the user is after and where things stand now. No preamble, no markdown, no quotes.',
+        'Summary of this conversation:', parts.join('\n\n').slice(-9000), this.helperModel(), out => out.trim().replace(/^(summary:\s*)/i, '').replace(/\s+/g, ' ').slice(0, 400));
+      summaries.set(this.id, { text, turns, at: Date.now() }); saveSummaries();
+      return summaries.get(this.id);
+    })().finally(() => { this.summing = null; this.metaChanged(); });
+    this.metaChanged();
+    return this.summing;
   }
   // pi compacts in the background; progress and the result arrive as notes in the chat
   async compact() {
@@ -414,9 +451,9 @@ class Chat {
     } catch (e) { c.proc?.stdin.end(); throw e; }
   }
   // project files for @ mentions; for a remote workspace they are listed on that machine
-  async files() {
+  async files(fresh) {
     const hit = filesCache.get(this.cwd);
-    if (hit && Date.now() - hit.at < 30000) return hit.files;
+    if (hit && !fresh && Date.now() - hit.at < 30000) return hit.files;
     const cfg = await readRemoteCfg(), w = cfg.workspaces.find(w => anchorDir(cfg, w.id) === this.cwd);
     const files = w ? await remoteFiles(w) : await localFiles(this.cwd);
     filesCache.set(this.cwd, { at: Date.now(), files });
@@ -451,7 +488,7 @@ class Chat {
       case 'agent_start': this.running = true; this.metaChanged(); break;
       case 'agent_settled':
         this.running = false; this.metaChanged(); this.syncState().then(() => this.metaChanged()).catch(() => {});
-        if (AUTO_TITLE && !this.name && !this.autoTitled) { this.autoTitled = true; this.generateTitle().catch(e => console.error(`[${this.id}] title:`, e.message)); }
+        if (settings.autoTitle && !this.name && !this.autoTitled) { this.autoTitled = true; this.generateTitle().catch(e => console.error(`[${this.id}] title:`, e.message)); }
         break;
       case 'queue_update': this.queue = { steering: r.steering || [], followUp: r.followUp || [] }; this.metaChanged(); break;
       case 'message_start': {
@@ -473,6 +510,7 @@ class Chat {
         const m = r.message;
         if (m.role === 'assistant') {
           this.model = m.model || this.model; this.provider = m.provider || this.provider; this.tok = m.usage?.totalTokens || this.tok;
+          addSpent(this.spent ||= { cost: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, replies: 0 }, m.usage);
           const tok = m.usage?.totalTokens;
           if (tok) (m.content || []).forEach((b, i) => { const id = b.type === 'toolCall' ? b.id : `a${this.am}:${i}`; if (this.items.has(id)) this.put(id, { tok }); });
           if (m.stopReason === 'error' || m.stopReason === 'aborted') this.note(m.errorMessage || 'Stopped', true);
@@ -526,10 +564,11 @@ async function newChat(cwd) {
 }
 
 // ---- chat titles: a one-off pi with nothing loaded, so it is quick and touches no session
-function titleFor(transcript, model) {
-  const args = ['-p', '--no-session', '-nt', '-ne', '-ns', '-np', '-nc', '--no-mcp', '--offline', '--thinking', 'off', ...(model ? ['--model', model] : []),
-    '--system-prompt', 'You name chat conversations between a user and a coding agent. Reply with only the title: 3 to 6 words, plain text, no quotes, no trailing period.',
-    'Title for this conversation:'];
+const titleFor = (transcript, model) => oneShot('You name chat conversations between a user and a coding agent. Reply with only the title: 3 to 6 words, plain text, no quotes, no trailing period.',
+  'Title for this conversation:', transcript, model, out => out.trim().split('\n').filter(Boolean).pop()?.replace(/^(title:\s*)/i, '').replace(/^["'“‘*#\s]+|["'”’*.\s]+$/g, '').slice(0, 80));
+// a bare pi run (no tools, skills or session) for small jobs like titles and summaries
+function oneShot(system, ask, transcript, model, clean) {
+  const args = ['-p', '--no-session', '-nt', '-ne', '-ns', '-np', '-nc', '--no-mcp', '--offline', '--thinking', 'off', ...(model ? ['--model', model] : []), '--system-prompt', system, ask];
   return new Promise((res, rej) => {
     const p = spawn(PI, args, { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
@@ -538,8 +577,8 @@ function titleFor(transcript, model) {
     p.on('error', e => { clearTimeout(t); rej(e); });
     p.on('close', code => {
       clearTimeout(t);
-      const title = out.trim().split('\n').filter(Boolean).pop()?.replace(/^(title:\s*)/i, '').replace(/^["'“‘*#\s]+|["'”’*.\s]+$/g, '').slice(0, 80);
-      title && code === 0 ? res(title) : rej(new Error(`Could not generate a title. ${err.trim().split('\n').pop() || ''}`));
+      const text = code === 0 && clean(out);
+      text ? res(text) : rej(new Error(`The model gave no answer. ${err.trim().split('\n').pop() || ''}`));
     });
     p.stdin.on('error', () => {}); p.stdin.end(transcript);
   });
@@ -573,6 +612,60 @@ async function remoteFiles(w) {
   const out = await sshScript({ dest: w.host }, `p=${shq(w.path)}; case "$p" in "~") p="$HOME";; "~/"*) p="$HOME/\${p#"~/"}";; esac; cd "$p" 2>/dev/null || exit 0
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git ls-files -co --exclude-standard | head -${FILE_CAP}; else find . -type d \\( ${[...SKIP_DIRS].map(d => `-name ${shq(d)}`).join(' -o ')} \\) -prune -o -type f -print 2>/dev/null | sed 's|^\\./||' | head -${FILE_CAP}; fi`).catch(() => '');
   return out.split('\n').filter(Boolean);
+}
+
+// ---- reading project files, for the Files tab and canvas previews; only inside the chat's folder
+const wsOf = async cwd => { const cfg = await readRemoteCfg(); return cfg.workspaces.find(w => anchorDir(cfg, w.id) === cwd); };
+function relOf(rel) {
+  const r = path.posix.normalize(String(rel || '').replace(/\\/g, '/')).replace(/^\/+/, '');
+  if (!r || r === '.' || r === '..' || r.startsWith('../')) throw Object.assign(new Error('That path is outside the chat\'s folder'), { code: 400 });
+  return r;
+}
+// -> { size, data: Buffer (at most cap bytes) }
+async function readProjectFile(cwd, rel, cap) {
+  rel = relOf(rel);
+  const w = await wsOf(cwd);
+  if (w) {
+    const out = await sshScript({ dest: w.host }, `p=${shq(w.path)}; case "$p" in "~") p="$HOME";; "~/"*) p="$HOME/\${p#"~/"}";; esac
+r=$(cd "$p" 2>/dev/null && pwd -P) || exit 3; f=$(realpath -- "$r"/${shq(rel)} 2>/dev/null) || exit 3
+case "$f" in "$r"/*) ;; *) exit 4;; esac; [ -f "$f" ] || exit 3
+wc -c < "$f"; head -c ${cap} "$f" | base64 | tr -d '\\n'`).catch(() => null);
+    if (!out) throw Object.assign(new Error('No such file'), { code: 404 });
+    const [size, b64 = ''] = out.split('\n');
+    return { size: +size.trim(), data: Buffer.from(b64, 'base64') };
+  }
+  const root = await fsp.realpath(cwd), full = await fsp.realpath(path.join(root, rel)).catch(() => null);
+  if (!full || !full.startsWith(root + path.sep)) throw Object.assign(new Error('No such file'), { code: 404 });
+  const st = await fsp.stat(full);
+  if (!st.isFile()) throw Object.assign(new Error('Not a file'), { code: 404 });
+  const fh = await fsp.open(full);
+  try { const buf = Buffer.alloc(Math.min(cap, st.size)); const { bytesRead } = await fh.read(buf, 0, buf.length, 0); return { size: st.size, data: buf.subarray(0, bytesRead) }; }
+  finally { await fh.close(); }
+}
+const MIME = { html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', bmp: 'image/bmp',
+  woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', wasm: 'application/wasm', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', pdf: 'application/pdf',
+  txt: 'text/plain', md: 'text/plain', csv: 'text/plain', xml: 'text/xml' };
+const mimeOf = p => MIME[path.extname(p).slice(1).toLowerCase()] || 'application/octet-stream';
+// previews are served at /p/<key>/<path>: the key stands in for the token (pages can read their own URL), and
+// every response carries a sandbox CSP, so a page the agent wrote runs with no access to the keeper or this origin
+const previewKeys = new Map(), previewOf = new Map(); // key -> cwd, chat id -> key
+function previewKey(chat) {
+  let k = previewOf.get(chat.id);
+  if (!k) { k = crypto.randomBytes(18).toString('base64url'); previewOf.set(chat.id, k); previewKeys.set(k, chat.cwd); }
+  return k;
+}
+async function servePreview(res, key, rel) {
+  const cwd = previewKeys.get(key);
+  if (!cwd) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('This preview link has expired. Reopen it from pidrassil.'); }
+  try {
+    const { size, data } = await readProjectFile(cwd, decodeURIComponent(rel), 25e6);
+    if (size > data.length) throw Object.assign(new Error('Too big to preview'), { code: 413 });
+    const type = mimeOf(rel);
+    res.writeHead(200, { 'content-type': type.startsWith('text/') || type.endsWith('json') || type.endsWith('xml') ? type + '; charset=utf-8' : type, 'cache-control': 'no-store',
+      'content-security-policy': 'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads', 'x-content-type-options': 'nosniff' });
+    res.end(data);
+  } catch (e) { res.writeHead(e.code === 413 ? 413 : 404, { 'content-type': 'text/plain' }); res.end(e.message); }
 }
 
 // ---- delete: stop the chat's pi, move its session file and canvas pages to the trash; restore moves them back
@@ -745,6 +838,12 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     if (p === '/' || p === '/index.html') { const page = await fsp.readFile(path.join(HERE, 'public/index.html')); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(page); }
+    const pv = p.match(/^(?:\/m\/([^/]+))?\/p\/([\w-]{20,})\/(.+)$/); // canvas previews: the key in the path is the access check
+    if (pv && req.method === 'GET') {
+      if (!pv[1]) return servePreview(res, pv[2], pv[3]);
+      const r = remotes.find(x => x.dest === decodeURIComponent(pv[1]));
+      return r ? proxy(req, res, r, `/p/${pv[2]}/${pv[3]}`) : json(res, 404, { error: 'no such machine' });
+    }
     if (!p.startsWith('/api/') && !p.startsWith('/m/')) return json(res, 404, { error: 'not found' });
     const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('token') || '';
     if (tok.length !== TOKEN.length || !crypto.timingSafeEqual(Buffer.from(tok), Buffer.from(TOKEN))) return json(res, 401, { error: 'bad or missing token' });
@@ -770,9 +869,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await addWorkspace(String(b.host || ''), String(b.path || ''))); }
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
+    if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|name|title|delete|compact|fork|unqueue)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -811,7 +911,13 @@ const server = http.createServer(async (req, res) => {
       const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file) : { sections: [], tools: [], skills: [], changes: [] };
       return json(res, 200, { ...h, home: os.homedir(), cwd: chat.cwd });
     }
-    if (m[2] === 'files') return json(res, 200, { files: await chat.files() });
+    if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
+    if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
+    if (m[2] === 'file') { // text for the Files tab; binary files only get their size and type
+      const rel = relOf(url.searchParams.get('path')), { size, data } = await readProjectFile(chat.cwd, rel, 1.5e6), head = data.subarray(0, 8000);
+      const binary = head.includes(0) || (/^(image|font|audio|video)\/|wasm|pdf|octet/.test(mimeOf(rel)) && !rel.endsWith('.svg'));
+      return json(res, 200, { path: rel, size, mime: mimeOf(rel), binary, truncated: size > data.length, text: binary ? '' : data.toString('utf8') });
+    }
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
     const body = await readBody(req);
     if (m[2] === 'prompt') {
@@ -821,6 +927,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (m[2] === 'name') return json(res, 200, await chat.setName(body.name));
     if (m[2] === 'title') return json(res, 200, await chat.generateTitle());
+    if (m[2] === 'summary') return json(res, 200, await chat.summarize());
     if (m[2] === 'delete') return json(res, 200, await deleteChat(chat));
     if (m[2] === 'compact') return json(res, 200, await chat.compact());
     if (m[2] === 'fork') return json(res, 200, await chat.fork(+body.index || 0, body.text));
@@ -830,7 +937,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
   } catch (e) {
     if (res.headersSent) return res.end();
-    json(res, e.code === 400 ? 400 : 500, { error: e.message });
+    json(res, [400, 404, 413].includes(e.code) ? e.code : 500, { error: e.message });
   }
 });
 if (SOCK) {

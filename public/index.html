@@ -104,7 +104,8 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 #chat{flex:1}
 .chat{max-width:760px;margin:0 auto;padding:28px 28px 20px;display:flex;flex-direction:column;gap:14px}
 .m.user{align-self:flex-end;max-width:78%;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);padding:10px 14px;border-radius:16px 16px 4px 16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}
-.m.say{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.m.say{font-size:var(--chatfs,15px);line-height:1.65;overflow-wrap:anywhere}
+.m.user{font-size:calc(var(--chatfs,15px) - 1px)}
 .m.say p{margin:0 0 10px}.m.say>:last-child{margin-bottom:0}
 .m.say ul,.m.say ol{margin:6px 0 10px;padding-left:22px}.m.say li{margin:3px 0}
 .m.say h3,.m.say h4,.m.say h5,.m.say h6{font:600 15px/1.3 var(--sans);margin:16px 0 6px}
@@ -267,7 +268,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
 
 /* keyboard: command palette and chat switcher, the Ctrl+E ring, the shortcut sheet */
-#pal,#help{position:fixed;inset:0;z-index:99;background:rgba(34,38,31,.28);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
+#pal,#help,#prefs{position:fixed;inset:0;z-index:99;background:rgba(34,38,31,.28);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
 .pbox{width:min(620px,92vw);background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh2);display:flex;flex-direction:column;max-height:70vh;overflow:hidden}
 .pbox>input{border:0;border-bottom:1px solid var(--line);padding:14px 18px;font-size:15px;outline:0;background:transparent}
 #plist{padding:6px}
@@ -359,6 +360,43 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 @keyframes sp{to{transform:rotate(360deg)}}
 .shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @media (max-width:900px){#login{grid-template-columns:1fr}.login-art{display:none}}
+/* settings */
+#prefs{padding-top:7vh}
+#prefs .hbox{width:min(640px,94vw);max-height:84vh}
+.pgrp{margin:0 0 16px}.pgrp h5{margin:0 0 2px;font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.pset{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.pset>span{min-width:0}.pset small{display:block;color:var(--dim);font-size:12px;line-height:1.4;margin-top:1px}
+.pset select,.pset input[type=text]{flex:none;padding:5px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--surface);font-size:13px;max-width:240px}
+.pset input[type=text]{width:220px;font-family:var(--mono);font-size:12px}
+.pset input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--leaf);margin:0}
+.pset :focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.pnote{font-size:12px;color:var(--dim);margin:6px 0 0}
+/* chat summary under the header, cost in the message box bar */
+.sumline{padding:7px 20px;font-size:12.5px;line-height:1.45;color:var(--dim);border-bottom:1px solid var(--line);background:var(--bg);flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sumline[hidden]{display:none}
+.sumline b{font-weight:600;color:var(--faint);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+.cost{display:flex;align-items:center;height:30px;padding:0 6px;font:11px var(--mono);color:var(--faint)}
+/* files tab */
+.fxwrap{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface)}
+.fxbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none;min-width:0}
+.fxbar input{flex:1;min-width:0;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);outline:0;font-size:13px}
+.fxbar .fxp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono);color:var(--dim);direction:rtl;text-align:left}
+.fxbar .btn{padding:4px 10px;font-size:12px}
+.fxlist{flex:1;min-height:0;overflow:auto;padding:6px}
+.fxrow{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:3px 8px;border-radius:6px;font-size:13px;white-space:nowrap;min-width:0}
+.fxrow>span{overflow:hidden;text-overflow:ellipsis}.fxrow:hover{background:var(--hover)}
+.fxrow:focus{outline:0;background:var(--hover);box-shadow:inset 0 0 0 1.5px var(--leaf)}
+.fxrow .tw{width:12px;color:var(--faint);flex:none;font-size:10px}.fxrow.dir{font-weight:500}
+.fxrow small{color:var(--faint);font:11px var(--mono);margin-left:auto;padding-left:10px;overflow:hidden;text-overflow:ellipsis}
+.fxview{flex:1;min-height:0;overflow:auto;padding:16px 20px}
+.fxview:focus{outline:0}
+.fxcode{margin:0;font:12px/1.6 var(--mono);white-space:pre;counter-reset:ln;tab-size:4}
+.fxcode>span{display:block;min-height:1.6em}.fxcode>span::before{counter-increment:ln;content:counter(ln);display:inline-block;width:3.2em;margin-right:14px;text-align:right;color:var(--faint);user-select:none}
+.fxview img{max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.fxnote{color:var(--dim);font-size:12.5px;margin:0 0 12px}
+.cvmd{flex:1;min-height:0;overflow:auto;padding:18px 22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--sh)}
+.cvimg{flex:1;min-height:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--sh);overflow:auto;padding:12px}
+.cvimg img{max-width:100%;max-height:100%}
 </style>
 </head>
 <body>
@@ -368,9 +406,9 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <button class="newchat" data-act="newhere" id="newchat"></button>
     <div class="search" id="search"><input id="q" placeholder="Search chats" autocomplete="off" spellcheck="false"></div>
     <div id="side" class="scroll" style="flex:1;padding-bottom:10px" aria-label="Chats"></div>
-    <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
+    <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="prefs" title="Settings (Ctrl+,)" id="prefsbtn"></button><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
   </aside>
-  <main><div id="head" class="head" data-drag></div><div id="chat" class="scroll" tabindex="-1"></div>
+  <main><div id="head" class="head" data-drag></div><div id="sum" class="sumline" hidden></div><div id="chat" class="scroll" tabindex="-1"></div>
     <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button><div class="cbox">
       <div id="mpop" class="mpop" hidden></div>
       <div id="cpop" class="cpop scroll" hidden></div>
@@ -383,7 +421,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 </div>
 <div id="toast"></div><div id="lb"></div>
 <div id="pal" hidden><div class="pbox"><input id="pq" autocomplete="off" spellcheck="false"><div id="plist" class="scroll"></div><div class="pfoot" id="pfoot"></div></div></div>
-<div id="help" hidden></div><div id="cyc" hidden></div>
+<div id="help" hidden></div><div id="prefs" hidden></div><div id="cyc" hidden></div>
 <div id="dlg"><form><h4>Add a machine</h4>
   <p class="dim">Any machine you can <span class="mono">ssh</span> into from this one, such as <span class="mono">xcamp@aicenter</span>.</p>
   <input id="dest" placeholder="devbox, or user@devbox" autocomplete="off" spellcheck="false">
@@ -423,6 +461,8 @@ const ICO = {
   stop: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>',
   leaf: '<svg class="leaf" viewBox="0 0 24 24" fill="currentColor"><path d="M5 21c0-9 5-15 15-17-1 10-6 15-14 15l-1 2z"/></svg>',
   ask: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>',
+  gear: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  file: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
   out: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>',
   server: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>',
   sideL: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>',
@@ -591,7 +631,7 @@ const MARK = (() => { const c = document.createElement('canvas'); c.width = c.he
 document.querySelectorAll('img.mark').forEach(i => i.src = MARK);
 document.querySelector('link[rel=icon]').href = MARK;
 const markImg = cls => `<img class="mark px ${cls || ''}" src="${MARK}" alt="">`;
-$('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
+$('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#prefsbtn').innerHTML = ICO.gear; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
 $('#search').insertAdjacentHTML('afterbegin', ICO.search); $('#kaddr').textContent = location.host;
 
 /* ---------- machines: this keeper, plus every machine it reaches over ssh ---------- */
@@ -693,16 +733,17 @@ document.addEventListener('pointerdown', e => {
   e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('resizing');
   const left = h.dataset.rz === 'l';
   const move = ev => {
-    if (left) ui.lw = Math.round(Math.min(440, Math.max(190, ev.clientX)));
-    else ui.rw = Math.round(Math.min(innerWidth - (ui.left ? ui.lw || 272 : 0) - 360, Math.max(280, innerWidth - ev.clientX)));
+    const z = ZF(), x = ev.clientX / z, W = innerWidth / z; // pointer positions are in screen pixels, widths in zoomed ones
+    if (left) ui.lw = Math.round(Math.min(440, Math.max(190, x)));
+    else ui.rw = Math.round(Math.min(W - (ui.left ? ui.lw || 272 : 0) - 360, Math.max(280, W - x)));
     layout(false);
   };
   const up = ev => {
     h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
     h.classList.remove('on'); document.body.classList.remove('resizing');
     // dragged most of the way shut: hide it, and give it its usual width back for next time
-    if (left && ev.clientX < 120) { ui.left = false; ui.lw = null; }
-    if (!left && innerWidth - ev.clientX < 160) { ui.right = false; ui.rw = null; }
+    if (left && ev.clientX / ZF() < 120) { ui.left = false; ui.lw = null; }
+    if (!left && (innerWidth - ev.clientX) / ZF() < 160) { ui.right = false; ui.rw = null; }
     layout(); drawHead();
   };
   h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
@@ -804,7 +845,7 @@ function drawSide() {
         const top = ['needs-you', 'running'].find(s => p.chats.some(x => x.status === s));
         const row = x => {
           const key = ckey(m.key, x.id), on = key === chatKey(), pin = pins.has(key), un = !on && isUnread(key, x);
-          return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(p.cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title)}">`
+          return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(p.cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title + (prefs.summaries && x.summary ? '\n' + x.summary : '') + (prefs.cost && x.cost ? `\n${money(x.cost)} spent` : ''))}">`
             + (pin ? `<i class="pin" title="Pinned">${ICO.pin}</i>` : '') + `<span>${esc(x.title)}</span>`
             + (['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : `<small>${ago(x.mtime)}</small>`)
             + `<span class="sacts"><button type="button" data-act="pinchat" data-m="${mi}" data-id="${esc(x.id)}" title="${pin ? 'Unpin' : 'Pin'} (P)">${pin ? ICO.pin : ICO.pinO}</button><button type="button" class="del" data-act="delchat" data-m="${mi}" data-id="${esc(x.id)}" title="Delete (Del)">${ICO.trash}</button></span></div>`;
@@ -1080,11 +1121,11 @@ function drawHarness() {
 // click or drag across the lanes to look at an earlier step
 function hxScrub(ev) {
   const g = hx.geom, svg = $('#hxlanes'); if (!g || !svg) return;
-  const x = ev.clientX - svg.getBoundingClientRect().left, i = Math.round((x - g.x0) / Math.max(1, g.x1 - g.x0) * g.n - .5);
+  const x = (ev.clientX - svg.getBoundingClientRect().left) / ZF(), i = Math.round((x - g.x0) / Math.max(1, g.x1 - g.x0) * g.n - .5);
   hx.cur = i >= g.n - 1 ? null : Math.max(0, i); st.sel = null; drawHarness();
 }
 document.addEventListener('pointerdown', ev => {
-  const svg = ev.target.closest('#hxlanes'); if (!svg || !hx.geom || ev.clientX - svg.getBoundingClientRect().left < hx.geom.x0) return;
+  const svg = ev.target.closest('#hxlanes'); if (!svg || !hx.geom || (ev.clientX - svg.getBoundingClientRect().left) / ZF() < hx.geom.x0) return;
   hx.lane = true; hxScrub(ev);
   const mv = e => hxScrub(e), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -1112,12 +1153,15 @@ function drawHead() {
       + `<button class="icon-btn" data-act="delchat" data-m="${esc(st.m)}" data-id="${esc(st.id)}" title="Delete this chat (${KEYS('Mod+Shift+Backspace')})">${ICO.trash}</button>`) + rbtn;
   if (st.renaming && !rnOpen) { const r = $('#rn'); r.focus(); r.select(); }
   $('#msg').disabled = !st.id;
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : running ? `Queue a message for when the agent finishes (Enter) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (Enter to send · / for commands · @ for files)`;
+  const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
+  $('#msg').placeholder = !st.id ? 'Pick a chat first' : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files)`;
+  drawSum();
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
   const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
   $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (${KEYS('Mod+U')}, or paste, or drop them here)"${st.id ? '' : ' disabled'}>${ICO.clip}</button>`
     + `<button type="button" class="mbtn${mp.open ? ' on' : ''}" data-act="models" title="Change model (${KEYS('Mod+.')}) · thinking level (${KEYS('Mod+Shift+.')})"${st.id ? '' : ' disabled'}>${ICO.spark}<span class="mn">${esc(mname || 'Model')}</span>${s?.thinking && s.thinking !== 'off' ? `<span class="th">${esc(s.thinking)}</span>` : ''}${ICO.down}</button>`
     + (pct != null ? `<button type="button" class="ctx${pct >= 85 ? ' hot' : pct >= 65 ? ' warm' : ''}" data-act="compact" style="--p:${pct}%" title="Context: ${Math.round(s.tok / 1000)}k of ${Math.round(s.ctxw / 1000)}k tokens. Click to compact."><i></i>${pct}%</button>` : '')
+    + (prefs.cost && s?.spent?.replies ? `<span class="cost" title="${esc(spentText(s.spent))}">${money(s.spent.cost)}</span>` : '')
     + `<span class="sp"></span>`
     + (running ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
   $('#hint').innerHTML = st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
@@ -1128,7 +1172,7 @@ function drawHead() {
 // "(2) …" in the tab title while chats wait for you
 function setTitle() {
   const n = chatList().filter(c => c.status === 'needs-you').length;
-  document.title = (n ? `(${n}) ` : '') + (st.id ? `${titleOf()} · pidrassil` : 'pidrassil');
+  document.title = (n && prefs.tabCount ? `(${n}) ` : '') + (st.id ? `${titleOf()} · pidrassil` : 'pidrassil');
 }
 // messages waiting in pi's queue: steering ones go in after the current tool calls, the rest when the agent is done
 function drawQueue() {
@@ -1138,7 +1182,7 @@ function drawQueue() {
 }
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
-  $('#tabs').innerHTML = ['harness', 'canvas'].map(t => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.cv.files.length ? '<i class="bul"></i>' : ''}</button>`).join('')
+  $('#tabs').innerHTML = ['harness', 'canvas', 'files'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
     + `<span class="sp"></span>${st.id && n ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
     + (ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
       : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button><button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>`);
@@ -1148,12 +1192,8 @@ function drawPanel() {
   if (st.tab === 'harness') {
     $('#panel').innerHTML = `<div id="hxmap" class="hxmap scroll"></div><div id="hxtl" class="hxtl"></div><div id="insp" class="insp scroll"></div>`;
     drawHarness();
-  } else {
-    const f = st.cv.files;
-    $('#panel').innerHTML = !st.id || !f.length ? `<div class="empty"><div>${markImg()}No canvas artifact for this chat.<br><span class="dim" style="font-size:13px">Pages the agent builds with pi-monet on the machine show up here.</span></div></div>`
-      : `<div class="cvbar">${f.map(x => `<button class="${x.file === st.cv.file ? 'on' : ''}" data-act="cvfile" data-f="${esc(x.file)}">${esc(x.file)}</button>`).join('')}<span style="flex:1"></span><span class="dim mono">${esc(cur().name)}</span></div><div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`;
-    st.cv.mtime = 0; pollCanvas();
-  }
+  } else if (st.tab === 'files') drawFiles();
+  else drawCanvas();
 }
 function drawChat() {
   const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
@@ -1163,13 +1203,13 @@ function drawChat() {
 }
 const drawAll = () => { drawSide(); drawHead(); drawPanel(); drawChat(); };
 let queued = false;
-const draw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawChat(); drawHarness(); }); };
+const draw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawChat(); drawHarness(); cvCheck(); }); };
 // A short marimba run (C-E-G-C) when the open chat finishes. Synthesized, no audio file. Browsers keep audio
 // locked until the first click or key press, so the context is resumed then; after that it plays in background tabs too.
 let audio;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => (audio ||= new AudioContext()).resume(), {once: true, capture: true});
 function doneSound() {
-  if (!audio || audio.state !== 'running') return;
+  if (!prefs.sound || !audio || audio.state !== 'running') return;
   const t0 = audio.currentTime + .02;
   [523, 659, 784, 1047].forEach((f, i) => { const t = t0 + i * .075; note(f, t, .45, .16); note(f * 4, t, .08, .04); });
   function note(f, t, dur, vol) {
@@ -1194,7 +1234,8 @@ function openChat(mi, id, {keepFocus} = {}) {
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0}, renaming: false});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
+  fx.reset();
   Object.assign(hx, {data: null, of: '', sel: null, cur: null, open: {}});
   hist.i = -1; $('#newpill').hidden = true;
   history.replaceState(null, '', `#${encodeURIComponent(mi)}/${id}`);
@@ -1216,7 +1257,7 @@ function connect() {
   const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}`);
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
-  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle') doneSound(); if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); });
+  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle') doneSound(); if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
   on('item', d => { st.items.set(d.id, d); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
@@ -1229,7 +1270,7 @@ function connect() {
   });
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
-    st.conn = 'online'; drawHead(); draw();
+    st.conn = 'online'; drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
     if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { $('#chat').scrollTop = 1e9; }));
   });
   es.onerror = () => {
@@ -1251,11 +1292,12 @@ async function pollCanvas() {
   try {
     const {files} = await api(cur(), base);
     if (id !== st.id) return;
+    const first = !st.cv.polled; st.cv.polled = true;
     const changed = files.map(f => f.file).join() !== st.cv.files.map(f => f.file).join();
     st.cv.files = files;
-    if (!files.some(f => f.file === st.cv.file)) st.cv.file = files[0]?.file || null;
+    if (changed && cvCheck(first)) return;
     if (changed) { drawTabs(); if (st.tab === 'canvas') return drawPanel(); }
-    const f = files.find(x => x.file === st.cv.file), frame = $('#cvframe');
+    const f = st.cv.file?.startsWith('monet:') && files.find(x => 'monet:' + x.file === st.cv.file), frame = $('#cvframe');
     if (st.tab === 'canvas' && f && frame && f.mtime !== st.cv.mtime) { st.cv.mtime = f.mtime; frame.srcdoc = (await api(cur(), `${base}?file=${encodeURIComponent(f.file)}`)).html; }
   } catch {}
 }
@@ -1285,7 +1327,9 @@ async function send(mode = 'followUp') {
   } catch (e) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); toast(e.message, true); }
 }
 async function newChat(mi, cwd, label) {
-  try { toast(`Starting pi in ${label || cwd}…`); const m = machines.find(x => x.key === mi), c = await api(m, '/api/chats', {cwd}); await pollMachine(m); openChat(mi, c.id); }
+  try { toast(`Starting pi in ${label || cwd}…`); const m = machines.find(x => x.key === mi), c = await api(m, '/api/chats', {cwd});
+    if (prefs.think) await api(m, `/api/chats/${encodeURIComponent(c.id)}/model`, {thinking: prefs.think}).catch(() => {});
+    await pollMachine(m); openChat(mi, c.id); }
   catch (e) { toast(e.message, true); }
 }
 document.addEventListener('click', async ev => {
@@ -1327,6 +1371,14 @@ document.addEventListener('click', async ev => {
   else if (a === 'img') { $('#lb').innerHTML = `<img src="${esc(d.src)}">`; $('#lb').style.display = 'grid'; }
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
   else if (a === 'cvfile') { st.cv.file = d.f; drawPanel(); }
+  else if (a === 'prefs') openPrefs();
+  else if (a === 'fxrow') fxOpen(d.p, d.dir === '1');
+  else if (a === 'fxback') fxBack();
+  else if (a === 'fxraw') { fx.view.raw = !fx.view.raw; drawFxView(); }
+  else if (a === 'fxmention') fxMention(d.p);
+  else if (a === 'fxcanvas') fxCanvas(d.p);
+  else if (a === 'fxrefresh') fxLoad(true);
+  else if (a === 'summarize') summarize(true);
   else if (a === 'stop') stopAgent();
   else if (a === 'rename') startRename();
   else if (a === 'gentitle') genTitle();
@@ -1429,11 +1481,287 @@ function fuzzy(q, s) {
   return score;
 }
 
+/* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: true, notify: true, tabCount: true, autoCanvas: 'open', cost: true, summaries: false};
+const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
+const ZF = () => (prefs.zoom || 100) / 100;
+function applyPrefs() {
+  document.documentElement.style.zoom = prefs.zoom === 100 ? '' : String(prefs.zoom / 100);
+  document.documentElement.style.setProperty('--chatfs', prefs.chatSize + 'px');
+}
+applyPrefs();
+function setPref(k, v) {
+  prefs[k] = v; LS.set('prefs', prefs); applyPrefs();
+  drawSide(); drawHead(); drawTabs(); draw();
+  if (k === 'autoCanvas' && st.tab === 'canvas') { st.cv.sig = null; drawPanel(); }
+  if (k === 'summaries' && v) maybeSummarize();
+  if (k === 'notify' && v) askNotify();
+}
+const kset = {m: null, data: null, err: ''};
+async function loadKset() {
+  const m = cur() || machines.find(x => !x.key); Object.assign(kset, {m, data: null, err: ''});
+  try { kset.data = await api(m, '/api/settings'); } catch (e) { kset.err = e.message; }
+  if (!$('#prefs').hidden) drawPrefs(true);
+}
+async function saveKset(k, v) {
+  try { kset.data = await api(kset.m, '/api/settings', {[k]: v}); toast(`Saved on ${kset.m.name}.`); } catch (e) { toast(e.message, true); }
+}
+function openPrefs() {
+  closePal(true); closeHelp();
+  $('#prefs').hidden = false; drawPrefs(); loadKset();
+  $('#prefs select, #prefs input')?.focus();
+}
+function closePrefs() { $('#prefs').hidden = true; if (st.id) focusMsg(); }
+function drawPrefs(keep) {
+  const foc = keep && document.activeElement?.closest?.('#prefs') && (document.activeElement.dataset.pref || document.activeElement.dataset.kset);
+  const sel = (k, opts) => `<select data-pref="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}"${String(prefs[k]) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const chk = (k, on = prefs[k], attr = 'pref') => `<input type="checkbox" data-${attr}="${k}"${on ? ' checked' : ''}>`;
+  const row = (t, sub, ctl) => `<label class="pset"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</label>`;
+  const grp = (t, rows) => `<div class="pgrp"><h5>${esc(t)}</h5>${rows.join('')}</div>`;
+  const perm = TAURI ? 'The desktop app sends its own, so this browser setting does nothing there.' : !canNotify() ? 'This browser only allows them over https or on localhost (tailscale serve gives you https).'
+    : Notification.permission === 'denied' ? 'Blocked for this site in the browser; allow them in the site settings.' : Notification.permission === 'granted' ? 'For chats that finish or need you while this tab is in the background.' : 'The browser will ask for permission.';
+  const k = kset.m, kd = kset.data;
+  $('#prefs').innerHTML = `<div class="hbox" role="dialog" aria-label="Settings"><h4>Settings</h4>`
+    + grp('Appearance', [
+      row('Interface size', 'Everything, including the sidebar and panels.', sel('zoom', [80, 90, 100, 110, 120, 135, 150].map(z => [z, z + '%']))),
+      row('Chat text size', 'The messages in the chat.', sel('chatSize', [13, 14, 15, 16, 17, 18, 20].map(s => [s, s + ' px' + (s === 15 ? ' (default)' : '')]))),
+    ])
+    + grp('Message box', [
+      row('Send with', '', sel('sendKey', [['enter', 'Enter · Shift+Enter for a new line'], ['mod', `${KEYS('Mod+Enter')} · Enter for a new line`]])),
+      row('Thinking level for new chats', 'Set right after a chat starts; pi\'s own default otherwise.', sel('think', [['', 'pi\'s default'], ...['off', 'minimal', 'low', 'medium', 'high', 'xhigh'].map(t => [t, t])])),
+    ])
+    + grp('Canvas', [
+      row('Pages, Markdown and images the agent writes', 'pi-monet pages always show up in the canvas.', sel('autoCanvas', [['open', 'Open them in the canvas'], ['list', 'Just list them'], ['off', 'Leave them out']])),
+    ])
+    + grp('Alerts', [
+      row('Chime when a chat finishes', '', chk('sound')),
+      row('Notifications', perm, chk('notify')),
+      row('Count of chats that need you in the tab title', '', chk('tabCount')),
+    ])
+    + grp('Chat info', [
+      row('Show what a chat cost', 'From the usage pi records for each reply: next to the context meter, and when you hover a chat in the list.', chk('cost')),
+      row('Chat summaries', 'One or two lines under the title, rewritten every few messages by the title model. Each one is a small model call.', chk('summaries')),
+    ])
+    + grp(`Keeper on ${k?.name || 'this machine'}`, kset.err ? [`<p class="pnote">${/not found/i.test(kset.err) ? 'This machine runs an older keeper without settings. Update it to change these.' : esc(kset.err)}</p>`] : !kd ? ['<p class="pnote">Loading…</p>'] : [
+      row('Name new chats after their first reply', '', chk('autoTitle', kd.autoTitle, 'kset')),
+      row('Model for titles and summaries', 'provider/model, such as anthropic/claude-haiku-4-5. Empty: the chat\'s own model.', `<input type="text" data-kset="titleModel" value="${esc(kd.titleModel)}" placeholder="the chat's model" spellcheck="false">`),
+    ])
+    + `<p class="pnote">Saved in this browser, except the keeper's. <button class="btn" data-act="prefsreset" style="margin-left:6px;padding:2px 9px;font-size:12px">Reset to defaults</button> · <kbd>Esc</kbd> closes</p></div>`;
+  if (foc) $(`#prefs [data-pref="${foc}"], #prefs [data-kset="${foc}"]`)?.focus();
+}
+$('#prefs').addEventListener('change', e => {
+  const el = e.target, k = el.dataset.pref;
+  if (k) setPref(k, el.type === 'checkbox' ? el.checked : typeof PREFS0[k] === 'number' ? +el.value : el.value);
+  else if (el.dataset.kset) saveKset(el.dataset.kset, el.type === 'checkbox' ? el.checked : el.value);
+});
+$('#prefs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.kset === 'titleModel') { e.preventDefault(); e.target.blur(); } });
+$('#prefs').addEventListener('click', e => {
+  if (e.target.id === 'prefs') closePrefs();
+  else if (e.target.closest('[data-act=prefsreset]')) { Object.assign(prefs, PREFS0); LS.set('prefs', prefs); applyPrefs(); drawAll(); drawPrefs(); }
+});
+
+/* ---------- what a chat cost, and its summary ---------- */
+const money = c => !c ? '$0' : c < .01 ? '<$0.01' : c >= 100 ? '$' + Math.round(c) : '$' + c.toFixed(2);
+const ktok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+const spentText = s => `${money(s.cost)} over ${s.replies} repl${s.replies === 1 ? 'y' : 'ies'}\nTokens in ${ktok(s.input)} · out ${ktok(s.output)}\nCache read ${ktok(s.cacheRead)} · written ${ktok(s.cacheWrite)}`;
+function drawSum() {
+  const el = $('#sum'), s = st.meta?.summary, working = st.meta?.summarizing;
+  const show = !!st.id && prefs.summaries && !!(s?.text || working);
+  el.hidden = !show; if (!show) return;
+  el.innerHTML = `<b>Summary</b>${s?.text ? esc(s.text) : ''}${working ? `<span class="dim">${s?.text ? ' · updating…' : 'Writing a summary…'}</span>` : ''}`;
+  el.title = s ? `${s.text}\n\nWritten after ${s.turns} of your messages; it updates every few messages.` : '';
+}
+const sumAsked = new Set();
+function maybeSummarize() {
+  const s = st.meta; if (!prefs.summaries || !s || s.status !== 'idle' || s.summarizing || st.conn !== 'online') return;
+  const turns = [...st.items.values()].filter(e => e.k === 'user').length;
+  if (turns < 2 || (s.summary && turns - s.summary.turns < 3)) return;
+  const key = chatKey() + ':' + turns; if (sumAsked.has(key)) return;
+  sumAsked.add(key); summarize(false);
+}
+async function summarize(manual) {
+  if (!st.id) return;
+  try { const r = await chatApi('/summary', {}); if (manual && !prefs.summaries) toast(r.text); }
+  catch (e) { if (manual) toast(/not found/i.test(e.message) ? 'This machine\'s keeper is older and cannot summarize. Update it first.' : e.message, true); }
+}
+
+/* ---------- canvas: pi-monet pages, plus pages, Markdown and images the agent wrote in this chat ---------- */
+const PREVIEW = /\.(html?|svg|md|markdown|png|jpe?g|gif|webp|avif)$/i;
+function cvList() {
+  const out = st.cv.files.map(f => ({key: 'monet:' + f.file, label: f.file, kind: 'monet', ver: f.mtime}));
+  const root = st.meta?.cwd ? st.meta.cwd.replace(/\/+$/, '') + '/' : '';
+  if (root && prefs.autoCanvas !== 'off') {
+    const seen = new Map();
+    for (const e of st.items.values()) if (e.k === 'tool' && e.done && !e.err)
+      for (const c of [e, ...(e.nested || [])]) if (c.tool === 'write' || c.tool === 'edit')
+        for (const p of c.paths || []) if (p.startsWith(root) && PREVIEW.test(p) && !p.includes('/.pi/')) { seen.delete(p); seen.set(p, e.id); }
+    for (const [p, ver] of [...seen].reverse()) out.push({key: 'proj:' + p.slice(root.length), label: p.slice(root.length), kind: 'proj', ver});
+  }
+  for (const rel of st.cv.extra) if (!out.some(x => x.key === 'proj:' + rel)) out.push({key: 'proj:' + rel, label: rel, kind: 'proj', ver: 0});
+  return out;
+}
+// called after every redraw: notices new or rewritten files. A new one opens in the canvas if the setting says so;
+// what was already there when the chat opened does not.
+function cvCheck(quiet) {
+  if (!st.id) return false;
+  const list = cvList(), sig = list.map(x => x.key + '@' + x.ver).join('|');
+  if (sig === st.cv.sig) return false;
+  const old = st.cv.sig == null ? null : new Map(st.cv.sig.split('|').filter(Boolean).map(s => { const i = s.lastIndexOf('@'); return [s.slice(0, i), s.slice(i + 1)]; }));
+  st.cv.sig = sig;
+  const fresh = st.cv.ready && !quiet && old && list.find(x => !old.has(x.key));
+  if (fresh && prefs.autoCanvas === 'open') {
+    st.cv.file = fresh.key; if (!ui.right) toggle('right');
+    st.tab = 'canvas'; drawPanel(); return true;
+  }
+  drawTabs();
+  if (st.tab === 'canvas') { const it = list.find(x => x.key === st.cv.file); if (!old || !it || String(it.ver) !== old.get(st.cv.file)) { drawPanel(); return true; } }
+  return false;
+}
+async function previewBase() {
+  if (st.cv.base != null) return st.cv.base;
+  const id = st.id;
+  try { const r = await chatApi('/preview'); if (id === st.id) st.cv.base = r.base; } catch { if (id === st.id) st.cv.base = false; }
+  return st.cv.base;
+}
+const previewURL = rel => st.cv.base ? cur().base + st.cv.base + rel.split('/').map(encodeURIComponent).join('/') : null;
+const NOPREVIEW = '<div class="empty"><div>This machine runs an older keeper that cannot preview files. Update it first.</div></div>';
+function drawCanvas() {
+  const list = st.id ? cvList() : [];
+  if (!list.length) { $('#panel').innerHTML = `<div class="empty"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span></div></div>`; return; }
+  if (!list.some(x => x.key === st.cv.file)) st.cv.file = list[0].key;
+  const it = list.find(x => x.key === st.cv.file), rel = it.label;
+  const bar = `<div class="cvbar">${list.map(x => `<button class="${x.key === st.cv.file ? 'on' : ''}" data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.label)}">${esc(x.label.split('/').pop())}</button>`).join('')}<span style="flex:1"></span>`
+    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + `<span class="dim mono">${esc(cur().name)}</span></div>`;
+  if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
+  if (/\.(md|markdown)$/i.test(rel)) {
+    $('#panel').innerHTML = bar + `<div class="cvwrap"><div class="cvmd"><div class="m say" id="cvmd"><span class="dim">Loading…</span></div></div></div>`;
+    chatApi('/file?path=' + encodeURIComponent(rel)).then(r => { const el = $('#cvmd'); if (el && st.cv.file === it.key) el.innerHTML = md(r.text); }, e => { const el = $('#cvmd'); if (el) el.textContent = e.message; });
+    return;
+  }
+  if (st.cv.base === false) { $('#panel').innerHTML = bar + NOPREVIEW; return; }
+  if (st.cv.base == null) { $('#panel').innerHTML = bar; previewBase().then(() => st.tab === 'canvas' && drawPanel()); return; }
+  const src = previewURL(rel) + '?v=' + encodeURIComponent(it.ver);
+  $('#panel').innerHTML = bar + `<div class="cvwrap">${/\.html?$/i.test(rel) ? `<iframe id="cvframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(src)}"></iframe>` : `<div class="cvimg"><img src="${esc(src)}" alt="${esc(rel)}"></div>`}</div>`;
+}
+
+/* ---------- files: the open chat's folder, to read files, mention them, or open them in the canvas ---------- */
+const fx = {reset() { Object.assign(fx, {key: '', list: null, tree: null, open: new Set(), q: '', view: null, loading: false, err: '', focus: null}); }};
+fx.reset();
+async function fxLoad(fresh) {
+  const key = chatKey(); if (!st.id || (fx.loading && !fresh)) return;
+  fx.loading = true;
+  try { const r = await chatApi('/files' + (fresh ? '?fresh=1' : '')); if (key !== chatKey()) return; Object.assign(fx, {key, list: r.files.slice().sort(), tree: null, err: ''}); if (fresh) toast(`${r.files.length} files.`); }
+  catch (e) { if (key === chatKey()) Object.assign(fx, {key, list: [], tree: null, err: e.message}); }
+  finally { fx.loading = false; if (key === chatKey() && st.tab === 'files' && !fx.view) $('#fxlist') ? fxDrawList() : drawFiles(); }
+}
+function fxTree() {
+  if (fx.tree) return fx.tree;
+  const node = () => ({dirs: new Map(), files: [], n: 0}), root = node();
+  for (const p of fx.list) {
+    const parts = p.split('/'); let n = root;
+    for (let i = 0; i < parts.length - 1; i++) { if (!n.dirs.has(parts[i])) n.dirs.set(parts[i], node()); n = n.dirs.get(parts[i]); n.n++; }
+    n.files.push(p);
+  }
+  return fx.tree = root;
+}
+function fxRows() {
+  if (fx.q) return fx.list.map(p => ({p, s: Math.max(fuzzy(fx.q, p.split('/').pop()) + 50, fuzzy(fx.q, p))})).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 300).map(x => ({p: x.p, depth: 0, flat: true}));
+  const out = [], walk = (n, pre, depth) => {
+    for (const [name, sub] of [...n.dirs].sort((a, b) => a[0].localeCompare(b[0]))) { const p = pre + name; out.push({p, depth, dir: true, n: sub.n}); if (fx.open.has(p)) walk(sub, p + '/', depth + 1); }
+    for (const p of n.files) out.push({p, depth});
+  };
+  walk(fxTree(), '', 0); return out;
+}
+function fxDrawList() {
+  const el = $('#fxlist'); if (!el) return;
+  const fp = document.activeElement?.closest?.('#fxlist') && document.activeElement.dataset.p;
+  if (!fx.list) { el.innerHTML = `<div class="pempty">Listing files on ${esc(cur()?.name || 'the machine')}…</div>`; return; }
+  const rows = fxRows();
+  el.innerHTML = rows.slice(0, 4000).map(r => `<button type="button" class="fxrow${r.dir ? ' dir' : ''}" data-act="fxrow" data-p="${esc(r.p)}" data-dir="${r.dir ? 1 : 0}" style="padding-left:${8 + r.depth * 14}px">`
+    + `<span class="tw">${r.dir ? (fx.open.has(r.p) ? '▾' : '▸') : ''}</span>${r.dir ? ICO.folder : ICO.file}<span>${esc(r.p.split('/').pop())}</span>`
+    + (r.flat ? `<small>${esc(r.p.split('/').slice(0, -1).join('/'))}</small>` : r.dir ? `<small>${r.n}</small>` : '') + `</button>`).join('')
+    || `<div class="pempty">${fx.err ? esc(fx.err) : fx.q ? 'No file matches.' : 'No files here.'}</div>`;
+  const want = fp || fx.focus; fx.focus = null;
+  if (want) { const r = [...el.querySelectorAll('.fxrow')].find(r => r.dataset.p === want); if (r) { r.focus(); r.scrollIntoView({block: 'nearest'}); } }
+}
+function drawFiles() {
+  const p = $('#panel');
+  if (!st.id) { p.innerHTML = `<div class="empty"><div>${markImg()}Open a chat to browse its folder.</div></div>`; return; }
+  if (fx.key !== chatKey() && !fx.loading) fxLoad();
+  if (fx.view) return drawFxView();
+  p.innerHTML = `<div class="fxwrap"><div class="fxbar"><input id="fxq" placeholder="Filter files" value="${esc(fx.q)}" autocomplete="off" spellcheck="false" aria-label="Filter files">`
+    + `<button class="icon-btn" data-act="fxrefresh" title="Reload the file list">↻</button></div><div class="fxlist" id="fxlist"></div></div>`;
+  fxDrawList();
+}
+function fxOpen(p, dir) {
+  if (dir) { fx.open.has(p) ? fx.open.delete(p) : fx.open.add(p); fx.focus = p; return fxDrawList(); }
+  if (st.tab !== 'files') { st.tab = 'files'; if (!ui.right) toggle('right'); }
+  fx.view = {p, data: null, err: '', raw: false};
+  drawPanel();
+  chatApi('/file?path=' + encodeURIComponent(p)).then(r => { if (fx.view?.p === p) { fx.view.data = r; drawFxView(); } }, e => { if (fx.view?.p === p) { fx.view.err = e.message; drawFxView(); } });
+  if (/\.(png|jpe?g|gif|webp|avif|svg|html?)$/i.test(p)) previewBase();
+}
+function drawFxView() {
+  const v = fx.view, d = v.data, isMd = /\.(md|markdown)$/i.test(v.p), isImg = /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(v.p);
+  const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+  let body;
+  if (v.err) body = `<p class="fxnote">${esc(v.err)}</p>`;
+  else if (!d) body = '<p class="fxnote">Loading…</p>';
+  else if (isImg && !v.raw) body = st.cv.base ? `<img src="${esc(previewURL(v.p))}" alt="${esc(v.p)}">` : st.cv.base === false ? NOPREVIEW : (previewBase().then(() => fx.view === v && drawFxView()), '<p class="fxnote">Loading…</p>');
+  else if (d.binary) body = `<p class="fxnote">A binary file (${esc(d.mime)}), ${kb(d.size)}.</p>`;
+  else if (isMd && !v.raw) body = `<div class="m say">${md(d.text)}</div>`;
+  else { const lines = d.text.split('\n'), n = 5000; body = `<pre class="fxcode">${lines.slice(0, n).map(l => `<span>${esc(l)}</span>`).join('')}</pre>${lines.length > n ? `<p class="fxnote">Showing the first ${n} of ${lines.length} lines.</p>` : ''}`; }
+  if (d?.truncated) body = `<p class="fxnote">Showing the first ${kb(d.text.length)} of ${kb(d.size)}.</p>` + body;
+  const canRaw = isMd || /\.svg$/i.test(v.p);
+  $('#panel').innerHTML = `<div class="fxwrap"><div class="fxbar"><button class="btn" data-act="fxback" title="Back to the list (Esc)">← Files</button><span class="fxp" title="${esc(v.p)}">\u200e${esc(v.p)}</span>`
+    + (canRaw ? `<button class="btn" data-act="fxraw">${v.raw ? 'Rendered' : 'Source'}</button>` : '')
+    + `<button class="btn" data-act="fxmention" data-p="${esc(v.p)}" title="Mention it in your message (@)">@ Mention</button>`
+    + (PREVIEW.test(v.p) ? `<button class="btn" data-act="fxcanvas" data-p="${esc(v.p)}" title="Open it in the canvas">Canvas</button>` : '')
+    + `</div><div class="fxview" id="fxview" tabindex="0">${body}</div></div>`;
+  if (document.activeElement === document.body || document.activeElement?.closest?.('#panel')) $('#fxview').focus();
+}
+function fxBack() { fx.focus = fx.view?.p; fx.view = null; drawPanel(); if (!$('#fxlist .fxrow:focus')) ($('#fxlist .fxrow') || $('#fxq'))?.focus(); }
+function fxMention(p) {
+  if (!st.id) return;
+  const el = $('#msg'), at = el.selectionStart ?? el.value.length, pre = el.value.slice(0, at);
+  const add = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + p + ' ';
+  el.value = pre + add + el.value.slice(at); grow(); saveDrafts(); el.focus(); el.setSelectionRange(at + add.length, at + add.length);
+}
+function fxCanvas(p) { if (!st.cv.extra.includes(p)) st.cv.extra.push(p); st.cv.file = 'proj:' + p; st.cv.sig = null; showTab('canvas'); }
+$('#panel').addEventListener('input', e => { if (e.target.id === 'fxq') { fx.q = e.target.value; fxDrawList(); $('#fxlist').scrollTop = 0; } });
+$('#panel').addEventListener('keydown', e => {
+  if (st.tab !== 'files' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target, k = e.key; let used = true;
+  if (t.id === 'fxq') {
+    if (k === 'ArrowDown') $('#fxlist .fxrow')?.focus();
+    else if (k === 'Enter') $('#fxlist .fxrow')?.click();
+    else if (k === 'Escape' && t.value) { t.value = fx.q = ''; fxDrawList(); }
+    else used = false;
+  } else if (fx.view) {
+    if (k === 'Escape' || k === 'Backspace') fxBack();
+    else if (k === '@') fxMention(fx.view.p);
+    else used = false;
+  } else if (t.classList?.contains('fxrow')) {
+    const rows = [...$('#fxlist').querySelectorAll('.fxrow')], i = rows.indexOf(t), d = t.dataset, go = r => { if (r) { r.focus(); r.scrollIntoView({block: 'nearest'}); } };
+    if (k === 'ArrowDown' || k === 'j') go(rows[i + 1]);
+    else if (k === 'ArrowUp' || k === 'k') i ? go(rows[i - 1]) : $('#fxq').focus();
+    else if (k === 'Home') go(rows[0]);
+    else if (k === 'End') go(rows[rows.length - 1]);
+    else if (k === 'Enter' || k === ' ') t.click();
+    else if (k === 'ArrowRight' || k === 'l') { if (d.dir === '1' && !fx.open.has(d.p)) fxOpen(d.p, true); else if (d.dir === '1') go(rows[i + 1]); }
+    else if (k === 'ArrowLeft' || k === 'h') { if (d.dir === '1' && fx.open.has(d.p)) fxOpen(d.p, true); else { const up = d.p.split('/').slice(0, -1).join('/'); go(rows.find(r => r.dataset.p === up)); } }
+    else if (k === '/') $('#fxq').focus();
+    else if (k === '@' && d.dir !== '1') fxMention(d.p);
+    else used = false;
+  } else used = false;
+  if (used) { e.preventDefault(); e.stopPropagation(); }
+});
+
 /* ---------- notifications: in the background, for chats that finish or need you. The desktop app sends its own. ---------- */
 const TAURI = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
 const canNotify = () => !TAURI && 'Notification' in window && isSecureContext;
 function askNotify(auto) {
-  if (!canNotify() || Notification.permission !== 'default' || (auto && LS.get('askedNotify', 0))) return;
+  if (!canNotify() || Notification.permission !== 'default' || (auto && (LS.get('askedNotify', 0) || !prefs.notify))) return;
   LS.set('askedNotify', 1);
   Notification.requestPermission().then(p => p === 'granted' && toast('Notifications on: you hear about chats that finish or need you while this tab is in the background.'));
 }
@@ -1450,7 +1778,7 @@ function watchChats() {
   setTitle();
 }
 function notifyChat(c, head, away) {
-  if (!away || !canNotify() || Notification.permission !== 'granted') return;
+  if (!away || !prefs.notify || !canNotify() || Notification.permission !== 'granted') return;
   const n = new Notification(head, {body: `${c.title} · ${c.mname}`, tag: c.key, icon: MARK});
   n.onclick = () => { window.focus(); openChat(c.m, c.id); n.close(); };
 }
@@ -1574,7 +1902,11 @@ function pickFolder() {
   if (!items.length) return toast('Open a folder on a machine first.', true);
   openPal('list', {title: 'New chat in which folder?', items});
 }
-function showTab(t) { if (!ui.right || ui.full && st.tab === t) { if (!ui.right) toggle('right'); } if (st.tab !== t) { st.tab = t; drawPanel(); } $('#panel').focus(); }
+function showTab(t) {
+  if (!ui.right) toggle('right');
+  if (st.tab !== t) { st.tab = t; drawPanel(); }
+  (t === 'files' && ($('#fxview') || $('#fxlist .fxrow') || $('#fxq')) || $('#panel')).focus();
+}
 
 /* ---------- moving between chats: next in the sidebar, the next one that needs you, the sidebar itself ---------- */
 function stepSide(d) {
@@ -1715,9 +2047,10 @@ function showHelp() {
   const kb = s => s.split(' ').map(p => `<kbd>${KEYS(p)}</kbd>`).join(''), groups = {};
   for (const c of CMDS) if (c.k) (groups[c.g] ||= []).push([typeof c.t === 'function' ? c.t() : c.t, c.k]);
   const extra = {
-    'Message box': [['Send (queues it while the agent works)', 'Enter'], ['Steer the agent now', 'Alt+Enter'], ['New line', 'Shift+Enter'], ['Your earlier messages', '↑ ↓'], ['Commands', '/'], ['Mention a file', '@'], ['Stop the agent (empty box)', 'Mod+C'], ['Remove the last image (empty box)', 'Backspace'], ['Leave the box', 'Esc']],
+    'Message box': [['Send (queues it while the agent works)', prefs.sendKey === 'mod' ? 'Mod+Enter' : 'Enter'], ...(prefs.sendKey === 'mod' ? [['New line', 'Enter']] : []), ['Steer the agent now', 'Alt+Enter'], ['New line', 'Shift+Enter'], ['Your earlier messages', '↑ ↓'], ['Commands', '/'], ['Mention a file', '@'], ['Stop the agent (empty box)', 'Mod+C'], ['Remove the last image (empty box)', 'Backspace'], ['Leave the box', 'Esc']],
     'Chat list': [['Move', '↑ ↓'], ['Open · preview', 'Enter Space'], ['Fold · unfold', '← →'], ['New chat in that folder', 'N'], ['Pin', 'P'], ['Delete', 'Del'], ['Rename', 'F2'], ['Search', '/']],
     'In the chat': [['Answer a question', '1–9 Y N'], ['Scroll', 'PgUp PgDn'], ['Undo a delete', 'Mod+Z']],
+    'Files panel': [['Move', '↑ ↓'], ['Open · fold', 'Enter ← →'], ['Filter', '/'], ['Mention in the message', '@'], ['Back to the list', 'Esc Backspace']],
     'Harness panel': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
   };
   for (const [g, rows] of Object.entries(extra)) (groups[g] ||= []).push(...rows);
@@ -1731,7 +2064,7 @@ $('#help').addEventListener('click', e => { if (e.target.id === 'help') closeHel
 /* ---------- every command, with its shortcut. The palette, the shortcut sheet and the key handler all read this. ---------- */
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEYS = spec => spec.split(' ').map(s => s.split('+').map(p => p === 'Mod' ? (MAC ? '⌘' : 'Ctrl') : MAC && p === 'Alt' ? '⌥' : MAC && p === 'Shift' ? '⇧' : p).join(MAC ? '' : '+')).join(' ');
-const CODE = {'.': 'Period', '↓': 'ArrowDown', '↑': 'ArrowUp'};
+const CODE = {',': 'Comma', '.': 'Period', '↓': 'ArrowDown', '↑': 'ArrowUp'};
 function hit(e, spec) {
   const parts = spec.split('+'), key = parts.pop();
   if ((e.ctrlKey || e.metaKey) !== parts.includes('Mod') || e.altKey !== parts.includes('Alt')) return false;
@@ -1769,9 +2102,13 @@ const CMDS = [
   {g: 'Layout', t: 'Toggle the Harness/Canvas panel', k: 'Mod+Alt+B', run: () => toggle('right')},
   {g: 'Layout', t: 'Show Harness', k: 'Mod+1', run: () => showTab('harness')},
   {g: 'Layout', t: 'Show Canvas', k: 'Mod+2', run: () => showTab('canvas')},
+  {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
+  {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},
+  {g: 'This chat', t: 'Summarize this chat', when: has, run: () => summarize(true)},
   {g: 'Layout', t: 'Panel fills the window', k: 'Mod+Shift+F', run: () => toggle('full')},
   {g: 'App', t: 'Command palette', k: 'Mod+K', run: () => openPal('cmd')},
   {g: 'App', t: 'Keyboard shortcuts', k: '?', run: showHelp},
+  {g: 'App', t: 'Settings', k: 'Mod+,', run: openPrefs},
   {g: 'App', t: 'Turn on notifications', when: () => canNotify() && Notification.permission === 'default', run: () => askNotify()},
   {g: 'App', t: 'Add a machine', run: () => openDialog()},
   {g: 'App', t: 'Sign out', run: () => { if (confirm('Sign out of this keeper on this device?')) signOut(); }},
@@ -1782,6 +2119,7 @@ document.addEventListener('keydown', e => {
   if (locked || e.isComposing) return;
   if ($('#dlg').style.display === 'grid') { if (e.key === 'Escape') $('#dlg').style.display = 'none'; return; }
   if (!$('#help').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelp(); } return; }
+  if (!$('#prefs').hidden) { if (e.key === 'Escape' || hit(e, 'Mod+,')) { e.preventDefault(); closePrefs(); } return; }
   if (pal.open) {
     if (e.key === 'Escape') { e.preventDefault(); closePal(); }
     else if (hit(e, 'Mod+K')) { e.preventDefault(); pal.mode === 'cmd' ? closePal() : openPal('cmd'); }
@@ -1939,8 +2277,8 @@ $('#msg').addEventListener('keydown', e => {
     if (((e.key === 'Enter' && plain) || (e.key === 'Tab' && !e.shiftKey)) && cpop.items.length) { e.preventDefault(); return pickCpop(cpop.kb, e.key === 'Tab'); }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeCpop(); }
   }
-  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return send(e.altKey ? 'steer' : 'followUp'); }
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return send(); }
+  // Enter sends (or Ctrl+Enter, if that is the setting; then Enter is a new line). Alt+Enter steers either way.
+  if (e.key === 'Enter' && !e.shiftKey && (e.altKey || e.ctrlKey || e.metaKey || prefs.sendKey !== 'mod')) { e.preventDefault(); return send(e.altKey ? 'steer' : 'followUp'); }
   if (e.key === 'ArrowUp' && plain && !el.value.slice(0, el.selectionStart).includes('\n') && el.selectionStart === el.selectionEnd && (!el.value || hist.i >= 0)) { e.preventDefault(); return histStep(1); }
   if (e.key === 'ArrowDown' && plain && hist.i >= 0 && !el.value.slice(el.selectionEnd).includes('\n')) { e.preventDefault(); return histStep(-1); }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && !e.shiftKey && !el.value && !getSelection().toString() && busy()) { e.preventDefault(); stopAgent(); }

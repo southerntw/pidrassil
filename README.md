@@ -94,6 +94,19 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
 - Browser notifications when a chat finishes or needs you while the tab is in the background, and a `(n)` count in the
   tab title. Browsers only allow them over https or on localhost (use `tailscale serve`); the desktop app sends its own.
 - Extension dialogs (confirm, select, input) are forwarded to the UI.
+- Canvas: besides pi-monet pages, it shows HTML pages, SVG, images and Markdown the agent writes or edits in the chat,
+  and switches to a new one as soon as it is written (the setting can make that a quiet listing, or turn it off).
+  Pages are served from the chat's folder at `/p/<key>/...`, so their CSS, scripts and images load by relative path;
+  the key is per chat and per keeper run, and every response carries a sandbox CSP, so a page cannot reach the keeper.
+- Files tab (Ctrl+3, or Ctrl+O to search): the chat's folder as a tree (arrows to move and fold, `/` to filter).
+  Markdown is rendered, code shown with line numbers, images displayed; `@` mentions the file in your message and
+  Canvas opens a page there. Reading is limited to the chat's folder (symlinks out of it are refused).
+- What a chat cost, from the usage pi records per reply: next to the context meter (hover for tokens), and on hover in
+  the chat list. Optional one-line summaries under the chat title, rewritten every few messages by the title model.
+- Settings (Ctrl+, or the gear in the sidebar): interface and chat text size, send with Enter or Ctrl+Enter,
+  thinking level for new chats, canvas behaviour, chime, notifications, tab count, cost and summaries. They are saved
+  in the browser, except automatic titles and the title model, which the keeper saves in
+  `~/.config/pidrassil/settings.json` (the `PIDRASSIL_AUTO_TITLE` and `PIDRASSIL_TITLE_MODEL` env vars are the defaults).
 
 ## Known gaps
 
