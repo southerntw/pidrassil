@@ -1370,6 +1370,9 @@ $('#composer').addEventListener('submit', e => { e.preventDefault(); send(); });
 const grow = () => { const el = $('#msg'); el.style.height = '52px'; el.style.height = Math.min(el.scrollHeight, 220) + 'px'; };
 $('#q').addEventListener('input', e => { st.q = e.target.value.trim(); drawSide(); });
 window.addEventListener('resize', draw);
+// the lanes are drawn at the panel's width: redraw when it is shown (it is 0 wide while hidden) or dragged wider
+let panelW = 0;
+new ResizeObserver(() => { const w = $('#panel').clientWidth; if (w && w !== panelW && st.tab === 'harness') drawHarness(); panelW = w; }).observe($('#panel'));
 
 // model picker search: type to filter, arrows to move, Enter to pick
 $('#mpop').addEventListener('input', e => { if (e.target.id === 'mq') { mp.q = e.target.value; mp.kb = 0; drawModels(); } });
