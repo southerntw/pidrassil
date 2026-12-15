@@ -56,6 +56,8 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
 
 - A sign-in screen when the page has no token or the keeper rejects it (remember on this device, or only for the tab), and Sign out in the sidebar.
 - Machine > project folder > chats, built from `~/.pi/agent/sessions`, with chat search.
+  Only the project of the chat you opened last lists its chats; other folders show a count and a status dot until you
+  open them (opening a chat elsewhere moves the focus there). A search lists matches from every folder.
 - Open any existing chat, continue it, or start a new one in a folder.
 - Chats keep running on the machine when the browser goes away. The event stream is resumable,
   so a dropped link replays only what was missed.
@@ -88,7 +90,7 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
   workspaces), ↑ recalls your earlier messages. While the agent works, Enter queues a message for when it is done and
   Alt+Enter steers it now; queued messages show above the box and can be taken back to edit. Esc twice stops the agent.
 - Fork from any of your messages (hover it, or `/fork` for the last one): a new chat with everything before it, and
-  that message in the box to edit. Pin chats to the top of their folder; a dot marks chats that changed since you
+  that message in the box to edit. Pinned chats get their own section above the machines; a dot marks chats that changed since you
   last looked; a context meter next to the model compacts on click. Copy buttons on replies and code blocks;
   export a chat as Markdown.
 - Browser notifications when a chat finishes or needs you while the tab is in the background, and a `(n)` count in the

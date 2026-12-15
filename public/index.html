@@ -92,6 +92,10 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .srow small{color:var(--faint);font-size:11.5px;flex:none}
 .srow:hover{background:var(--hover)}.srow.on{background:var(--surface);box-shadow:var(--sh)}
 .srow.dim{color:var(--dim);font-size:12.5px}
+.hostrow.static{cursor:default}.hostrow.static:hover{color:var(--dim)}.hostrow.static svg{color:var(--gold)}
+.pins{padding-top:6px}.srow.pinned{padding-left:14px}
+.srow small.where{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--mono)}
+.prow .cnt{font:11px var(--mono);color:var(--faint);flex:none}.prow.active b{color:var(--forest)}
 .off .srow,.off .prow{opacity:.5}
 .side footer{margin-top:auto;padding:10px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:13px}
 .avatar{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none;text-transform:uppercase}
@@ -827,36 +831,51 @@ function drawAtts() {
 }
 
 /* ---------- sidebar ---------- */
+// The sidebar shows the chats of one project: the folder of the chat you opened last. Other folders show only
+// their row (with a dot when a chat there is working or needs you) until you open them. Pinned chats sit on top.
+const peek = {}; let peekOf = '';          // folders opened by hand, until the active project changes
+function activeProject() { // the folder of the chat you opened last; before that, the one with the newest activity
+  for (const k of mru) { const c = chatByKey(k); if (c) return c.m + '|' + c.cwd; }
+  const c = chatList().sort((x, y) => y.mtime - x.mtime)[0]; return c ? c.m + '|' + c.cwd : '';
+}
+function folderOpen(k, active, q) { return !!q || (k === active ? !st.col[k] : !!peek[k]); }
+function toggleFolder(k) { if (k === activeProject()) st.col[k] = !st.col[k]; else peek[k] = !peek[k]; drawSide(); }
+function chatRowHTML(m, cwd, x, where) {
+  const mi = esc(m.key), key = ckey(m.key, x.id), on = key === chatKey(), pin = pins.has(key), un = !on && isUnread(key, x);
+  return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}${where ? ' pinned' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title + (where ? `\n${where}` : '') + (prefs.summaries && x.summary ? '\n' + x.summary : '') + (prefs.cost && x.cost ? `\n${money(x.cost)} spent` : ''))}">`
+    + (pin ? `<i class="pin" title="Pinned">${ICO.pin}</i>` : '') + `<span>${esc(x.title)}</span>`
+    + (where ? `<small class="where">${esc(where)}</small>` : '')
+    + (['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : where ? '' : `<small>${ago(x.mtime)}</small>`)
+    + `<span class="sacts"><button type="button" data-act="pinchat" data-m="${mi}" data-id="${esc(x.id)}" title="${pin ? 'Unpin' : 'Pin'} (P)">${pin ? ICO.pin : ICO.pinO}</button><button type="button" class="del" data-act="delchat" data-m="${mi}" data-id="${esc(x.id)}" title="Delete (Del)">${ICO.trash}</button></span></div>`;
+}
 function drawSide() {
   const local = machines.find(m => !m.key);
   $('#who').textContent = local?.host || local?.name || 'keeper';
   $('#avatar').textContent = (local?.host || local?.name || '·')[0];
   $('#newchat').disabled = !newTarget(); $('#newchat').title = newTarget() ? `New chat in ${newTarget().label}` : 'Open a folder on a machine first';
   if (!machines.length) { $('#side').innerHTML = `<div class="dim" style="padding:14px;font-size:13px">${TOKEN ? 'Connecting to the keeper…' : ''}</div>`; return; }
-  const q = st.q.toLowerCase(), focusNav = document.activeElement?.closest?.('#side [data-nav]')?.dataset.nav;
-  $('#side').innerHTML = machines.map(m => {
+  const q = st.q.toLowerCase(), focusNav = document.activeElement?.closest?.('#side [data-nav]')?.dataset.nav, match = x => !q || x.title.toLowerCase().includes(q);
+  const active = activeProject();
+  if (active !== peekOf) { for (const k in peek) delete peek[k]; peekOf = active; }
+  // pinned chats from every machine and folder, above everything
+  const pinnedRows = [];
+  for (const m of machines) for (const p of m.tree || []) for (const x of p.chats)
+    if (pins.has(ckey(m.key, x.id)) && match(x)) pinnedRows.push([x.mtime, chatRowHTML(m, p.cwd, x, `${p.name || p.cwd.split('/').pop() || '/'}${m.key ? ' · ' + m.name : ''}`)]);
+  const pinned = pinnedRows.length ? `<div class="mach pins"><div class="hostrow static">${ICO.pin}Pinned</div>${pinnedRows.sort((a, b) => b[0] - a[0]).map(r => r[1]).join('')}</div>` : '';
+  $('#side').innerHTML = pinned + machines.map(m => {
     const hc = st.col['m:' + m.key] && !q, mi = esc(m.key);
     const meta = m.status === 'online' ? (m.ms != null ? m.ms + 'ms' : 'online') : m.status;
     let out = `<div class="mach ${m.status === 'offline' ? 'off' : ''}"><div class="hostrow" data-act="fold" data-k="m:${mi}" data-nav="m:${mi}" tabindex="-1" title="${esc(m.key ? 'over ssh: ' + m.key : 'this keeper')}"><i class="dot ${m.status}"></i>${esc(m.key ? m.name : m.host || m.name)}${m.kind === 'agent' ? '<span class="tag" title="pi runs on that machine, with its own skills and keys">pi there</span>' : ''}${!m.key ? '<span class="tag">this keeper</span>' : ''}<small>${esc(meta)}</small>${m.key ? `<button class="rm" data-act="rm" data-m="${mi}" title="Remove this machine">×</button>` : ''}</div>`
       + (m.status !== 'online' && m.err ? `<div class="herr">${esc(m.err)}${m.auth ? `<br><button class="btn" data-act="pw" data-m="${mi}">Enter password</button>` : ''}</div>` : '');
     if (!hc) {
       out += (m.tree || []).map(p => {
-        const k = m.key + '|' + p.cwd, c = st.col[k] && !q;
-        const found = q ? p.chats.filter(x => x.title.toLowerCase().includes(q)) : p.chats;
-        if (q && !found.length) return '';
-        // pinned chats stay at the top of their folder and are never hidden under "older"
-        const pinned = found.filter(x => pins.has(ckey(m.key, x.id))), chats = [...pinned, ...found.filter(x => !pins.has(ckey(m.key, x.id)))];
-        const n = st.more[k] || q ? 999 : Math.max(6, pinned.length);
+        const k = m.key + '|' + p.cwd, open = folderOpen(k, active, q);
+        const chats = p.chats.filter(x => match(x) && !pins.has(ckey(m.key, x.id)));
+        if (q && !chats.length) return '';
+        const n = st.more[k] || q ? 999 : 6;
         const top = ['needs-you', 'running'].find(s => p.chats.some(x => x.status === s));
-        const row = x => {
-          const key = ckey(m.key, x.id), on = key === chatKey(), pin = pins.has(key), un = !on && isUnread(key, x);
-          return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(p.cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title + (prefs.summaries && x.summary ? '\n' + x.summary : '') + (prefs.cost && x.cost ? `\n${money(x.cost)} spent` : ''))}">`
-            + (pin ? `<i class="pin" title="Pinned">${ICO.pin}</i>` : '') + `<span>${esc(x.title)}</span>`
-            + (['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : `<small>${ago(x.mtime)}</small>`)
-            + `<span class="sacts"><button type="button" data-act="pinchat" data-m="${mi}" data-id="${esc(x.id)}" title="${pin ? 'Unpin' : 'Pin'} (P)">${pin ? ICO.pin : ICO.pinO}</button><button type="button" class="del" data-act="delchat" data-m="${mi}" data-id="${esc(x.id)}" title="Delete (Del)">${ICO.trash}</button></span></div>`;
-        };
-        return `<div class="prow${c ? ' folded' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${c && top ? `<i class="dot ${top}"></i>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
-          + (c ? '' : chats.slice(0, n).map(row).join('')
+        return `<div class="prow${open ? '' : ' folded'}${k === active ? ' active' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}${open ? '' : ` · ${p.chats.length} chat${p.chats.length === 1 ? '' : 's'}, click to show`}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${!open && top ? `<i class="dot ${top}"></i>` : ''}${!open && chats.length ? `<small class="cnt">${chats.length}</small>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
+          + (!open ? '' : chats.slice(0, n).map(x => chatRowHTML(m, p.cwd, x)).join('')
             + (chats.length > n ? `<div class="srow dim" data-act="more" data-k="${esc(k)}" data-nav="o:${esc(k)}" tabindex="-1">${chats.length - n} older…</div>` : ''));
       }).join('');
       if (!q) out += `<div class="prow" data-act="openfolder" data-m="${mi}" data-nav="f:${mi}" tabindex="-1">${ICO.plus}<span>Open folder…</span></div>`;
@@ -1373,7 +1392,7 @@ document.addEventListener('click', async ev => {
   if (cpop.open && !ev.target.closest('#cpop,#msg')) closeCpop();
   const t = ev.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act, d = t.dataset, chatPath = `/api/chats/${encodeURIComponent(st.id)}`;
-  if (a === 'fold') { st.col[d.k] = !st.col[d.k]; drawSide(); }
+  if (a === 'fold') { if (d.k.startsWith('m:')) { st.col[d.k] = !st.col[d.k]; drawSide(); } else toggleFolder(d.k); }
   else if (a === 'more') { st.more[d.k] = true; drawSide(); }
   else if (a === 'sess') openChat(d.m, d.id);
   else if (a === 'new') { ev.stopPropagation(); newChat(d.m, d.cwd); }
@@ -1500,7 +1519,7 @@ function markSeen() {
   clearTimeout(seenT); seenT = setTimeout(() => LS.set('seen', Object.fromEntries(Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 500))), 800);
 }
 const isUnread = (key, c) => c.status === 'idle' && c.mtime > Math.max(seen[key] || 0, SEEN0) + 1500;
-function togglePin(key) { pins.has(key) ? pins.delete(key) : pins.add(key); LS.set('pins', [...pins]); drawSide(); toast(pins.has(key) ? 'Pinned to the top of its folder.' : 'Unpinned.'); }
+function togglePin(key) { pins.has(key) ? pins.delete(key) : pins.add(key); LS.set('pins', [...pins]); drawSide(); toast(pins.has(key) ? 'Pinned to the top of the list.' : 'Unpinned.'); }
 // every chat on every machine, flat
 function chatList() {
   const out = [];
@@ -1966,7 +1985,7 @@ function focusSide() {
 $('#side').addEventListener('keydown', e => {
   const el = e.target.closest('[data-nav]'); if (!el || e.ctrlKey || e.metaKey || e.altKey) return;
   const rows = [...$('#side').querySelectorAll('[data-nav]')], i = rows.indexOf(el), d = el.dataset, k = e.key;
-  const sess = d.act === 'sess', folder = d.nav.startsWith('p:'), host = d.nav.startsWith('m:');
+  const sess = d.act === 'sess', folder = d.nav.startsWith('p:'), host = d.nav.startsWith('m:'), shut = host ? !!st.col[d.k] : el.classList.contains('folded');
   const go = r => { if (r) { r.focus(); r.scrollIntoView({block: 'nearest'}); } };
   const up = pre => { for (let j = i - 1; j >= 0; j--) if (rows[j].dataset.nav.startsWith(pre)) return rows[j]; };
   let used = true;
@@ -1976,8 +1995,8 @@ $('#side').addEventListener('keydown', e => {
   else if (k === 'End') go(rows[rows.length - 1]);
   else if (k === 'Enter') sess ? openChat(d.m, d.id) : el.click();
   else if (k === ' ') sess ? openChat(d.m, d.id, {keepFocus: true}) : el.click();
-  else if (k === 'ArrowLeft' || k === 'h') { if ((folder || host) && !st.col[d.k]) el.click(); else if (!host) go(up(folder ? 'm:' : 'p:')); }
-  else if (k === 'ArrowRight' || k === 'l') { if ((folder || host) && st.col[d.k]) el.click(); else if (folder || host) go(rows[i + 1]); }
+  else if (k === 'ArrowLeft' || k === 'h') { if ((folder || host) && !shut) el.click(); else if (!host) go(up(folder ? 'm:' : 'p:')); }
+  else if (k === 'ArrowRight' || k === 'l') { if ((folder || host) && shut) el.click(); else if (folder || host) go(rows[i + 1]); }
   else if ((k === 'n' || k === 'N') && d.cwd) newChat(d.m, d.cwd);
   else if ((k === 'p' || k === 'P') && sess) togglePin(ckey(d.m, d.id));
   else if ((k === 'Delete' || k === 'Backspace') && sess) delChat(d.m, d.id);
