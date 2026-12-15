@@ -1262,6 +1262,13 @@ async function pollCanvas() {
 
 /* ---------- actions ---------- */
 // mode: while the agent works, 'followUp' waits until it is done (Enter), 'steer' goes in after its current tool calls (Alt+Enter)
+// pi only loads a skill when /skill:name opens the message; one written mid-sentence is moved to the front, the rest becomes its request
+function skillFirst(text) {
+  if (text.startsWith('/')) return text;
+  const m = text.match(/(^|\s)\/skill:([\w.-]+)(?=\s|$)/); if (!m) return text;
+  const rest = (text.slice(0, m.index) + m[1] + text.slice(m.index + m[0].length)).replace(/[ \t]{2,}/g, ' ').trim();
+  return `/skill:${m[2]}${rest ? ' ' + rest : ''}`;
+}
 async function send(mode = 'followUp') {
   const el = $('#msg'), text = el.value.trim(), imgs = att;
   if ((!text && !imgs.length) || !st.id) return;
@@ -1272,7 +1279,7 @@ async function send(mode = 'followUp') {
   askNotify(true);
   try {
     const running = ['running', 'needs-you'].includes(st.meta?.status);
-    await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: text, images: imgs.map(a => ({data: a.data, mimeType: a.mimeType})), mode});
+    await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: skillFirst(text), images: imgs.map(a => ({data: a.data, mimeType: a.mimeType})), mode});
     if (running) toast(mode === 'steer' ? 'Steering: the agent reads this after its current tool calls.' : 'Queued: the agent reads this when it finishes. Alt+Enter steers instead.');
     imgs.forEach(a => URL.revokeObjectURL(a.url)); pollAll();
   } catch (e) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); toast(e.message, true); }
@@ -1885,6 +1892,13 @@ function updateCpop() {
     items = [...SLASH, ...skills].map(c => ({...c, s: c.n.startsWith(q) ? 2000 - c.n.length : fuzzy(q, c.n)})).filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30)
       .map(c => ({label: '/' + c.n, hint: (c.a ? c.a + '  ' : '') + (c.d || ''), cmd: c}));
     Object.assign(cpop, {mode: 'slash', start: 0, end: at + (v.slice(at).match(/^[\w:-]*/)[0].length)});
+  } else if ((m = before.match(/\s\/([\w:-]*)$/))) {
+    // mid-message: only skills make sense here (our commands and pi's need to open the message)
+    const q = m[1].replace(/^skill:?/, '');
+    items = (hx.data?.skills || []).map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true, s: s.name.startsWith(q) ? 2000 - s.name.length : fuzzy(q, s.name)}))
+      .filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30).map(c => ({label: '/' + c.n, hint: c.d || '', cmd: c}));
+    if (!items.length) return closeCpop(); // probably a path like /tmp
+    Object.assign(cpop, {mode: 'slash', start: at - m[1].length - 1, end: at + (v.slice(at).match(/^[\w:-]*/)[0].length)});
   } else if ((m = before.match(/(?:^|\s)@([^\s@]*)$/))) {
     loadFiles();
     const q = m[1], base = p => p.split('/').pop();
