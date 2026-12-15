@@ -107,13 +107,20 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
   thinking level for new chats, canvas behaviour, chime, notifications, tab count, cost and summaries. They are saved
   in the browser, except automatic titles and the title model, which the keeper saves in
   `~/.config/pidrassil/settings.json` (the `PIDRASSIL_AUTO_TITLE` and `PIDRASSIL_TITLE_MODEL` env vars are the defaults).
+- Branches: a session file is a tree, and a chat continued from two programs at once (pi-web and pidrassil, or a
+  terminal pi) splits into branches; so does `/tree` in pi. pi continues the newest one. When a chat has more than
+  one, the header says "N branches"; pick one there or with Switch branch in Ctrl+K to read it. Replying on an older
+  branch makes it the newest: the keeper appends a `custom` entry (`pidrassil.branch`, not part of the model's
+  context) under that branch's last entry, which is where pi resumes. Nothing is ever removed.
 
 ## Known gaps
 
-- Do not send a message to a chat that is also open in a terminal pi: both would write the same session file.
+- Do not send a message to a chat that is also open in pi-web or a terminal pi: both write the same session file,
+  and the chat splits into branches (see above; nothing is lost, but each program shows only one of them).
   Renaming, titling and forking such a chat start a keeper pi for it too.
 - Pins, drafts, recent chats and what you have seen are kept per browser (localStorage), not on the keeper.
 - A keeper already running on another machine is not replaced when `keeper.mjs` changes; stop it there to update.
 - The keeper forgets live state on restart (chats reload from their session files).
-- No file or diff views, no canvas annotations, no session branching, no thinking display.
+- No diff views, no canvas annotations, no thinking display. Branches can be read and continued, but not created
+  from the UI (fork makes a new chat instead).
 - The token travels in the URL; anyone who has it can run agents on the machine.

@@ -325,6 +325,9 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 .queue .q span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .queue .q b{font:500 10.5px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--gold);flex:none}
 .queue button{font-size:12px;color:var(--forest);flex:none}
+.bchip{cursor:pointer;gap:5px}.bchip:hover{color:var(--ink);border-color:var(--line2)}
+.bchip.old{background:var(--goldbg);border-color:var(--goldline);color:#8a6417}
+#branchbar .q button+button{margin-left:6px}
 .ctx{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:8px;font:11px var(--mono);color:var(--faint)}
 .ctx:hover{background:var(--hover);color:var(--ink)}
 .ctx i{display:block;width:38px;height:5px;border-radius:5px;background:var(--side);overflow:hidden;position:relative;border:1px solid var(--line)}
@@ -413,6 +416,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
       <div id="mpop" class="mpop" hidden></div>
       <div id="cpop" class="cpop scroll" hidden></div>
       <div id="queue" class="queue" hidden></div>
+      <div id="branchbar" class="queue" hidden></div>
       <div id="atts" class="atts" hidden></div>
       <textarea id="msg" placeholder="Pick a chat first" disabled></textarea>
       <div class="cbar" id="cbar"></div>
@@ -476,6 +480,7 @@ const ICO = {
   pin: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z"/></svg>',
   pinO: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z"/></svg>',
   trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  branch: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-11.5 8"/></svg>',
   wand: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 15 9M14 4v2M19 9h2M18 5l1.5-1.5M12 7l5 5"/></svg>',
 };
 
@@ -1149,12 +1154,15 @@ function drawHead() {
   if (!rnOpen) $('#head').innerHTML = lbtn + (!st.id ? `<h2>pidrassil</h2><span class="sp"></span>`
     : (st.renaming ? `<input id="rn" class="rn" value="${esc(titleOf())}" spellcheck="false" aria-label="Chat name">` : `<h2 class="rnable" data-act="rename" title="${esc(titleOf())} · click or F2 to rename">${esc(titleOf())}</h2>`)
       + `<button class="icon-btn" data-act="gentitle" title="Generate a title from the conversation">${ICO.wand}</button>`
-      + `<span class="chip mono" title="${esc(s?.cwd || '')}">${ICO.folder}${esc(s?.where || short(s?.cwd || '', m))}</span><span class="chip"><i class="dot ${dot}"></i>${esc(m.name)}</span><span class="sp"></span>`
+      + `<span class="chip mono" title="${esc(s?.cwd || '')}">${ICO.folder}${esc(s?.where || short(s?.cwd || '', m))}</span><span class="chip"><i class="dot ${dot}"></i>${esc(m.name)}</span>`
+      + (s?.branches?.length > 1 ? `<button class="chip bchip${s.viewing ? ' old' : ''}" data-act="branches" title="This chat's file has ${s.branches.length} branches, for example from being continued in pi-web and here at the same time. Click, or Switch branch in ${KEYS('Mod+K')}.">${ICO.branch}${s.viewing ? 'older branch' : `${s.branches.length} branches`}</button>` : '')
+      + `<span class="sp"></span>`
       + `<button class="icon-btn" data-act="delchat" data-m="${esc(st.m)}" data-id="${esc(st.id)}" title="Delete this chat (${KEYS('Mod+Shift+Backspace')})">${ICO.trash}</button>`) + rbtn;
   if (st.renaming && !rnOpen) { const r = $('#rn'); r.focus(); r.select(); }
   $('#msg').disabled = !st.id;
   const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files)`;
+  drawBranchBar();
+  $('#msg').placeholder = !st.id ? 'Pick a chat first' : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files)`;
   drawSum();
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
   const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
@@ -1175,6 +1183,34 @@ function setTitle() {
   document.title = (n && prefs.tabCount ? `(${n}) ` : '') + (st.id ? `${titleOf()} · pidrassil` : 'pidrassil');
 }
 // messages waiting in pi's queue: steering ones go in after the current tool calls, the rest when the agent is done
+/* ---------- branches: a chat's file is a tree. Two programs writing the same chat (pi-web and pidrassil, say) or
+   /tree in pi leave several branches; pi continues the newest one. You can look at any of them, and replying on an
+   older one makes it the newest. ---------- */
+const hhmm = t => t ? new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+const branchLabel = b => b.first ? `“${b.first}”` : `continues after “${b.last}”`;
+function drawBranchBar() {
+  const s = st.meta, b = s?.viewing && s.branches?.find(x => x.leaf === s.viewing), el = $('#branchbar');
+  el.hidden = !b;
+  if (b) el.innerHTML = `<div class="q"><b>older branch</b><span title="${esc(branchLabel(b))}">${esc(hhmm(b.from))}–${esc(hhmm(b.at))} · ${b.own} message${b.own === 1 ? '' : 's'} of its own. Replying continues this branch and makes it the newest.</span><button type="button" data-act="branches">Switch</button><button type="button" data-act="branchlatest">Back to newest</button></div>`;
+}
+function pickBranch() {
+  const s = st.meta; if (!s?.branches?.length) return toast('This chat has only one branch.');
+  const viewing = s.viewing || s.branches.find(b => b.current)?.leaf;
+  openPal('list', {title: 'Branches of this chat', items: s.branches.map(b => ({
+    t: `${b.current ? 'Newest' : 'Branch'} · ${hhmm(b.from)}–${hhmm(b.at)} · ${branchLabel(b)}`,
+    hint: `${b.leaf === viewing ? 'showing · ' : ''}${b.own} of its own · ${b.messages} in all${b.last && b.first !== b.last ? ` · last: “${b.last}”` : ''}`,
+    run: () => switchBranch(b.leaf)}))});
+}
+async function switchBranch(leaf) {
+  if (!st.id) return;
+  const s = st.meta, now = s?.viewing || s?.branches?.find(b => b.current)?.leaf;
+  if (leaf === now) return;
+  try {
+    const r = await chatApi('/branch', {leaf});
+    hx.data = null; loadHarness(true); $('#chat').scrollTop = 1e9;
+    toast(r.viewing ? 'Showing an older branch. Reply to continue it.' : 'Showing the newest branch.');
+  } catch (e) { toast(e.message, true); }
+}
 function drawQueue() {
   const q = st.meta?.queue || {}, list = [...(q.steering || []).map(t => ['steer', t]), ...(q.followUp || []).map(t => ['next', t])], el = $('#queue');
   el.hidden = !st.id || !list.length;
@@ -1382,6 +1418,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'stop') stopAgent();
   else if (a === 'rename') startRename();
   else if (a === 'gentitle') genTitle();
+  else if (a === 'branches') pickBranch();
+  else if (a === 'branchlatest') switchBranch(st.meta?.branches?.find(b => b.current)?.leaf);
   else if (a === 'delchat') { ev.stopPropagation(); delChat(d.m, d.id); }
   else if (a === 'pinchat') { ev.stopPropagation(); togglePin(ckey(d.m, d.id)); }
   else if (a === 'compact') compactChat();
@@ -2091,6 +2129,8 @@ const CMDS = [
   {g: 'This chat', t: 'Export as Markdown', when: has, run: exportMd},
   {g: 'This chat', t: 'Copy last reply', when: has, run: copyLast},
   {g: 'This chat', t: 'Stop the agent', k: 'Esc Esc', manual: true, when: busy, run: stopAgent},
+  {g: 'This chat', t: 'Switch branch…', when: () => has() && st.meta?.branches?.length > 1, run: pickBranch},
+  {g: 'This chat', t: 'Back to the newest branch', when: () => has() && !!st.meta?.viewing, run: () => switchBranch(st.meta.branches.find(b => b.current)?.leaf)},
   {g: 'This chat', t: 'Edit queued messages', when: () => has() && ((st.meta?.queue?.steering?.length || 0) + (st.meta?.queue?.followUp?.length || 0)) > 0, run: unqueue},
   {g: 'This chat', t: 'Jump to the newest message', k: 'Mod+End', notTyping: true, when: has, run: scrollBottom},
   {g: 'Message box', t: 'Focus the message box', k: 'I', when: has, run: focusMsg},

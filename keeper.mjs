@@ -85,22 +85,46 @@ function pathsOf(tool, a, cwd) {
 }
 const nestedOf = (n, cwd) => n?.calls?.length ? n.calls.map(c => ({ tool: c.name, arg: argOf(c.arguments, cwd), paths: pathsOf(c.name, c.arguments, cwd), ms: c.durationMs, err: c.status === 'error' })) : undefined;
 
-// the active branch of a session file, oldest entry first
-async function readBranch(file) {
-  const entries = [];
-  for (const line of (await fsp.readFile(file, 'utf8')).split('\n')) { if (line) try { entries.push(JSON.parse(line)); } catch {} }
-  const byId = new Map(entries.filter(e => e.id).map(e => [e.id, e])), branch = [];
-  for (let e = entries.filter(e => e.id && e.type !== 'session').pop(); e; e = byId.get(e.parentId)) branch.unshift(e);
-  return branch;
+// A session file is a tree. pi continues from the last entry written, so that entry's branch is the current one.
+// Other branches appear when two programs write the same chat (pi-web and pidrassil, say) or after /tree in pi.
+async function readSession(file) {
+  const all = [];
+  for (const line of (await fsp.readFile(file, 'utf8')).split('\n')) { if (line) try { const e = JSON.parse(line); if (e.id && e.type !== 'session') all.push(e); } catch {} }
+  return { all, byId: new Map(all.map(e => [e.id, e])), latest: all[all.length - 1]?.id || null };
+}
+function chainOf(s, leaf) { // root first
+  const out = [], seen = new Set();
+  for (let e = s.byId.get(leaf); e && !seen.has(e.id); e = s.byId.get(e.parentId)) { seen.add(e.id); out.unshift(e); }
+  return out;
+}
+// the branch ending at leaf (default: the current one), oldest entry first
+async function readBranch(file, leaf) { const s = await readSession(file); return chainOf(s, leaf && s.byId.has(leaf) ? leaf : s.latest); }
+const isTalk = e => e.type === 'message' && (e.message?.role === 'user' || e.message?.role === 'assistant');
+const userText = e => textOf(e.message.content).trim().split('\n')[0].slice(0, 100);
+// one entry per branch that has a conversation of its own, newest first. Tails of bookkeeping entries
+// (pi-web's cache pings, say) without a message of their own are not branches.
+function branchesOf(s) {
+  const parents = new Set(s.all.map(e => e.parentId)), cur = new Set(chainOf(s, s.latest).map(e => e.id)), out = [];
+  for (const leaf of s.all) {
+    if (parents.has(leaf.id)) continue;
+    const chain = chainOf(s, leaf.id), current = leaf.id === s.latest;
+    const fork = current ? 0 : chain.findIndex(e => !cur.has(e.id)), own = chain.slice(Math.max(fork, 0)), talk = own.filter(isTalk);
+    if (!current && !talk.length) continue;
+    const users = chain.filter(e => isTalk(e) && e.message.role === 'user'), ownUsers = own.filter(e => isTalk(e) && e.message.role === 'user');
+    const lastTalk = chain.filter(isTalk).pop();
+    out.push({ leaf: leaf.id, current, messages: chain.filter(isTalk).length, own: talk.length, from: own[0]?.timestamp || null,
+      at: lastTalk?.timestamp || leaf.timestamp || null, first: ownUsers[0] ? userText(ownUsers[0]) : '', last: users.length ? userText(users[users.length - 1]) : '' });
+  }
+  return out.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
 }
 // what the agent was given: system prompt sections, tools (and when they changed), skills. Only the session
 // file has this (pi writes it as a system message), so it is read from there, not from the event stream.
 const skillRe = /<name>([^<]+)<\/name>\s*<description>([^<]*)<\/description>\s*<location>([^<]+)<\/location>/g;
 const unxml = s => s.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-async function harnessOf(file) {
+async function harnessOf(file, leaf) {
   const h = { sections: [], tools: [], skills: [], changes: [] }, tools = new Map();
   let last = null, first = true;
-  for (const e of await readBranch(file)) {
+  for (const e of await readBranch(file, leaf)) {
     const m = e.type === 'message' && e.message;
     if (!m) continue;
     if (m.role !== 'system') {
@@ -248,11 +272,13 @@ class Chat {
   constructor(id, cwd, file) {
     Object.assign(this, { id, cwd, file, items: new Map(), images: new Map(), subs: new Set(), pending: new Map(), asks: new Set(),
       seq: 0, ep: 1, n: 0, rid: 0, am: 0, proc: null, running: false, loaded: false, loadedM: 0, name: '', model: '', provider: '', thinking: '', vision: null, tok: 0, ctxw: 0,
-      queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, summing: null, spent: null, stderr: '', born: Date.now(), active: Date.now() });
+      queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, summing: null, spent: null, stderr: '', born: Date.now(), active: Date.now(),
+      leaf: null, branches: [] }); // leaf: the end of the branch being viewed, when it is not the current one
   }
   get epoch() { return `${BOOT}-${this.ep}`; }
   get status() { return this.asks.size ? 'needs-you' : this.running ? 'running' : 'idle'; }
-  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue, spent: this.spent, summary: summaries.get(this.id) || null, summarizing: !!this.summing }; }
+  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue, spent: this.spent, summary: summaries.get(this.id) || null, summarizing: !!this.summing,
+    branches: this.branches.length > 1 ? this.branches : [], viewing: this.leaf }; }
   firstText() { for (const it of this.items.values()) if (it.k === 'user') return it.txt.slice(0, 90); return ''; }
   emit(type, data) { const f = `id: ${this.epoch}.${this.seq}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of this.subs) r.write(f); }
   metaChanged() { this.emit('meta', this.meta()); }
@@ -281,7 +307,18 @@ class Chat {
     if (!st) { this.loaded = true; return; }
     this.spent = { ...(await scanMeta(this.file)).spent };
     if (this.loaded && st.mtimeMs === this.loadedM) return;
-    const branch = await readBranch(this.file);
+    const s = await readSession(this.file);
+    if (this.leaf) {
+      if (!s.byId.has(this.leaf)) this.leaf = null;
+      else { // someone continued the branch being viewed: follow it to its newest end
+        const at = new Map(s.all.map((e, i) => [e.id, i])), kids = new Map();
+        for (const e of s.all) if (e.parentId) kids.set(e.parentId, Math.max(kids.get(e.parentId) ?? -1, at.get(e.id)));
+        while (kids.has(this.leaf)) this.leaf = s.all[kids.get(this.leaf)].id;
+        if (this.leaf === s.latest) this.leaf = null;
+      }
+    }
+    this.branches = branchesOf(s);
+    const branch = chainOf(s, this.leaf || s.latest);
     const out = new Map(), images = new Map(), old = this.images;
     this.images = images;
     for (const e of branch) {
@@ -361,8 +398,38 @@ class Chat {
     this.thinking = s.thinkingLevel || this.thinking;
     return s;
   }
+  stopProc() {
+    const p = this.proc; if (!p) return;
+    return new Promise(r => { const t = setTimeout(() => { p.kill(); r(); }, 3000); p.once('close', () => { clearTimeout(t); r(); }); p.stdin.end(); });
+  }
+  // look at another branch. Read-only until pi is needed again: then adoptBranch makes it the current one.
+  async viewBranch(leaf) {
+    if (this.running || this.asks.size) throw Object.assign(new Error('Wait for the agent to finish before switching branches'), { code: 400 });
+    const s = await readSession(this.file);
+    if (!s.byId.has(leaf)) throw Object.assign(new Error('That branch is not in this chat any more'), { code: 400 });
+    await this.stopProc(); // its pi sits at the end of the current branch
+    this.leaf = leaf === s.latest ? null : leaf; this.loaded = false;
+    await this.ensureLoaded();
+    return { viewing: this.leaf };
+  }
+  // pi resumes from the last entry in the file, so a marker entry under the viewed branch's end makes it the
+  // current branch. Custom entries are not part of the model's context.
+  async adoptBranch() {
+    if (!this.leaf || !this.file) return;
+    if (this.proc) { if (this.running) throw Object.assign(new Error('The agent is working on another branch'), { code: 400 }); await this.stopProc(); }
+    const leaf = this.leaf, fd = await fsp.open(this.file, 'r+');
+    try {
+      const { size } = await fd.stat(), b = Buffer.alloc(1);
+      if (size) await fd.read(b, 0, 1, size - 1);
+      const line = JSON.stringify({ type: 'custom', id: crypto.randomBytes(4).toString('hex'), parentId: leaf, timestamp: new Date().toISOString(), customType: 'pidrassil.branch', data: { leaf } });
+      await fd.write((size && b[0] !== 10 ? '\n' : '') + line + '\n', size);
+    } finally { await fd.close(); }
+    this.leaf = null; this.loaded = false;
+    await this.ensureLoaded();
+  }
   // the pi process for this chat, started on demand
   async ensureProc() {
+    await this.adoptBranch();
     await this.ensureLoaded();
     const fresh = !this.proc;
     this.start(); this.active = Date.now();
@@ -433,6 +500,7 @@ class Chat {
   // a new chat holding this one up to (not including) the given user message, whose text comes back for editing.
   // A separate pi process does it, so this chat and its process are untouched.
   async fork(index, text) {
+    await this.adoptBranch(); // forking works on the current branch, so the one being viewed becomes it
     await this.ensureLoaded();
     if (!this.file || !fs.existsSync(this.file)) throw Object.assign(new Error('This chat has nothing saved to fork yet'), { code: 400 });
     const c = new Chat(null, this.cwd, this.file);
@@ -872,7 +940,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -908,7 +976,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') {
-      const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file) : { sections: [], tools: [], skills: [], changes: [] };
+      const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file, chat.leaf) : { sections: [], tools: [], skills: [], changes: [] };
       return json(res, 200, { ...h, home: os.homedir(), cwd: chat.cwd });
     }
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
@@ -932,6 +1000,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'compact') return json(res, 200, await chat.compact());
     if (m[2] === 'fork') return json(res, 200, await chat.fork(+body.index || 0, body.text));
     if (m[2] === 'unqueue') return json(res, 200, await chat.unqueue());
+    if (m[2] === 'branch') return json(res, 200, await chat.viewBranch(String(body.leaf || '')));
     if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
     if (m[2] === 'abort') { if (chat.proc) await chat.send({ type: 'abort' }); return json(res, 200, {}); }
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
