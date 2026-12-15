@@ -399,6 +399,29 @@ class Chat {
     this.thinking = s.thinkingLevel || this.thinking;
     return s;
   }
+  // the chat's pi-monet folder, watched while someone has the chat open: every saved page gets a version (unless
+  // pi-monet's daemon took it) and the open pages reload at once
+  watchCanvas() {
+    if (this.cvw || !this.subs.size) return;
+    const dir = monetDir(this), timers = new Map();
+    try {
+      this.cvw = fs.watch(dir, (ev, f) => {
+        if (!f || f.startsWith('.') || !/\.html?$/i.test(f)) return;
+        clearTimeout(timers.get(f));
+        timers.set(f, setTimeout(async () => {
+          timers.delete(f);
+          const abs = path.join(dir, f), content = await fsp.readFile(abs, 'utf8').catch(() => null);
+          if (content != null && !restoringCv.delete(abs)) await snapshotPage(dir, f, content).catch(() => {});
+          this.emit('canvas', { file: f });
+        }, 200));
+      });
+      this.cvw.on('error', () => { this.cvw?.close(); this.cvw = null; });
+      // like pi-monet's daemon on start: record each page as it is now, so the first change can be undone
+      fsp.readdir(dir).then(fs_ => Promise.all(fs_.filter(f => !f.startsWith('.') && /\.html?$/i.test(f))
+        .map(async f => snapshotPage(dir, f, await fsp.readFile(path.join(dir, f), 'utf8'))))).catch(() => {});
+    } catch { this.cvw = null; } // no folder yet: the 1.5 s tick tries again
+  }
+  unwatchCanvas() { if (!this.subs.size && this.cvw) { this.cvw.close(); this.cvw = null; } }
   stopProc() {
     const p = this.proc; if (!p) return;
     return new Promise(r => { const t = setTimeout(() => { p.kill(); r(); }, 3000); p.once('close', () => { clearTimeout(t); r(); }); p.stdin.end(); });
@@ -726,6 +749,100 @@ function previewKey(chat) {
   if (!k) { k = crypto.randomBytes(18).toString('base64url'); previewOf.set(chat.id, k); previewKeys.set(k, chat.cwd); }
   return k;
 }
+// ---- canvas pages: pi-monet's live viewer is local to this machine, so pidrassil brings its useful parts to the
+// Canvas tab. Every page shown there gets this script: it reports errors and lets you pick an element to comment on.
+// It runs inside the sandboxed frame (an opaque origin) and talks to pidrassil only through postMessage.
+function canvasKit() {
+  if (window.__pidrassil) return; window.__pidrassil = 1;
+  const post = m => parent.postMessage(Object.assign({ pd: 1 }, m), '*');
+  const err = (msg, where) => post({ t: 'error', msg: String(msg).slice(0, 600), where: where || '' });
+  addEventListener('error', e => {
+    const el = e.target;
+    if (el && el !== window && (el.src || el.href)) err('Could not load ' + (el.src || el.href), el.tagName.toLowerCase());
+    else err(e.message, (e.filename && !/^about:/.test(e.filename) ? e.filename.split('/').pop() : 'line') + (e.lineno ? ' ' + e.lineno : ''));
+  }, true);
+  addEventListener('unhandledrejection', e => err('Unhandled promise rejection: ' + (e.reason && e.reason.message || e.reason), ''));
+  const ce = console.error;
+  console.error = (...a) => { err(a.map(x => x && x.message || (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' '), 'console.error'); ce.apply(console, a); };
+  let mode = false, cur = null, box = null;
+  const show = el => {
+    box = box || Object.assign(document.documentElement.appendChild(document.createElement('div')), { id: '__pidrassil_box' });
+    box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #e0a72e;background:rgba(224,167,46,.14);border-radius:3px;transition:all .06s';
+    if (!el || el === document.documentElement || el === box) { box.style.display = 'none'; return; }
+    const r = el.getBoundingClientRect();
+    Object.assign(box.style, { display: 'block', left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 4 + 'px', height: r.height + 4 + 'px' });
+  };
+  const selector = el => {
+    const parts = [];
+    for (; el && el.nodeType === 1 && el !== document.documentElement; el = el.parentElement) {
+      if (el.id) { parts.unshift('#' + CSS.escape(el.id)); break; }
+      let s = el.tagName.toLowerCase();
+      const cls = [...el.classList].filter(c => !c.startsWith('__')).slice(0, 2);
+      if (cls.length) s += '.' + cls.map(c => CSS.escape(c)).join('.');
+      const same = el.parentElement ? [...el.parentElement.children].filter(c => c.tagName === el.tagName) : [];
+      if (same.length > 1) s += `:nth-of-type(${same.indexOf(el) + 1})`;
+      parts.unshift(s);
+      if (el === document.body) break;
+    }
+    return parts.join(' > ');
+  };
+  const pick = el => {
+    if (!el || el === document.documentElement) return;
+    cur = el; show(el);
+    const r = el.getBoundingClientRect(), html = el.outerHTML;
+    post({ t: 'pick', sel: selector(el), tag: el.tagName.toLowerCase(), html: html.length > 1500 ? html.slice(0, 1500) + '\n…' : html,
+      text: (el.innerText || '').trim().slice(0, 200), rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+      up: !!(el.parentElement && el.parentElement !== document.documentElement), down: !!el.firstElementChild });
+  };
+  const on = e => mode || e.altKey;
+  addEventListener('mousemove', e => { if (!cur) show(on(e) ? e.target : null); }, true);
+  for (const ev of ['pointerdown', 'mousedown', 'mouseup']) addEventListener(ev, e => { if (on(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('click', e => { if (!on(e)) return; e.preventDefault(); e.stopPropagation(); pick(e.target); }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && (mode || cur)) post({ t: 'cancel' }); }, true);
+  addEventListener('scroll', () => cur && show(cur), true);
+  addEventListener('message', e => {
+    const d = e.data || {}; if (e.source !== parent || d.pd !== 1) return;
+    if (d.t === 'mode') { mode = !!d.on; document.documentElement.style.cursor = mode ? 'crosshair' : ''; if (!mode) { cur = null; show(null); } }
+    else if (d.t === 'walk' && cur) pick(d.dir === 'up' ? (cur.parentElement !== document.documentElement ? cur.parentElement : null) : cur.firstElementChild);
+    else if (d.t === 'clear') { cur = null; show(null); }
+  });
+  post({ t: 'ready' });
+}
+const CANVAS_KIT = `<script>(${canvasKit.toString()})()</script>`;
+const withKit = html => /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + CANVAS_KIT) : CANVAS_KIT + html;
+
+// pi-monet's version history, in its own format (<dir>/.history/<file>.json, up to 30 versions, `current` is 1-based),
+// so its viewer and pidrassil agree. pi-monet's daemon records a version on every save; when it is not running
+// (a remote or headless machine) the keeper does, while someone has the chat open.
+const monetDir = chat => path.join(chat.cwd, '.pi/monet', chat.id);
+const histFile = (dir, file) => path.join(dir, '.history', file.replace(/[^\w.-]/g, '_') + '.json');
+const hashOf = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
+const restoringCv = new Set(); // pages being written by a restore, which must not be recorded as a new version
+async function readHist(dir, file) {
+  try { const raw = JSON.parse(await fsp.readFile(histFile(dir, file), 'utf8')); return Array.isArray(raw) ? { current: raw.length, versions: raw } : raw; }
+  catch { return { current: 0, versions: [] }; }
+}
+async function writeHist(dir, file, hist) { await fsp.mkdir(path.join(dir, '.history'), { recursive: true }); await fsp.writeFile(histFile(dir, file), JSON.stringify(hist)); }
+async function snapshotPage(dir, file, content, note = '') {
+  const hist = await readHist(dir, file), hash = hashOf(content);
+  hist.versions = hist.versions.slice(0, hist.current);
+  const last = hist.versions[hist.versions.length - 1];
+  if (last && last.hash === hash) { if (note && !last.note) { last.note = note; await writeHist(dir, file, hist); } return; }
+  hist.versions.push({ ts: Date.now(), hash, size: Buffer.byteLength(content), note: note || (hist.versions.length ? '' : 'baseline'), content });
+  while (hist.versions.length > 30) hist.versions.shift();
+  hist.current = hist.versions.length;
+  await writeHist(dir, file, hist);
+}
+async function restorePage(dir, file, id) {
+  file = path.basename(file);
+  const hist = await readHist(dir, file), v = hist.versions[id - 1];
+  if (!v) throw Object.assign(new Error('That version is gone'), { code: 400 });
+  hist.current = id; await writeHist(dir, file, hist);
+  const abs = path.join(dir, file); restoringCv.add(abs);
+  await fsp.writeFile(abs, v.content);
+  return { id, current: id, versions: hist.versions.length };
+}
+
 async function servePreview(res, key, rel) {
   const cwd = previewKeys.get(key);
   if (!cwd) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('This preview link has expired. Reopen it from pidrassil.'); }
@@ -733,9 +850,10 @@ async function servePreview(res, key, rel) {
     const { size, data } = await readProjectFile(cwd, decodeURIComponent(rel), 25e6);
     if (size > data.length) throw Object.assign(new Error('Too big to preview'), { code: 413 });
     const type = mimeOf(rel);
+    const body = type.startsWith('text/html') ? Buffer.from(withKit(data.toString('utf8'))) : data; // errors and element comments
     res.writeHead(200, { 'content-type': type.startsWith('text/') || type.endsWith('json') || type.endsWith('xml') ? type + '; charset=utf-8' : type, 'cache-control': 'no-store',
       'content-security-policy': 'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads', 'x-content-type-options': 'nosniff' });
-    res.end(data);
+    res.end(body);
   } catch (e) { res.writeHead(e.code === 413 ? 413 : 404, { 'content-type': 'text/plain' }); res.end(e.message); }
 }
 
@@ -778,7 +896,7 @@ async function purgeTrash() {
 purgeTrash(); setInterval(purgeTrash, 6 * 3600 * 1000).unref();
 
 // tail session files that some other pi (a terminal) is writing, and retire idle processes
-setInterval(() => { for (const c of chats.values()) if (c.subs.size && !c.proc) c.ensureLoaded().catch(() => {}); }, 1500);
+setInterval(() => { for (const c of chats.values()) if (c.subs.size) { c.watchCanvas(); if (!c.proc) c.ensureLoaded().catch(() => {}); } }, 1500);
 setInterval(() => { for (const c of chats.values()) if (c.proc && c.status === 'idle' && Date.now() - c.active > IDLE_KILL_MS) c.proc.stdin.end(); }, 60000);
 
 // ---- other machines, over ssh. Whatever `ssh <dest>` reaches works: tailnet names, ssh config aliases.
@@ -959,9 +1077,9 @@ const server = http.createServer(async (req, res) => {
       ev('meta', chat.meta());
       for (const it of chat.items.values()) if (it.seq > from) { ev('item', it); sent++; }
       ev('synced', { replayed: sent, resumed: from > 0 }, `${chat.epoch}.${chat.seq}`); // the id only moves once the whole replay is out
-      chat.subs.add(res);
+      chat.subs.add(res); chat.watchCanvas();
       const beat = setInterval(() => res.write(': beat\n\n'), 20000);
-      req.on('close', () => { clearInterval(beat); chat.subs.delete(res); });
+      req.on('close', () => { clearInterval(beat); chat.subs.delete(res); chat.unwatchCanvas(); });
       return;
     }
     if (m[2] === 'image') {
@@ -971,8 +1089,10 @@ const server = http.createServer(async (req, res) => {
       return res.end(Buffer.from(img.data, 'base64'));
     }
     if (m[2] === 'canvas') { // artifacts pi-monet wrote for this chat, read straight from the project folder
-      const dir = path.join(chat.cwd, '.pi/monet', chat.id), want = url.searchParams.get('file');
-      if (want) return json(res, 200, { html: await fsp.readFile(path.join(dir, path.basename(want)), 'utf8') });
+      const dir = monetDir(chat), want = url.searchParams.get('file'), hist = url.searchParams.get('history');
+      if (req.method === 'POST') { const b = await readBody(req); return json(res, 200, await restorePage(dir, String(b.restore || ''), +b.id)); }
+      if (want) return json(res, 200, { html: withKit(await fsp.readFile(path.join(dir, path.basename(want)), 'utf8')) });
+      if (hist) { const h = await readHist(dir, path.basename(hist)); return json(res, 200, { current: h.current, versions: h.versions.map((v, i) => ({ id: i + 1, ts: v.ts, size: v.size, note: v.note || '', hash: v.hash })) }); }
       const files = [];
       for (const f of await fsp.readdir(dir).catch(() => [])) if (f.endsWith('.html')) files.push({ file: f, mtime: (await fsp.stat(path.join(dir, f))).mtimeMs });
       return json(res, 200, { files: files.sort((a, b) => b.mtime - a.mtime) });

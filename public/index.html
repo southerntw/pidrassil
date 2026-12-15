@@ -246,7 +246,17 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .cvbar{display:flex;align-items:center;gap:6px;padding:10px 12px;flex:none;overflow:auto;background:var(--bg)}
 .cvbar button{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--side);white-space:nowrap;font:11.5px var(--mono);color:var(--dim)}
 .cvbar button.on{background:var(--surface);color:var(--ink);border-color:var(--line2);box-shadow:var(--sh)}
-.cvwrap{flex:1;min-height:0;padding:0 12px 12px;background:var(--bg);display:flex}
+.cvwrap{flex:1;min-height:0;padding:0 12px 12px;background:var(--bg);display:flex;position:relative}
+.cvtools{display:flex;gap:6px;align-items:center}
+.cvbar .cvtools button.on{background:var(--goldbg);border-color:var(--goldline);color:#8a6417;box-shadow:none}
+.cvbar .cvtools button.cverr{background:var(--badbg);border-color:#f0c5c0;color:var(--bad)}
+.cvpop{position:absolute;z-index:5;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh2);padding:10px;display:flex;flex-direction:column;gap:8px}
+.cvpop .cvsel{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cvpop .cvsel b{color:var(--ink);font-weight:600}
+.cvpop textarea{width:100%;resize:vertical;min-height:52px;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:13px var(--sans);outline:0;background:var(--bg)}
+.cvpop textarea:focus{border-color:var(--forest)}
+.cvpop .cvrow{display:flex;gap:4px;align-items:center}.cvpop .sp{flex:1}
+.cvpop .cvrow button:not(.btn){font-size:12px;color:var(--dim);padding:3px 8px;border-radius:6px}.cvpop .cvrow button:not(.btn):hover{background:var(--side);color:var(--ink)}
+.cvpop .cvrow button:disabled{opacity:.4;cursor:default}.cvpop .btn{padding:4px 12px;font-size:12.5px}
 #cvframe{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:12px;display:block;background:#fff;box-shadow:var(--sh)}
 
 /* overlays */
@@ -1251,7 +1261,7 @@ function drawPanel() {
     $('#panel').innerHTML = `<div id="hxmap" class="hxmap scroll"></div><div id="hxtl" class="hxtl"></div><div id="insp" class="insp scroll"></div>`;
     drawHarness();
   } else if (st.tab === 'files') drawFiles();
-  else drawCanvas();
+  else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
 }
 function drawChat() {
   const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
@@ -1326,6 +1336,7 @@ function connect() {
     el.innerHTML = md(it.txt);
     if (stick) c.scrollTop = c.scrollHeight; else $('#newpill').hidden = false;
   });
+  on('canvas', () => pollCanvas());
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
     st.conn = 'online'; drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
@@ -1356,7 +1367,7 @@ async function pollCanvas() {
     if (changed && cvCheck(first)) return;
     if (changed) { drawTabs(); if (st.tab === 'canvas') return drawPanel(); }
     const f = st.cv.file?.startsWith('monet:') && files.find(x => 'monet:' + x.file === st.cv.file), frame = $('#cvframe');
-    if (st.tab === 'canvas' && f && frame && f.mtime !== st.cv.mtime) { st.cv.mtime = f.mtime; frame.srcdoc = (await api(cur(), `${base}?file=${encodeURIComponent(f.file)}`)).html; }
+    if (st.tab === 'canvas' && f && frame && f.mtime !== st.cv.mtime) { st.cv.mtime = f.mtime; frame.srcdoc = (await api(cur(), `${base}?file=${encodeURIComponent(f.file)}`)).html; cvt.errs = []; drawCvTools(); if (cvt.pick) cvPost({t: 'clear'}); }
   } catch {}
 }
 
@@ -1429,6 +1440,13 @@ document.addEventListener('click', async ev => {
   else if (a === 'img') { $('#lb').innerHTML = `<img src="${esc(d.src)}">`; $('#lb').style.display = 'grid'; }
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
   else if (a === 'cvfile') { st.cv.file = d.f; drawPanel(); }
+  else if (a === 'cvann') cvMode(!cvt.ann);
+  else if (a === 'cverrs') cvErrors();
+  else if (a === 'cvundo') cvUndo();
+  else if (a === 'cvhist') cvHistory();
+  else if (a === 'cvwalk') cvPost({t: 'walk', dir: d.d});
+  else if (a === 'cvsend') cvSend();
+  else if (a === 'cvcancel') cvStop();
   else if (a === 'prefs') openPrefs();
   else if (a === 'fxrow') fxOpen(d.p, d.dir === '1');
   else if (a === 'fxback') fxBack();
@@ -1691,7 +1709,7 @@ function drawCanvas() {
   if (!list.some(x => x.key === st.cv.file)) st.cv.file = list[0].key;
   const it = list.find(x => x.key === st.cv.file), rel = it.label;
   const bar = `<div class="cvbar">${list.map(x => `<button class="${x.key === st.cv.file ? 'on' : ''}" data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.label)}">${esc(x.label.split('/').pop())}</button>`).join('')}<span style="flex:1"></span>`
-    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + `<span class="dim mono">${esc(cur().name)}</span></div>`;
+    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>`;
   if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
   if (/\.(md|markdown)$/i.test(rel)) {
     $('#panel').innerHTML = bar + `<div class="cvwrap"><div class="cvmd"><div class="m say" id="cvmd"><span class="dim">Loading…</span></div></div></div>`;
@@ -1703,6 +1721,97 @@ function drawCanvas() {
   const src = previewURL(rel) + '?v=' + encodeURIComponent(it.ver);
   $('#panel').innerHTML = bar + `<div class="cvwrap">${/\.html?$/i.test(rel) ? `<iframe id="cvframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(src)}"></iframe>` : `<div class="cvimg"><img src="${esc(src)}" alt="${esc(rel)}"></div>`}</div>`;
 }
+
+/* ---------- canvas tools: pidrassil's take on pi-monet's viewer, so it works from anywhere. The keeper adds a small
+   script to every page it shows (errors, element picking); this side shows them and talks to the agent. ---------- */
+const cvt = {ann: false, errs: [], pick: null};
+const cvItem = () => st.id ? cvList().find(x => x.key === st.cv.file) : null;
+const cvIsPage = it => !!it && (it.kind === 'monet' || /\.html?$/i.test(it.label));
+const cvPath = it => it.kind === 'monet' ? `.pi/monet/${st.id}/${it.label}` : it.label;
+const cvPost = m => $('#cvframe')?.contentWindow?.postMessage(Object.assign({pd: 1}, m), '*');
+function drawCvTools() {
+  const el = $('#cvtools'), it = cvItem(); if (!el) return;
+  const n = cvt.errs.reduce((a, x) => a + x.n, 0);
+  el.innerHTML = !cvIsPage(it) ? ''
+    : (n ? `<button class="cverr" data-act="cverrs" title="Errors this page reported in your browser. Click to send them to pi.">${n} error${n === 1 ? '' : 's'}</button>` : '')
+    + (it.kind === 'monet' ? `<button data-act="cvundo" title="Back to the previous version of this page">undo</button><button data-act="cvhist" title="Every saved version of this page">history</button>` : '')
+    + `<button class="${cvt.ann ? 'on' : ''}" data-act="cvann" title="Pick an element and tell pi what to change (A, or Alt+click in the page)">comment</button>`;
+}
+function cvMode(on) {
+  if (on && !cvIsPage(cvItem())) return toast('Open a page in the canvas first.', true);
+  cvt.ann = on; cvPost({t: 'mode', on}); drawCvTools();
+  if (!on) cvClose();
+  else if (!cvt.pick) toast('Click an element in the page to comment on it. Esc stops. Alt+click works any time.');
+}
+function cvClose() { cvt.pick = null; $('#cvpop')?.remove(); cvPost({t: 'clear'}); }
+function cvStop() { cvt.ann = false; cvPost({t: 'mode', on: false}); cvClose(); drawCvTools(); }
+function drawCvPop() {
+  const p = cvt.pick, wrap = $('.cvwrap'), f = $('#cvframe'); if (!p || !wrap || !f) return;
+  let pop = $('#cvpop'); const keep = pop?.querySelector('textarea')?.value || '';
+  if (!pop) { pop = document.createElement('div'); pop.id = 'cvpop'; pop.className = 'cvpop'; wrap.append(pop); }
+  pop.innerHTML = `<div class="cvsel" title="${esc(p.sel)}"><b>${esc(p.tag)}</b> <span class="mono">${esc(p.sel)}</span></div>`
+    + `<textarea id="cvnote" rows="2" placeholder="What should change here?">${esc(keep)}</textarea>`
+    + `<div class="cvrow"><button type="button" data-act="cvwalk" data-d="up"${p.up ? '' : ' disabled'} title="The element around it (Alt+\u2191)">\u2191 parent</button><button type="button" data-act="cvwalk" data-d="down"${p.down ? '' : ' disabled'} title="Its first child (Alt+\u2193)">\u2193 child</button>`
+    + `<span class="sp"></span><button type="button" data-act="cvcancel" title="Esc">cancel</button><button type="button" class="btn go" data-act="cvsend" title="Enter">Send to pi</button></div>`;
+  const W = wrap.clientWidth, H = wrap.clientHeight, pw = Math.min(360, W - 16);
+  pop.style.width = pw + 'px';
+  const ph = pop.offsetHeight, below = f.offsetTop + p.rect.y + p.rect.h + 8;
+  pop.style.left = Math.max(8, Math.min(W - pw - 8, f.offsetLeft + p.rect.x)) + 'px';
+  pop.style.top = Math.max(8, Math.min(H - ph - 8, below + ph > H - 8 ? f.offsetTop + p.rect.y - ph - 8 : below)) + 'px';
+  const ta = $('#cvnote'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+async function cvSay(message, done) {
+  try { await chatApi('/prompt', {message, mode: 'followUp'}); toast(busy() ? `${done} Queued: pi reads it when it finishes.` : `${done} Sent to pi.`); pollAll(); return true; }
+  catch (e) { toast(e.message, true); return false; }
+}
+async function cvSend() {
+  const p = cvt.pick, it = cvItem(), note = $('#cvnote')?.value.trim(); if (!p || !it) return;
+  if (!note) return $('#cvnote').focus();
+  const msg = `Comment on the canvas page \`${cvPath(it)}\`, about the element \`${p.sel}\`:\n\n${note}\n\nThe element as it is now:\n\`\`\`html\n${p.html}\n\`\`\``;
+  if (await cvSay(msg, 'Comment sent.')) cvStop();
+}
+function cvErrors() {
+  const it = cvItem(); if (!it || !cvt.errs.length) return;
+  const line = x => `${x.msg}${x.where ? ` (${x.where})` : ''}${x.n > 1 ? ` \u00d7${x.n}` : ''}`;
+  const send = () => cvSay(`The canvas page \`${cvPath(it)}\` reports these errors in the browser:\n${cvt.errs.map(x => '- ' + line(x)).join('\n')}\n\nPlease fix them.`, 'Errors sent.').then(ok => { if (ok) { cvt.errs = []; drawCvTools(); } });
+  openPal('list', {title: 'Errors in this page', items: [{t: `Send ${cvt.errs.length === 1 ? 'this error' : `these ${cvt.errs.length} errors`} to pi`, hint: 'asks it to fix them', run: send},
+    ...cvt.errs.map(x => ({t: line(x), hint: 'copy', run: () => copyText(line(x), 'Error copied.')}))]});
+}
+async function cvHistory() {
+  const it = cvItem(); if (it?.kind !== 'monet') return;
+  try {
+    const h = await chatApi(`/canvas?history=${encodeURIComponent(it.label)}`);
+    if (!h.versions?.length) return toast('No versions saved for this page yet. They are recorded from the next save on.');
+    const when = ts => new Date(ts).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    openPal('list', {title: `Versions of ${it.label}`, items: h.versions.slice().reverse().map(v => ({t: `v${v.id} \u00b7 ${when(v.ts)}${v.note ? ' \u00b7 ' + v.note : ''}`,
+      hint: `${v.id === h.current ? 'showing \u00b7 ' : ''}${(v.size / 1024).toFixed(1)} KB`, run: () => v.id !== h.current && cvRestore(it.label, v.id)}))});
+  } catch (e) { toast(/not found/i.test(e.message) ? 'This machine runs an older keeper without page history. Update it first.' : e.message, true); }
+}
+async function cvRestore(file, id) {
+  try { await chatApi('/canvas', {restore: file, id}); st.cv.mtime = 0; pollCanvas(); toast(`Showing version ${id} of ${file}. Undo and history can go forward again.`); }
+  catch (e) { toast(e.message, true); }
+}
+async function cvUndo() {
+  const it = cvItem(); if (it?.kind !== 'monet') return;
+  try { const h = await chatApi(`/canvas?history=${encodeURIComponent(it.label)}`); h.current > 1 ? cvRestore(it.label, h.current - 1) : toast('Nothing to undo for this page.'); }
+  catch (e) { toast(e.message, true); }
+}
+addEventListener('message', e => {
+  const f = $('#cvframe'), d = e.data; if (!f || e.source !== f.contentWindow || d?.pd !== 1) return;
+  if (d.t === 'ready') { if (cvt.ann) cvPost({t: 'mode', on: true}); }
+  else if (d.t === 'error') { const k = d.msg + '|' + d.where, x = cvt.errs.find(x => x.k === k); if (x) x.n++; else if (cvt.errs.length < 30) cvt.errs.push({k, msg: d.msg, where: d.where, n: 1}); drawCvTools(); }
+  else if (d.t === 'pick') { cvt.pick = d; drawCvPop(); }
+  else if (d.t === 'cancel') cvStop();
+});
+$('#panel').addEventListener('keydown', e => {
+  if (e.target.id === 'cvnote') {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); cvSend(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cvStop(); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); e.stopPropagation(); cvPost({t: 'walk', dir: e.key === 'ArrowUp' ? 'up' : 'down'}); }
+    return;
+  }
+  if (st.tab === 'canvas' && !typing() && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); cvMode(!cvt.ann); }
+});
 
 /* ---------- files: the open chat's folder, to read files, mention them, or open them in the canvas ---------- */
 const fx = {reset() { Object.assign(fx, {key: '', list: null, tree: null, open: new Set(), q: '', view: null, loading: false, err: '', focus: null}); }};
@@ -2111,6 +2220,7 @@ function showHelp() {
     'Chat list': [['Move', '↑ ↓'], ['Open · preview', 'Enter Space'], ['Fold · unfold', '← →'], ['New chat in that folder', 'N'], ['Pin', 'P'], ['Delete', 'Del'], ['Rename', 'F2'], ['Search', '/']],
     'In the chat': [['Answer a question', '1–9 Y N'], ['Scroll', 'PgUp PgDn'], ['Undo a delete', 'Mod+Z']],
     'Files panel': [['Move', '↑ ↓'], ['Open · fold', 'Enter ← →'], ['Filter', '/'], ['Mention in the message', '@'], ['Back to the list', 'Esc Backspace']],
+    'Canvas': [['Comment on an element', 'A'], ['Comment, any time', 'Alt+click'], ['Bigger or smaller element', 'Alt+↑ Alt+↓'], ['Send the comment', 'Enter'], ['Stop commenting', 'Esc']],
     'Harness panel': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
   };
   for (const [g, rows] of Object.entries(extra)) (groups[g] ||= []).push(...rows);
@@ -2164,6 +2274,10 @@ const CMDS = [
   {g: 'Layout', t: 'Toggle the Harness/Canvas panel', k: 'Mod+Alt+B', run: () => toggle('right')},
   {g: 'Layout', t: 'Show Harness', k: 'Mod+1', run: () => showTab('harness')},
   {g: 'Layout', t: 'Show Canvas', k: 'Mod+2', run: () => showTab('canvas')},
+  {g: 'Layout', t: 'Comment on the canvas page', when: () => cvIsPage(cvItem()), run: () => { showTab('canvas'); cvMode(true); }},
+  {g: 'Layout', t: 'Canvas: undo the last change to this page', when: () => cvItem()?.kind === 'monet', run: cvUndo},
+  {g: 'Layout', t: 'Canvas: versions of this page…', when: () => cvItem()?.kind === 'monet', run: cvHistory},
+  {g: 'Layout', t: 'Canvas: send this page\'s errors to pi', when: () => cvt.errs.length > 0, run: cvErrors},
   {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
   {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},
   {g: 'This chat', t: 'Summarize this chat', when: has, run: () => summarize(true)},
@@ -2204,6 +2318,7 @@ document.addEventListener('keydown', e => {
 // Esc closes the innermost thing; with nothing open it leaves the message box, and twice in a row stops a working agent
 function onEsc() {
   if (cpop.open) return closeCpop();
+  if (cvt.ann || cvt.pick) return cvStop();
   if (mp.open) { closeModels(); return $('#msg').focus(); }
   if ($('#lb').style.display === 'grid') { $('#lb').style.display = 'none'; return; }
   if (ui.full) return toggle('full');

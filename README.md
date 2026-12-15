@@ -69,7 +69,15 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
   output. The keeper reads the harness from the session file (`/api/chats/<id>/harness`); paths come with each step.
 - A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page), but not
   when the run was stopped or its pi exited; the same goes for the "Chat finished" notification.
-- Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`.
+- Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`. pi-monet's own viewer only runs on the
+  keeper's machine, so the canvas brings its useful parts along, and they work over Tailscale or a tunnel too:
+  - **Comments:** press A (or Comment, or Alt+click in the page), click an element, say what should change, and it goes
+    to pi with the file, a CSS selector and the element's HTML. Alt+↑/↓ widen or narrow the pick.
+  - **Errors:** runtime errors and failed loads in the page show up as a red chip; one click sends them to pi.
+  - **Versions:** undo and history for pi-monet pages, in pi-monet's own `.history/` format. The keeper records a version
+    on every save while the chat is open (pi-monet's daemon does it too, when it runs), and pages reload at once.
+  The keeper adds a small script to each page it shows for this; pages stay sandboxed and talk to pidrassil only
+  through postMessage.
 - The sidebar and the Harness/Canvas panel can be hidden (Ctrl+B, Ctrl+Alt+B) and resized by dragging their edge
   (double-click the edge to reset, drag it nearly shut to hide). The panel can also fill the window (Esc closes).
 - Model picker under the message box: every model pi has credentials for on that machine, plus the thinking
