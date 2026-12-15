@@ -186,7 +186,7 @@ async function allChats() {
       const live = chats.get(m.id);
       // no keeper process but the file just changed: a pi running in a terminal is writing it
       const status = live?.proc ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
-      out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
+      out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, ended: live?.ended || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
     }
   }
   for (const c of chats.values()) if (!fileById.has(c.id)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
@@ -273,12 +273,12 @@ class Chat {
     Object.assign(this, { id, cwd, file, items: new Map(), images: new Map(), subs: new Set(), pending: new Map(), asks: new Set(),
       seq: 0, ep: 1, n: 0, rid: 0, am: 0, proc: null, running: false, loaded: false, loadedM: 0, name: '', model: '', provider: '', thinking: '', vision: null, tok: 0, ctxw: 0,
       queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, summing: null, spent: null, stderr: '', born: Date.now(), active: Date.now(),
-      leaf: null, branches: [] }); // leaf: the end of the branch being viewed, when it is not the current one
+      leaf: null, branches: [], ended: '', lastStop: '' }); // leaf: the end of the branch being viewed, when not the current one; ended: how the last run finished (done, aborted, exited)
   }
   get epoch() { return `${BOOT}-${this.ep}`; }
   get status() { return this.asks.size ? 'needs-you' : this.running ? 'running' : 'idle'; }
   meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue, spent: this.spent, summary: summaries.get(this.id) || null, summarizing: !!this.summing,
-    branches: this.branches.length > 1 ? this.branches : [], viewing: this.leaf }; }
+    branches: this.branches.length > 1 ? this.branches : [], viewing: this.leaf, ended: this.ended }; }
   firstText() { for (const it of this.items.values()) if (it.k === 'user') return it.txt.slice(0, 90); return ''; }
   emit(type, data) { const f = `id: ${this.epoch}.${this.seq}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of this.subs) r.write(f); }
   metaChanged() { this.emit('meta', this.meta()); }
@@ -378,6 +378,7 @@ class Chat {
       for (const { rej } of this.pending.values()) rej(new Error('pi exited'));
       this.pending.clear();
       if (this.running || this.asks.size) this.note(`pi exited (${code}). ${this.stderr.trim().split('\n').pop() || ''}`, true);
+      if (this.running) this.ended = 'exited';
       this.running = false; this.asks.clear();
       try { this.loadedM = fs.statSync(this.file).mtimeMs; } catch {}
       this.metaChanged();
@@ -553,8 +554,9 @@ class Chat {
     this.active = Date.now();
     switch (r.type) {
       case 'response': { const p = this.pending.get(r.id); if (p) { this.pending.delete(r.id); r.success ? p.res(r.data || {}) : p.rej(new Error(r.error || 'failed')); } break; }
-      case 'agent_start': this.running = true; this.metaChanged(); break;
+      case 'agent_start': this.running = true; this.ended = ''; this.lastStop = ''; this.metaChanged(); break;
       case 'agent_settled':
+        this.ended = r.aborted || this.lastStop === 'aborted' ? 'aborted' : 'done';
         this.running = false; this.metaChanged(); this.syncState().then(() => this.metaChanged()).catch(() => {});
         if (settings.autoTitle && !this.name && !this.autoTitled) { this.autoTitled = true; this.generateTitle().catch(e => console.error(`[${this.id}] title:`, e.message)); }
         break;
@@ -577,6 +579,7 @@ class Chat {
       case 'message_end': {
         const m = r.message;
         if (m.role === 'assistant') {
+          this.lastStop = m.stopReason || '';
           this.model = m.model || this.model; this.provider = m.provider || this.provider; this.tok = m.usage?.totalTokens || this.tok;
           addSpent(this.spent ||= { cost: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, replies: 0 }, m.usage);
           const tok = m.usage?.totalTokens;

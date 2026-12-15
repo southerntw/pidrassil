@@ -1312,7 +1312,7 @@ function connect() {
   const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}`);
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
-  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle') doneSound(); if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
+  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle' && !['aborted', 'exited'].includes(d.ended)) doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
   on('item', d => { st.items.set(d.id, d); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
@@ -1828,7 +1828,7 @@ function watchChats() {
   if (lastStatus) for (const c of list) {
     const was = lastStatus.get(c.key); if (was === undefined || was === c.status) continue;
     if (c.status === 'needs-you') { notifyChat(c, 'A chat needs you', away); if (!away && c.key !== chatKey()) toast(`"${c.title}" needs you · ${KEYS('Mod+J')} goes there`); }
-    else if (was === 'running' && c.status === 'idle') notifyChat(c, 'Chat finished', away);
+    else if (was === 'running' && c.status === 'idle' && !['aborted', 'exited'].includes(c.ended)) notifyChat(c, 'Chat finished', away); // a stopped run is not news
   }
   lastStatus = new Map(list.map(c => [c.key, c.status]));
   if (st.id && !document.hidden) markSeen();

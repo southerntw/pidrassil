@@ -67,7 +67,8 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
   and the files it touched, with lines from each tool to the folders it used. Recent use glows and fades over the next
   steps; a timeline replays the chat. Click a node for every use, or a tool line in the chat for its arguments and
   output. The keeper reads the harness from the session file (`/api/chats/<id>/harness`); paths come with each step.
-- A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page).
+- A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page), but not
+  when the run was stopped or its pi exited; the same goes for the "Chat finished" notification.
 - Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`.
 - The sidebar and the Harness/Canvas panel can be hidden (Ctrl+B, Ctrl+Alt+B) and resized by dragging their edge
   (double-click the edge to reset, drag it nearly shut to hide). The panel can also fill the window (Esc closes).
