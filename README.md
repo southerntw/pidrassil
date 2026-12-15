@@ -1,0 +1,85 @@
+# pidrassil
+
+**Prototype.** A remote-first web UI for the [pi](https://github.com/earendil-works/pi) coding agent.
+Throwaway quality: no tests, state in memory, one HTML file for the UI.
+
+## Run
+
+```bash
+node keeper.mjs          # prints a URL with a token; open it
+```
+
+The *keeper* reads pi's own session files, owns the `pi --mode rpc`
+processes, and serves the UI. Needs Node 22+ and `pi` on the PATH. No dependencies.
+
+To reach a machine over Tailscale, keep the keeper on localhost and publish it to the tailnet:
+
+```bash
+tailscale serve --bg 4747
+# then open https://<machine>.<tailnet>.ts.net/?token=<token>
+```
+
+Without root, bind the keeper to the machine's tailnet address instead (plain HTTP inside the tailnet):
+
+```bash
+PIDRASSIL_HOST=$(tailscale ip -4) node keeper.mjs
+```
+
+## Other machines
+
+Click **+ Add machine**, pick a tailnet machine or type an ssh destination (`host` or `user@host`), and choose
+where pi runs:
+
+- **Run pi here, tools on that machine** (default). pi runs on this machine with your skills, API keys and
+  sessions; the [remote-workspaces](https://github.com/southerntw/agent-stuffs/tree/main/extensions/remote-workspaces)
+  extension runs `read`, `edit`, `bash` and the other tools on the remote over ssh. Folders are the
+  extension's workspaces in `~/.pi/agent/remote.json` (hosts already there appear automatically), and
+  "+ open folder" adds one after checking the folder exists. Needs that extension installed in pi, key-based
+  ssh (the extension uses `BatchMode`), and bash plus python 3 on the remote. If you enter a password,
+  it is used once to add `~/.ssh/id_ed25519.pub` (created if missing) to the remote account, then discarded.
+- **Run pi on that machine** (shown with a `pi there` tag). The keeper copies itself to
+  `~/.cache/pidrassil/` there, starts on a unix socket and is reached through an ssh tunnel. It uses that
+  machine's pi, skills and keys, and keeps working if this machine goes down. Needs `node` and `pi` on the
+  remote's login PATH. A password is held in memory only and asked for again after a restart.
+
+Added machines are remembered in `~/.config/pidrassil/machines.json`.
+
+| Variable | Default | |
+|---|---|---|
+| `PIDRASSIL_PORT` | `4747` | |
+| `PIDRASSIL_HOST` | `127.0.0.1` | bind address |
+| `PIDRASSIL_TOKEN` | generated, stored in `~/.config/pidrassil/token` | required for everything under `/api` |
+| `PI_BIN` | `pi` | |
+| `PIDRASSIL_SSH` | `ssh` | ssh binary used to reach other machines |
+
+## What works
+
+- A sign-in screen when the page has no token or the keeper rejects it (remember on this device, or only for the tab), and Sign out in the sidebar.
+- Machine > project folder > chats, built from `~/.pi/agent/sessions`, with chat search.
+- Open any existing chat, continue it, or start a new one in a folder.
+- Chats keep running on the machine when the browser goes away. The event stream is resumable,
+  so a dropped link replays only what was missed.
+- Tool calls collapse into one summary line per stretch of work; a whimsical status shows while the agent works.
+- Images the agent reads show up inline.
+- Harness panel, per chat: the system prompt sections, tools (built-in, extension, MCP) and skills the agent was given,
+  and the files it touched, with lines from each tool to the folders it used. Recent use glows and fades over the next
+  steps; a timeline replays the chat. Click a node for every use, or a tool line in the chat for its arguments and
+  output. The keeper reads the harness from the session file (`/api/chats/<id>/harness`); paths come with each step.
+- A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page).
+- Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`.
+- The sidebar and the Harness/Canvas panel can be hidden (Ctrl+B, Ctrl+Alt+B) and resized by dragging their edge
+  (double-click the edge to reset, drag it nearly shut to hide). The panel can also fill the window (Esc closes).
+- Model picker under the message box: every model pi has credentials for on that machine, plus the thinking
+  level. Starts the chat's pi process if it is not running. The choice is saved in the session, like `/model` in pi.
+- Attach images with the paperclip, by pasting, or by dropping them on the chat. Images over 2000 px or 4.5 MB
+  are scaled down in the browser before they are sent. Unsent text and images are kept per chat until reload.
+- Sessions driven by a pi running in a terminal are followed read-only as their file changes.
+- Extension dialogs (confirm, select, input) are forwarded to the UI.
+
+## Known gaps
+
+- Do not send a message to a chat that is also open in a terminal pi: both would write the same session file.
+- A keeper already running on another machine is not replaced when `keeper.mjs` changes; stop it there to update.
+- The keeper forgets live state on restart (chats reload from their session files).
+- No file or diff views, no canvas annotations, no session branching, no thinking display.
+- The token travels in the URL; anyone who has it can run agents on the machine.

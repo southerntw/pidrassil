@@ -1,0 +1,7 @@
+# Cross-builds the Windows installer on Linux (Tauri's cargo-xwin route).
+# libayatana-appindicator is only there because tauri-cli checks for it whenever the tray icon is enabled.
+FROM messense/cargo-xwin:latest
+RUN apt-get update && apt-get install -y --no-install-recommends nsis nodejs npm libayatana-appindicator3-dev \
+ && rm -rf /var/lib/apt/lists/* \
+ && rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc && rustup default stable \
+ && chmod -R a+rwX /usr/local/rustup

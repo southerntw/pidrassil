@@ -1,0 +1,263 @@
+<!doctype html>
+<!-- pidrassil desktop: setup and connecting screen, bundled in the app. data-drag areas move the frameless window (winctl.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pidrassil</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f5ef;--surface:#fffdf8;--side:#f0ede4;--line:rgba(34,38,31,.09);--line2:rgba(34,38,31,.16);--ink:#22261f;--dim:#7a786e;
+--forest:#2f6b3a;--forest2:#285c32;--gold:#c9952e;--bad:#c2413b;
+--sans:Inter,"Segoe UI",system-ui,sans-serif;--serif:Fraunces,Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.px{image-rendering:pixelated;display:block}
+main{height:100%;display:grid;grid-template-columns:1.05fr 1fr}
+.art{position:relative;margin:16px;border-radius:20px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#fffaf0 0%,#f3ecdc 55%,#e9e0cb 100%)}
+.art::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(34,38,31,.07) 1px,transparent 1px);background-size:20px 20px;pointer-events:none}
+.art canvas{height:min(80vh,760px);aspect-ratio:64/108;position:relative;z-index:1;filter:drop-shadow(0 18px 30px rgba(47,107,58,.18))}
+.art .cap{position:absolute;left:24px;bottom:20px;z-index:2;font-size:12px;color:var(--dim);display:flex;gap:16px}
+.art .cap b{font-weight:500;color:var(--ink)}
+.side{display:flex;align-items:center;justify-content:center;padding:40px}
+.card{width:min(400px,100%)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:28px;height:28px;border-radius:8px;background:#e6dfcc;padding:2px}
+.brand b{font:600 17px var(--serif);letter-spacing:-.01em}
+h1{font:500 34px/1.15 var(--serif);letter-spacing:-.02em;margin:40px 0 8px}
+.lead{color:var(--dim);margin:0 0 28px;font-size:15px}
+label{display:block;margin-bottom:16px}
+label>span{display:flex;justify-content:space-between;font-size:13px;font-weight:500;margin-bottom:6px}
+label>span small{font-weight:400;color:var(--dim);font-size:12.5px}
+input{width:100%;padding:11px 13px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font:13px var(--mono);color:var(--ink);outline:0;transition:border-color .15s,box-shadow .15s}
+input:focus{border-color:var(--forest);box-shadow:0 0 0 4px rgba(47,107,58,.12)}
+.row{display:flex;gap:8px;margin-top:8px}
+.go{flex:1;padding:12px 16px;border-radius:10px;border:0;background:var(--forest);color:#fff;font-weight:500;display:flex;justify-content:center;align-items:center;gap:8px}
+.go:hover{background:var(--forest2)}
+.ghost{padding:12px 16px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-weight:500}
+.ghost:hover{background:var(--side)}
+.err{color:var(--bad);margin-top:12px;min-height:1.5em;font-size:13px}
+.help{margin-top:24px;padding-top:18px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--dim)}
+code{font:11.5px var(--mono);background:var(--side);border:1px solid var(--line);padding:1px 5px;border-radius:5px;word-break:break-all}
+.status{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:15px;margin-top:8px}
+.spin{width:18px;height:18px;border:2px solid var(--line2);border-top-color:var(--forest);border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (max-width:980px){main{grid-template-columns:1fr}.art{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="art" data-drag><div class="cap"><span><b>Asgard</b> · your keeper</span><span><b>Midgard</b> · this machine</span><span><b>Jötunheim</b> · remotes</span></div></div>
+  <div class="side" data-drag><div class="card">
+    <div class="brand"><img class="px" id="mark" alt=""><b>pidrassil</b></div>
+    <h1 id="h">Welcome back to the tree.</h1>
+    <div id="busy" class="status" hidden><span class="spin"></span><span id="busytext">Connecting…</span></div>
+    <form id="form" hidden>
+      <p class="lead">Connect to your keeper to see your machines, projects and running agents.</p>
+      <label><span>Keeper address <small>or paste the full URL</small></span><input id="url" placeholder="http://home.your-tailnet.ts.net:4747" autocomplete="off" spellcheck="false"></label>
+      <label><span>Access token</span><input id="tok" type="password" placeholder="paste the token" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button class="go" id="go">Connect</button><button type="button" class="ghost" id="retry" hidden>Try again</button></div>
+      <div class="err" id="err"></div>
+      <div class="help">On the machine that runs the keeper, print the full URL with<br>
+        <code>echo "http://$(hostname).&lt;tailnet&gt;.ts.net:4747/?token=$(cat ~/.config/pidrassil/token)"</code></div>
+    </form>
+  </div></div>
+</main>
+<script>
+/* ---------- the pixel Yggdrasil illustration (same renderer as the keeper's web UI) ---------- */
+const TW = 64, TH = 108, OY = 6;
+const P = { o:'#1b1512', g1:'#2c5e2a', g2:'#4f8a2c', g3:'#8dbb39', g4:'#c3dc5c', b1:'#5e3516', b2:'#8a5220', b3:'#b06f2b', b4:'#d39a48',
+  n1:'#0f1a33', n2:'#24406a', n3:'#4f7fae', w:'#eef3f2', s1:'#7fa7bb', s2:'#dbeaee', gold:'#e0a72e', gold2:'#ffd56b',
+  m1:'#3d5a80', m2:'#7d9fc0', m3:'#f2f5f7', v1:'#2e1d33', v2:'#5d2c45', v3:'#e0762a', v4:'#ffc24a', grass:'#6c9a33' };
+
+const KNOT = [
+  '...###.....###.....',
+  '..#...#...#...#....',
+  '.#..#..#.#..#..#...',
+  '#..#.#..#..#.#..#..',
+  '.#..#..#.#..#..#...',
+  '..#...#...#...#....',
+  '...###.....###.....'].map(r => r.slice(0, 17));
+const CASTLE = ['...#...','..###..','..###..','#.###.#','#######','##.#.##','#######'];
+const WOLF = ['........#.#','........###','.#######.##','#########..','.##...##...','.#.....#...'];
+
+function buildTree() {
+  const buf = [...Array(TH)].map(() => Array(TW).fill(null));
+  const raw = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < TW && y < TH) buf[y][x] = c; };
+  const set = (x, y, c) => raw(x, y + OY, c);
+  const disc = (cx, cy, rx, c, ry = rx) => {
+    for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+      const dx = (x - cx) / (rx + .35), dy = (y - cy) / (ry + .35); if (dx * dx + dy * dy <= 1) set(x, y, c);
+    }
+  };
+  const curve = (x0, y0, cx, cy, x1, y1, w0, w1, c, hi) => {
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80, u = 1 - t, x = u*u*x0 + 2*u*t*cx + t*t*x1, y = u*u*y0 + 2*u*t*cy + t*t*y1, w = w0 + (w1 - w0) * t;
+      if (w <= 1.2) set(x, y, c); else { disc(x, y, w / 2 - .4, c); if (hi && w > 2) set(x + 1, y, hi); }
+    }
+  };
+  const bmp = (rows, x0, y0, c) => rows.forEach((r, y) => [...r].forEach((ch, x) => ch === '#' && set(x0 + x, y0 + y, c)));
+
+  // canopy clumps (back → front)
+  const clumps = [[32,8,7],[23,10,6],[41,10,6],[15,15,6],[49,15,6],[8,23,5],[56,23,5],[20,19,7],[44,19,7],[32,16,7],
+    [11,30,5],[53,30,5],[23,28,6],[41,28,6],[32,27,6],[16,36,4],[48,36,4],[27,36,4],[37,36,4]];
+  clumps.sort((a, b) => a[1] - b[1]).forEach(([x, y, r]) => {
+    disc(x, y, r, P.g1); disc(x - .8, y - .8, r - 1.2, P.g2);
+    if (r > 3) disc(x - 1.6, y - 2, r - 3.2, P.g3);
+    set(x - 2, y - r + 1, P.g4); set(x - 1, y - r + 1, P.g4);
+  });
+  // branches over the canopy, framing Asgard
+  curve(31, 44, 25, 36, 24, 25, 3, 1.4, P.b2, P.b3);
+  curve(33, 44, 39, 36, 40, 25, 3, 1.4, P.b2, P.b3);
+  curve(30, 41, 20, 38, 10, 33, 2.4, 1, P.b2);
+  curve(34, 41, 44, 38, 54, 33, 2.4, 1, P.b2);
+  curve(26, 33, 18, 27, 14, 21, 1.6, 1, P.b1);
+  curve(38, 33, 46, 27, 50, 21, 1.6, 1, P.b1);
+  // Asgard window
+  disc(32, 20, 7, P.o, 5); disc(32, 20, 6, P.n1, 4.2); disc(32, 21, 4.6, P.n2, 3);
+  for (let x = 26; x <= 38; x++) { set(x, 24, P.w); if (x > 27 && x < 37) set(x, 25, P.s1); }
+  set(27, 23, P.w); set(37, 23, P.w); set(25, 24, P.s2); set(39, 24, P.s2);
+  bmp(CASTLE, 29, 16, P.gold); set(32, 14, P.gold2); set(32, 15, P.gold2); set(31, 19, P.gold2);
+  // trunk
+  for (let y = 38; y <= 72; y++) {
+    const hw = 4 + (y > 64 ? (y - 64) * .6 : 0) + (y < 42 ? (42 - y) * .3 : 0);
+    for (let x = Math.round(32 - hw); x < Math.round(32 + hw); x++) {
+      const f = (x - (32 - hw)) / (2 * hw);
+      set(x, y, f < .15 ? P.b1 : f < .45 ? P.b2 : f < .75 ? P.b3 : f < .88 ? P.b4 : P.b2);
+    }
+    if (y % 7 === 0) set(30, y, P.b1); if (y % 9 === 3) set(34, y, P.b2);
+  }
+  // island branches + islands
+  curve(29, 60, 22, 63, 15, 59, 2.6, 1.2, P.b2, P.b3);
+  curve(35, 63, 43, 66, 50, 61, 2.6, 1.2, P.b2, P.b3);
+  // Jotunheim (snow mountain)
+  for (let y = 0; y <= 9; y++) { const hw = Math.round(y * 1.15); for (let x = -hw; x <= hw; x++) set(12 + x, 49 + y, y < 3 ? P.m3 : x < 0 ? P.m1 : (x + y) % 5 === 0 ? P.m3 : P.m2); }
+  for (let x = 1; x <= 23; x++) { set(x, 58, P.grass); if (x > 3 && x < 21) set(x, 59, P.g1); if (x > 7 && x < 17) set(x, 60, P.b1); }
+  set(8, 54, P.m3); set(16, 53, P.m3); set(5, 57, P.m3);
+  // Muspelheim (volcano)
+  for (let y = 0; y <= 9; y++) { const hw = 1 + Math.round(y * .95); for (let x = -hw; x <= hw; x++) set(52 + x, 49 + y, y < 2 ? P.v4 : (Math.abs(x) < 2 && y < 6) || (x === 3 && y > 4) ? P.v3 : x < 0 ? P.v1 : P.v2); }
+  for (let x = 42; x <= 62; x++) { set(x, 58, P.v2); if (x > 43 && x < 61) set(x, 59, P.v1); if (x > 47 && x < 57) set(x, 60, P.o); }
+  set(51, 47, P.v4); set(53, 46, P.v3);
+  // Jörmungandr around the trunk
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 160, a = t * Math.PI * 2 * 1.6, y = 44 + t * 22, x = 32 + 6.2 * Math.sin(a);
+    if (Math.cos(a) > -.2 || Math.abs(x - 32) > 4) { set(x, y, P.s2); set(x, y + 1, P.s1); }
+  }
+  set(32 + 6.2 * Math.sin(Math.PI * 3.2), 66, P.w);
+  // roots
+  const roots = [[28,71,18,74,7,82],[30,71,22,80,14,90],[34,71,42,80,50,90],[36,71,46,74,57,82],
+    [29,72,26,86,24,94],[35,72,38,86,40,94],[27,70,12,70,4,76],[37,70,52,70,60,76],[31,73,30,90,30,95],[33,73,34,90,34,95]];
+  roots.forEach(([a,b,c,d,e,f]) => curve(a, b, c, d, e, f, 3.4, 1, P.b2, P.b3));
+  // Helheim hollow + wolf
+  disc(32, 85, 8.5, P.o, 7.5); disc(32, 85, 7.5, P.n1, 6.5); disc(32, 86, 6.5, P.n2, 5); disc(33, 87, 4.5, P.n3, 3.2); disc(36, 81, 1.2, P.s2);
+  [[27,80],[37,81],[29,83],[36,86],[26,87]].forEach(([x, y]) => set(x, y, P.w));
+  bmp(WOLF, 27, 84, P.o);
+  curve(26, 76, 22, 86, 28, 94, 2.4, 1.4, P.b2, P.b3);
+  curve(38, 76, 42, 86, 36, 94, 2.4, 1.4, P.b2, P.b3);
+
+  // outline pass
+  const out = buf.map(r => r.slice());
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (!buf[y][x]) {
+    if ([[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => buf[y + dy]?.[x + dx])) out[y][x] = P.o;
+  }
+  // gold ornaments (no outline)
+  const g = (x, y, c = P.gold) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < TW && y < TH && !out[y][x]) out[y][x] = c; };
+  for (let a = 200; a <= 340; a += 2.2) { if (Math.floor(a / 6.6) % 2) continue; g(32 + 31 * Math.cos(a * Math.PI / 180), 33 + 31 * Math.sin(a * Math.PI / 180)); }
+  KNOT.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') { out[y][x + 24] = P.gold; out[TH - 7 + y][x + 24] = P.gold; } }));
+  for (let x = 12; x < 24; x++) { out[TH - 4][x] = P.gold; out[TH - 4][x + 29] = P.gold; }
+  out[1][27] = out[TH - 6][27] = P.gold2;
+
+  const c = document.createElement('canvas'); c.width = TW; c.height = TH;
+  const cx = c.getContext('2d');
+  out.forEach((r, y) => r.forEach((col, x) => { if (col) { cx.fillStyle = col; cx.fillRect(x, y, 1, 1); } }));
+  return c;
+}
+const TREE = buildTree();
+const SPARKLES = [[4,46],[60,46],[42,58],[19,79],[46,79],[8,42],[57,42],[22,52]];
+const REALMS = { asgard:[32,20], midgard:[32,56], jotunheim:[12,53], muspelheim:[52,53], helheim:[32,85] };
+
+/* draws one frame. opts: { t, climb (0..1|null), flash (0..1), ring: realmKey|null } */
+function paintTree(ctx, opts) {
+  ctx.clearRect(0, 0, TW, TH);
+  ctx.drawImage(TREE, 0, 0);
+  const t = opts.t || 0;
+  SPARKLES.forEach(([x, y], i) => {
+    const s = Math.sin(t / 380 + i * 1.7); if (s < -.3) return;
+    ctx.fillStyle = s > .6 ? P.gold2 : P.gold; y += OY;
+    ctx.fillRect(x, y, 1, 1);
+    if (s > .1) { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+    if (s > .75) { ctx.fillRect(x, y - 2, 1, 1); ctx.fillRect(x, y + 2, 1, 1); }
+  });
+  // Asgard torch flicker
+  if (Math.sin(t / 220) > 0) { ctx.fillStyle = P.gold2; ctx.fillRect(32, 13 + OY, 1, 1); }
+  if (opts.climb != null) {
+    const top = 22, bot = 98, head = bot - (bot - top) * opts.climb;
+    for (let y = Math.floor(head); y <= bot; y++) {
+      const k = 1 - (y - head) / 30; if (k <= 0) continue;
+      ctx.globalAlpha = Math.min(1, k); ctx.fillStyle = y - head < 2 ? '#fff6d6' : P.gold2;
+      ctx.fillRect(32, y + OY, 1, 1); if (y - head < 8) ctx.fillRect(31 + (y % 2) * 2, y + OY, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (opts.flash) {
+    ctx.globalAlpha = opts.flash; ctx.fillStyle = '#fff6d6';
+    ctx.beginPath(); ctx.ellipse(32, 20 + OY, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  if (opts.ring) {
+    const [rx, ry] = REALMS[opts.ring], r = opts.ring === 'helheim' ? 10 : opts.ring === 'midgard' ? 9 : 8;
+    ctx.fillStyle = P.gold2;
+    for (let i = 0; i < 48; i++) {
+      if ((i + Math.floor(t / 120)) % 4 === 0) continue;
+      const a = i / 48 * Math.PI * 2; ctx.fillRect(Math.round(rx + r * Math.cos(a)), Math.round(ry + OY + r * .85 * Math.sin(a)), 1, 1);
+    }
+  }
+}
+
+const { invoke } = window.__TAURI__.core;
+const $ = id => document.getElementById(id);
+const edit = new URLSearchParams(location.search).has('edit');
+{ const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(TREE, 0, 4, 64, 64, 0, 0, 64, 64); $('mark').src = c.toDataURL(); }
+const art = document.createElement('canvas'); art.width = TW; art.height = TH; art.className = 'px'; document.querySelector('.art').prepend(art);
+const actx = art.getContext('2d'); let ring = null;
+(function frame(t) { paintTree(actx, { t, ring }); requestAnimationFrame(frame); })(0);
+
+// The keeper URL carries its token as ?token=. The form shows the two parts separately.
+function split(u) {
+  try { const x = new URL(u.includes('://') ? u : 'http://' + u); const t = x.searchParams.get('token') || ''; x.search = ''; return { base: x.href.replace(/\/$/, ''), token: t }; }
+  catch { return { base: u, token: '' }; }
+}
+function join() {
+  const s = split($('url').value.trim()), token = $('tok').value.trim() || s.token;
+  return s.base ? `${s.base}/?token=${encodeURIComponent(token)}` : '';
+}
+$('url').addEventListener('input', () => { const s = split($('url').value.trim()); if (s.token) { $('url').value = s.base; $('tok').value = s.token; } });
+function setBusy(text) { $('busy').hidden = !text; $('form').hidden = !!text; if (text) $('busytext').textContent = text; }
+async function go(url) {
+  let host = url; try { host = new URL(url).host; } catch {}
+  setBusy(`Connecting to ${host}…`); ring = 'asgard';
+  try { await invoke('connect', { url }); }            // on success the window moves to the keeper's page
+  catch (e) {
+    ring = null; setBusy(''); const s = split(url); $('url').value = s.base; $('tok').value = s.token;
+    $('err').textContent = String(e); $('retry').hidden = false; $('url').focus();
+    const f = $('form'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+  }
+}
+$('form').addEventListener('submit', e => {
+  e.preventDefault(); $('err').textContent = '';
+  if (!$('url').value.trim()) return $('url').focus();
+  if (!split($('url').value.trim()).token && !$('tok').value.trim()) { $('err').textContent = 'Paste the access token too.'; return $('tok').focus(); }
+  go(join());
+});
+$('retry').addEventListener('click', () => go(join()));
+(async () => {
+  const saved = await invoke('saved_url');
+  if (saved && !edit) return go(saved);
+  setBusy(''); const s = split(saved || ''); $('url').value = s.base; $('tok').value = s.token; $('url').focus(); $('url').select();
+})();
+</script>
+</body>
+</html>

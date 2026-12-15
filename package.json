@@ -1,0 +1,10 @@
+{
+  "name": "pidrassil",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PROTOTYPE - remote-first web UI for the pi coding agent",
+  "type": "module",
+  "bin": { "pidrassil": "keeper.mjs" },
+  "scripts": { "start": "node keeper.mjs" },
+  "engines": { "node": ">=22" }
+}

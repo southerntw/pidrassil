@@ -1,0 +1,668 @@
+#!/usr/bin/env node
+// pidrassil keeper - PROTOTYPE, throwaway quality.
+// The keeper owns the pi processes (pi --mode rpc) on its machine, keeps a resumable log of
+// what each chat did, and serves the web UI. State lives in memory.
+// Other machines are added by SSH destination: the keeper copies itself there, starts it on a
+// unix socket, and reaches it through an ssh tunnel. Nothing has to be installed by hand.
+import http from 'node:http';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
+import { fileURLToPath } from 'node:url';
+
+const PORT = +(process.env.PIDRASSIL_PORT || 4747);
+const HOST = process.env.PIDRASSIL_HOST || '127.0.0.1';
+const PI = process.env.PI_BIN || 'pi';
+const SSH = process.env.PIDRASSIL_SSH || 'ssh';
+const SOCK = process.env.PIDRASSIL_SOCK; // set when this keeper was started on a remote machine by another keeper
+const SESS_DIR = process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir(), '.pi/agent/sessions');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const IDLE_KILL_MS = 10 * 60 * 1000;
+const BOOT = Date.now().toString(36); // part of every stream position, so clients start over after a keeper restart
+
+// ---- token: the API can start agents, so nothing under /api works without it
+const TOKEN_FILE = path.join(os.homedir(), '.config/pidrassil/token');
+let TOKEN = process.env.PIDRASSIL_TOKEN;
+if (!TOKEN) {
+  try { TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch {}
+  if (!TOKEN) {
+    TOKEN = crypto.randomBytes(24).toString('hex');
+    fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
+    fs.writeFileSync(TOKEN_FILE, TOKEN + '\n', { mode: 0o600 });
+  }
+}
+
+// ---- helpers
+const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('\n') : '';
+const clip = (s, n) => s.length > n ? s.slice(0, n) + `\n… (${s.length - n} more characters)` : s;
+function argOf(a, cwd) {
+  if (!a || typeof a !== 'object') return '';
+  const rel = p => cwd && p.startsWith(cwd + '/') ? p.slice(cwd.length + 1) : p;
+  const one = s => String(s).trim().split('\n')[0].slice(0, 200);
+  if (typeof a.path === 'string') return rel(a.path);
+  for (const k of ['command', 'pattern', 'query', 'code', 'action', 'url']) if (typeof a[k] === 'string') return one(a[k]);
+  const v = Object.values(a).find(x => typeof x === 'string');
+  return v ? one(v) : '';
+}
+const argsText = a => { try { return clip(JSON.stringify(a ?? {}, null, 2), 4000); } catch { return ''; } };
+// the files and folders a tool call touched, as absolute paths. Path arguments are taken as given; paths
+// picked out of a bash command only count if they exist, so flags and sed scripts don't become "files".
+function pathsOf(tool, a, cwd) {
+  if (!a || typeof a !== 'object') return undefined;
+  const abs = (p, base = cwd) => path.resolve(base || '/', String(p).replace(/^~(?=\/|$)/, os.homedir()));
+  if (typeof a.path === 'string') return [abs(a.path)];
+  if (['find', 'grep', 'ls'].includes(tool)) return [abs('.')];
+  if (typeof a.command !== 'string') return undefined;
+  const cmd = a.command.slice(0, 4000), cd = cmd.match(/^\s*cd\s+([^\s;&|]+)/), base = cd ? abs(cd[1]) : cwd, out = new Set();
+  for (const t of cmd.matchAll(/(?:^|[\s"'=(>])((?:~|\/|\.\.?\/)?[\w.~-]+(?:\/[\w.@-]+)+\/?|[\w-]+\.[a-z]{1,6})(?=$|[\s"';|)&])/g)) {
+    if (out.size >= 8 || /^(-|\/dev\/|\/proc\/)/.test(t[1])) continue;
+    const p = abs(t[1], base); if (p !== '/' && fs.existsSync(p)) out.add(p);
+  }
+  return out.size ? [...out] : undefined;
+}
+const nestedOf = (n, cwd) => n?.calls?.length ? n.calls.map(c => ({ tool: c.name, arg: argOf(c.arguments, cwd), paths: pathsOf(c.name, c.arguments, cwd), ms: c.durationMs, err: c.status === 'error' })) : undefined;
+
+// the active branch of a session file, oldest entry first
+async function readBranch(file) {
+  const entries = [];
+  for (const line of (await fsp.readFile(file, 'utf8')).split('\n')) { if (line) try { entries.push(JSON.parse(line)); } catch {} }
+  const byId = new Map(entries.filter(e => e.id).map(e => [e.id, e])), branch = [];
+  for (let e = entries.filter(e => e.id && e.type !== 'session').pop(); e; e = byId.get(e.parentId)) branch.unshift(e);
+  return branch;
+}
+// what the agent was given: system prompt sections, tools (and when they changed), skills. Only the session
+// file has this (pi writes it as a system message), so it is read from there, not from the event stream.
+const skillRe = /<name>([^<]+)<\/name>\s*<description>([^<]*)<\/description>\s*<location>([^<]+)<\/location>/g;
+const unxml = s => s.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+async function harnessOf(file) {
+  const h = { sections: [], tools: [], skills: [], changes: [] }, tools = new Map();
+  let last = null, first = true;
+  for (const e of await readBranch(file)) {
+    const m = e.type === 'message' && e.message;
+    if (!m) continue;
+    if (m.role !== 'system') {
+      if (m.role === 'user') last = e.id;
+      else if (m.role === 'assistant') m.content.forEach((b, i) => { if (b.type === 'toolCall') last = b.id; else if (b.type === 'text' && b.text.trim()) last = `${e.id}:${i}`; });
+      continue;
+    }
+    for (const [name, v] of Object.entries(m.sections || {})) {
+      const len = String(v ?? '').length, s = h.sections.find(x => x.name === name);
+      if (!s) h.sections.push({ name, len }); else if (s.len !== len) Object.assign(s, { len, changedAfter: last });
+      if (name === 'skills') h.skills = [...String(v).matchAll(skillRe)].map(x => ({ name: unxml(x[1]), desc: unxml(x[2]).slice(0, 300), dir: path.dirname(x[3]) }));
+    }
+    const added = m.toolsAdded || [], removed = (m.toolsRemoved || []).map(t => t.name);
+    removed.forEach(n => tools.delete(n));
+    for (const t of added) tools.set(t.name, { name: t.name, desc: String(t.description || '').split('\n')[0].slice(0, 300),
+      src: ['read', 'bash', 'edit', 'write', 'find', 'grep', 'ls'].includes(t.name) ? 'built-in' : /^mcp[_:]|__/.test(t.name) ? 'mcp' : 'extension' });
+    if (!first && (added.length || removed.length)) h.changes.push({ after: last, added: added.map(t => t.name), removed });
+    first = false;
+  }
+  h.tools = [...tools.values()];
+  return h;
+}
+
+// ---- session index: machine > project folder > chats, read from pi's own session files
+const metaCache = new Map(); // file -> { mtimeMs, size, meta }
+const fileById = new Map();
+async function scanMeta(file) {
+  const st = await fsp.stat(file), hit = metaCache.get(file);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.meta;
+  const meta = { id: null, cwd: null, title: '', name: '', mtime: st.mtimeMs, file };
+  for (const line of (await fsp.readFile(file, 'utf8')).split('\n')) {
+    try {
+      if (!meta.id && line.startsWith('{"type":"session"')) { const h = JSON.parse(line); meta.id = h.id; meta.cwd = h.cwd; }
+      else if (line.startsWith('{"type":"session_info"')) meta.name = JSON.parse(line).name || '';
+      else if (!meta.title && line.includes('"message":{"role":"user"')) meta.title = textOf(JSON.parse(line).message.content).trim().slice(0, 90);
+    } catch {}
+  }
+  metaCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, meta });
+  if (meta.id) fileById.set(meta.id, file);
+  return meta;
+}
+async function allChats() {
+  const out = [];
+  for (const dir of await fsp.readdir(SESS_DIR).catch(() => [])) {
+    for (const f of await fsp.readdir(path.join(SESS_DIR, dir)).catch(() => [])) {
+      if (!f.endsWith('.jsonl')) continue;
+      const m = await scanMeta(path.join(SESS_DIR, dir, f)).catch(() => null);
+      if (!m?.id || !m.cwd) continue;
+      const live = chats.get(m.id);
+      // no keeper process but the file just changed: a pi running in a terminal is writing it
+      const status = live?.proc ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
+      out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status } });
+    }
+  }
+  for (const c of chats.values()) if (!fileById.has(c.id)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
+  return out;
+}
+const byRecent = list => list.sort((a, b) => b.mtime - a.mtime);
+// host given: that machine's remote workspaces. No host: this machine's own folders.
+async function tree(host) {
+  const cfg = await readRemoteCfg(), all = await allChats(), wsDirs = new Map(cfg.workspaces.map(w => [anchorDir(cfg, w.id), w]));
+  const owner = cwd => { const w = wsDirs.get(cwd); if (w) return { host: w.host, ws: w }; const b = path.basename(cwd); return path.dirname(cwd) === anchorRoot(cfg) && b.startsWith('@') ? { host: b.slice(1) } : null; };
+  if (host) {
+    const projects = cfg.workspaces.filter(w => w.host === host).map(w => ({ cwd: anchorDir(cfg, w.id), name: w.name || w.id, label: w.path, ws: w.id, chats: [] }));
+    const loose = { cwd: path.join(anchorRoot(cfg), '@' + host), name: 'not bound to a folder', label: '', chats: [] };
+    for (const { cwd, chat } of all) { const o = owner(cwd); if (o?.host === host) (o.ws ? projects.find(p => p.ws === o.ws.id) : loose).chats.push(chat); }
+    if (loose.chats.length) projects.push(loose);
+    projects.forEach(p => byRecent(p.chats));
+    return projects.sort((a, b) => (b.chats[0]?.mtime || 0) - (a.chats[0]?.mtime || 0));
+  }
+  const projects = new Map();
+  for (const { cwd, chat } of all) { if (owner(cwd)) continue; if (!projects.has(cwd)) projects.set(cwd, []); projects.get(cwd).push(chat); }
+  return [...projects].map(([cwd, list]) => ({ cwd, chats: byRecent(list) })).sort((a, b) => b.chats[0].mtime - a.chats[0].mtime);
+}
+
+// ---- remote workspaces: pi runs here with your skills, auth and sessions; the remote-workspaces
+// extension runs its tools on the remote over ssh. Shares ~/.pi/agent/remote.json with that extension.
+const REMOTE_CFG = process.env.PI_REMOTE_CONFIG || path.join(process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), '.pi/agent'), 'remote.json');
+const expandHome = p => p === '~' ? os.homedir() : p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : path.resolve(p);
+const anchorRoot = cfg => process.env.PI_REMOTE_ANCHOR_DIR?.trim() ? expandHome(process.env.PI_REMOTE_ANCHOR_DIR.trim()) : cfg.anchorRoot ? path.resolve(cfg.anchorRoot)
+  : REMOTE_CFG === path.join(os.homedir(), '.pi/agent/remote.json') ? path.join(os.homedir(), '.pi/remote-workspaces') : path.join(path.dirname(REMOTE_CFG), 'remote-workspaces');
+const anchorDir = (cfg, id) => path.join(anchorRoot(cfg), id);
+async function readRemoteCfg() {
+  try { const c = JSON.parse(await fsp.readFile(REMOTE_CFG, 'utf8')); return { ...c, workspaces: Array.isArray(c.workspaces) ? c.workspaces : [] }; }
+  catch { return { version: 1, connectTimeoutSeconds: 10, commandTimeoutSeconds: 120, workspaces: [] }; }
+}
+// Same lock directory the extension uses, so the two never overwrite each other's changes.
+async function editRemoteCfg(fn) {
+  const lock = REMOTE_CFG + '.lock';
+  await fsp.mkdir(path.dirname(REMOTE_CFG), { recursive: true, mode: 0o700 });
+  for (let i = 0; ; i++) {
+    try { await fsp.mkdir(lock, { mode: 0o700 }); break; }
+    catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const st = await fsp.stat(lock).catch(() => null);
+      if (st && Date.now() - st.mtimeMs > 10000) { await fsp.rm(lock, { recursive: true, force: true }); continue; }
+      if (i > 60) throw new Error('remote.json is locked by another process');
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+  try {
+    const cfg = await readRemoteCfg(), out = await fn(cfg), tmp = `${REMOTE_CFG}.${crypto.randomUUID()}.tmp`;
+    await fsp.writeFile(tmp, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    await fsp.rename(tmp, REMOTE_CFG);
+    return out;
+  } finally { await fsp.rm(lock, { recursive: true, force: true }); }
+}
+const slug = s => s.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+const shq = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
+async function addWorkspace(host, dir) {
+  dir = dir.trim().replace(/\/+$/, '') || '~';
+  const check = await sshScript({ dest: host }, `p=${shq(dir)}; case "$p" in "~") p="$HOME";; "~/"*) p="$HOME/\${p#"~/"}";; esac; [ -d "$p" ] && echo PIDRASSIL_DIR_OK || echo "PIDRASSIL_ERR no folder $p on $(hostname)"`);
+  if (!check.includes('PIDRASSIL_DIR_OK')) throw Object.assign(new Error((check.match(/PIDRASSIL_ERR (.*)/) || [])[1] || 'could not check that folder'), { code: 400 });
+  const ws = await editRemoteCfg(cfg => {
+    const old = cfg.workspaces.find(w => w.host === host && w.path === dir);
+    if (old) return old;
+    const base = [slug(host.replace(/^.*@/, '')), slug(path.posix.basename(dir)) || 'home'].filter(Boolean).join('-').slice(0, 48) || 'ws';
+    let id = base; for (let n = 2; cfg.workspaces.some(w => w.id === id); n++) id = `${base}-${n}`;
+    const w = { id, name: path.posix.basename(dir) || dir, host, path: dir };
+    cfg.workspaces.push(w);
+    return w;
+  });
+  const cwd = anchorDir(await readRemoteCfg(), ws.id);
+  await fsp.mkdir(cwd, { recursive: true, mode: 0o700 });
+  return { cwd, ws };
+}
+async function whereOf(cwd) {
+  const cfg = await readRemoteCfg(), w = cfg.workspaces.find(w => anchorDir(cfg, w.id) === cwd);
+  return w ? `${w.host}:${w.path}` : '';
+}
+
+// ---- one chat: an ordered map of items plus a sequence number so clients can resume
+const chats = new Map();
+class Chat {
+  constructor(id, cwd, file) {
+    Object.assign(this, { id, cwd, file, items: new Map(), images: new Map(), subs: new Set(), pending: new Map(), asks: new Set(),
+      seq: 0, ep: 1, n: 0, rid: 0, am: 0, proc: null, running: false, loaded: false, loadedM: 0, name: '', model: '', provider: '', thinking: '', vision: null, tok: 0, ctxw: 0,
+      stderr: '', born: Date.now(), active: Date.now() });
+  }
+  get epoch() { return `${BOOT}-${this.ep}`; }
+  get status() { return this.asks.size ? 'needs-you' : this.running ? 'running' : 'idle'; }
+  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc }; }
+  firstText() { for (const it of this.items.values()) if (it.k === 'user') return it.txt.slice(0, 90); return ''; }
+  emit(type, data) { const f = `id: ${this.epoch}.${this.seq}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of this.subs) r.write(f); }
+  metaChanged() { this.emit('meta', this.meta()); }
+  put(id, patch) {
+    let it = this.items.get(id);
+    if (!it) this.items.set(id, it = { id });
+    Object.assign(it, patch); it.seq = ++this.seq;
+    this.emit('item', it);
+    return it;
+  }
+  append(id, d) { const it = this.items.get(id); it.txt += d; it.seq = ++this.seq; this.emit('delta', { id, d }); }
+  note(txt, bad) { this.put('n' + (++this.n), { k: 'note', txt, bad: !!bad }); }
+  saveImages(key, content) {
+    const imgs = Array.isArray(content) ? content.filter(b => b.type === 'image' && b.data) : [];
+    imgs.forEach((b, i) => this.images.set(`${key}/${i}`, { mime: b.mimeType || 'image/png', data: b.data }));
+    return imgs.length || undefined;
+  }
+  result(id, content, extra) {
+    this.put(id, { run: false, done: true, out: clip(textOf(content), 6000), img: this.saveImages(id, content), ...extra });
+  }
+
+  // -- history: read the session file and follow the active branch from the last entry up
+  async ensureLoaded() {
+    if (this.proc) return;
+    const st = this.file && await fsp.stat(this.file).catch(() => null);
+    if (!st) { this.loaded = true; return; }
+    if (this.loaded && st.mtimeMs === this.loadedM) return;
+    const branch = await readBranch(this.file);
+    const out = new Map(), images = new Map(), old = this.images;
+    this.images = images;
+    for (const e of branch) {
+      if (e.type === 'session_info') this.name = e.name || '';
+      else if (e.type === 'model_change') { this.model = e.modelId; this.provider = e.provider || this.provider; }
+      else if (e.type === 'thinking_level_change') this.thinking = e.thinkingLevel || this.thinking;
+      else if (e.type === 'compaction') out.set(e.id, { id: e.id, k: 'note', txt: 'Context compacted' });
+      else if (e.type === 'message') {
+        const m = e.message;
+        if (m.role === 'user') out.set(e.id, { id: e.id, k: 'user', txt: textOf(m.content), img: this.saveImages(e.id, m.content) });
+        else if (m.role === 'assistant') {
+          this.model = m.model || this.model; this.provider = m.provider || this.provider; this.tok = m.usage?.totalTokens || this.tok;
+          const tok = m.usage?.totalTokens || undefined; // context size after this reply, for the Harness context line
+          m.content.forEach((b, i) => {
+            if (b.type === 'text' && b.text.trim()) out.set(`${e.id}:${i}`, { id: `${e.id}:${i}`, k: 'say', txt: b.text, tok });
+            if (b.type === 'toolCall') out.set(b.id, { id: b.id, k: 'tool', tool: b.name, arg: argOf(b.arguments, this.cwd), args: argsText(b.arguments), paths: pathsOf(b.name, b.arguments, this.cwd), tok });
+          });
+          if (m.stopReason === 'error' || m.stopReason === 'aborted') out.set(e.id + ':x', { id: e.id + ':x', k: 'note', txt: m.errorMessage || 'Stopped', bad: true });
+        } else if (m.role === 'toolResult') {
+          const it = out.get(m.toolCallId);
+          if (it) Object.assign(it, { done: true, run: false, err: m.isError || undefined, out: clip(textOf(m.content), 6000), img: this.saveImages(it.id, m.content), nested: nestedOf(m.nestedCalls, this.cwd) });
+        } else if (m.role === 'bashExecution') out.set(e.id, { id: e.id, k: 'tool', tool: 'bash', arg: m.command.split('\n')[0], args: m.command, out: clip(m.output || '', 6000), done: true });
+        else if (m.role === 'custom' && m.display) out.set(e.id, { id: e.id, k: 'note', txt: `${m.customType}: ${textOf(m.content).slice(0, 400)}` });
+      }
+    }
+    // reconcile so resumed clients only get what changed; a rewritten branch resets them
+    const prev = [...this.items.keys()], next = [...out.keys()];
+    if (!prev.every((id, i) => next[i] === id)) { this.items = new Map(); this.ep++; this.seq = 0; this.emit('reset', {}); }
+    else for (const [k, v] of old) if (!images.has(k)) images.set(k, v);
+    const same = (a, b) => JSON.stringify({ ...a, seq: 0 }) === JSON.stringify({ ...b, seq: 0 });
+    for (const it of out.values()) { const o = this.items.get(it.id); if (!o || !same(o, it)) this.put(it.id, it); }
+    this.loaded = true; this.loadedM = st.mtimeMs; this.where = await whereOf(this.cwd);
+    this.metaChanged();
+  }
+
+  // -- the pi process. The keeper owns it, so it keeps working when every browser is gone.
+  start() {
+    if (this.proc) return;
+    const args = ['--mode', 'rpc'];
+    if (this.file && fs.existsSync(this.file)) args.push('--session', this.file);
+    const p = this.proc = spawn(PI, args, { cwd: this.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const dec = new StringDecoder('utf8');
+    let buf = '';
+    p.stdout.on('data', c => {
+      buf += dec.write(c);
+      for (let i; (i = buf.indexOf('\n')) >= 0;) {
+        const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+        if (!line) continue;
+        try { this.onRecord(JSON.parse(line)); } catch (e) { console.error(`[${this.id}] bad record:`, e.message); }
+      }
+    });
+    p.stderr.on('data', c => { this.stderr = (this.stderr + c).slice(-1500); });
+    p.on('error', e => { this.note(`Could not start pi: ${e.message}`, true); });
+    p.on('close', code => {
+      if (this.proc !== p) return;
+      this.proc = null;
+      for (const { rej } of this.pending.values()) rej(new Error('pi exited'));
+      this.pending.clear();
+      if (this.running || this.asks.size) this.note(`pi exited (${code}). ${this.stderr.trim().split('\n').pop() || ''}`, true);
+      this.running = false; this.asks.clear();
+      try { this.loadedM = fs.statSync(this.file).mtimeMs; } catch {}
+      this.metaChanged();
+    });
+  }
+  send(cmd) {
+    const id = 'r' + (++this.rid);
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
+      this.proc.stdin.write(JSON.stringify({ id, ...cmd }) + '\n');
+      setTimeout(() => { if (this.pending.delete(id)) rej(new Error(`pi did not answer ${cmd.type} in time`)); }, 45000);
+    });
+  }
+  async syncState() {
+    const s = await this.send({ type: 'get_state' });
+    this.file = s.sessionFile || this.file; this.name = s.sessionName || this.name;
+    if (s.model) Object.assign(this, { model: s.model.id, provider: s.model.provider, vision: (s.model.input || []).includes('image'), ctxw: s.model.contextWindow || 0 });
+    this.thinking = s.thinkingLevel || this.thinking;
+    return s;
+  }
+  // the pi process for this chat, started on demand
+  async ensureProc() {
+    await this.ensureLoaded();
+    const fresh = !this.proc;
+    this.start(); this.active = Date.now();
+    if (fresh) await this.syncState().catch(() => {});
+  }
+  async prompt(message, images) {
+    await this.ensureProc();
+    const r = await this.send({ type: 'prompt', message, ...(images?.length ? { images } : {}), ...(this.running ? { streamingBehavior: 'steer' } : {}) });
+    this.metaChanged();
+    return r;
+  }
+  // what the model picker shows: every model pi has credentials for, and the current one's thinking levels
+  async models() {
+    await this.ensureProc();
+    const [{ models }, { levels }] = await Promise.all([this.send({ type: 'get_available_models' }), this.send({ type: 'get_available_thinking_levels' }), this.syncState()]);
+    return { models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name || m.id, reasoning: !!m.reasoning, vision: (m.input || []).includes('image'), ctx: m.contextWindow })),
+      levels, current: { provider: this.provider, id: this.model }, thinking: this.thinking };
+  }
+  async setModel({ provider, modelId, thinking }) {
+    await this.ensureProc();
+    if (modelId) await this.send({ type: 'set_model', provider: String(provider || ''), modelId: String(modelId) });
+    if (thinking) await this.send({ type: 'set_thinking_level', level: String(thinking) });
+    await this.syncState();
+    this.metaChanged();
+    return this.models();
+  }
+  answer(rid, body) {
+    if (!this.asks.delete(rid) || !this.proc) return false;
+    this.proc.stdin.write(JSON.stringify({ type: 'extension_ui_response', id: rid, ...body }) + '\n');
+    this.put('ask:' + rid, { res: body.cancelled ? 'Cancelled' : 'confirmed' in body ? (body.confirmed ? 'Yes' : 'No') : String(body.value) });
+    this.metaChanged();
+    return true;
+  }
+  onRecord(r) {
+    this.active = Date.now();
+    switch (r.type) {
+      case 'response': { const p = this.pending.get(r.id); if (p) { this.pending.delete(r.id); r.success ? p.res(r.data || {}) : p.rej(new Error(r.error || 'failed')); } break; }
+      case 'agent_start': this.running = true; this.metaChanged(); break;
+      case 'agent_settled': this.running = false; this.metaChanged(); this.syncState().then(() => this.metaChanged()).catch(() => {}); break;
+      case 'message_start': {
+        const m = r.message;
+        if (m.role === 'user') { const id = 'u' + (++this.n); this.put(id, { k: 'user', txt: textOf(m.content), img: this.saveImages(id, m.content) }); }
+        else if (m.role === 'assistant') this.am = ++this.n;
+        else if (m.role === 'custom' && m.display) this.note(`${m.customType}: ${textOf(m.content).slice(0, 400)}`);
+        break;
+      }
+      case 'message_update': {
+        const e = r.assistantMessageEvent, id = `a${this.am}:${e.contentIndex}`;
+        if (e.type === 'text_delta') { if (!this.items.has(id)) this.put(id, { k: 'say', txt: '' }); this.append(id, e.delta); }
+        else if (e.type === 'text_end') { if (e.content.trim()) this.put(id, { k: 'say', txt: e.content }); }
+        else if (e.type === 'toolcall_start') this.put(e.id, { k: 'tool', tool: e.toolName, arg: '', run: true });
+        else if (e.type === 'toolcall_end') this.put(e.toolCall.id, { k: 'tool', tool: e.toolCall.name, arg: argOf(e.toolCall.arguments, this.cwd), args: argsText(e.toolCall.arguments), paths: pathsOf(e.toolCall.name, e.toolCall.arguments, this.cwd), run: true });
+        break;
+      }
+      case 'message_end': {
+        const m = r.message;
+        if (m.role === 'assistant') {
+          this.model = m.model || this.model; this.provider = m.provider || this.provider; this.tok = m.usage?.totalTokens || this.tok;
+          const tok = m.usage?.totalTokens;
+          if (tok) (m.content || []).forEach((b, i) => { const id = b.type === 'toolCall' ? b.id : `a${this.am}:${i}`; if (this.items.has(id)) this.put(id, { tok }); });
+          if (m.stopReason === 'error' || m.stopReason === 'aborted') this.note(m.errorMessage || 'Stopped', true);
+          this.metaChanged();
+        } else if (m.role === 'toolResult' && this.items.has(m.toolCallId)) {
+          this.result(m.toolCallId, m.content, { err: m.isError || undefined, nested: nestedOf(m.nestedCalls, this.cwd) });
+        }
+        break;
+      }
+      case 'tool_execution_start': this.put(r.toolCallId, { k: 'tool', tool: r.toolName, arg: argOf(r.args, this.cwd), args: argsText(r.args), paths: pathsOf(r.toolName, r.args, this.cwd), run: true }); break;
+      case 'tool_execution_end': this.result(r.toolCallId, r.result?.content, { ms: r.durationMs, err: r.isError || undefined }); break;
+      case 'extension_ui_request': {
+        if (['select', 'confirm', 'input', 'editor'].includes(r.method)) {
+          this.asks.add(r.id);
+          this.put('ask:' + r.id, { k: 'ask', rid: r.id, method: r.method, title: r.title || '', message: r.message || '', options: r.options, placeholder: r.placeholder, prefill: r.prefill });
+          if (r.timeout) setTimeout(() => { if (this.asks.delete(r.id)) { this.put('ask:' + r.id, { res: 'Timed out' }); this.metaChanged(); } }, r.timeout);
+          this.metaChanged();
+        } else if (r.method === 'notify') this.note(r.message, r.notifyType === 'error');
+        break;
+      }
+      case 'session_info_changed': this.name = r.name || ''; this.metaChanged(); break;
+      case 'compaction_start': this.note('Compacting context…'); break;
+      case 'auto_retry_start': this.note(`Retrying (${r.attempt}/${r.maxAttempts}): ${r.errorMessage}`, true); break;
+      case 'extension_error': this.note(`Extension error in ${path.basename(r.extensionPath || '')}: ${r.error}`, true); break;
+    }
+  }
+}
+async function getChat(id) {
+  if (chats.has(id)) return chats.get(id);
+  if (!fileById.has(id)) await tree();
+  const file = fileById.get(id);
+  if (!file) return null;
+  const m = await scanMeta(file), c = new Chat(id, m.cwd, file);
+  chats.set(id, c);
+  return c;
+}
+async function newChat(cwd) {
+  cwd = path.resolve(cwd.replace(/^~(?=$|\/)/, os.homedir()));
+  if (!(await fsp.stat(cwd).catch(() => null))?.isDirectory()) throw Object.assign(new Error(`Not a folder on ${os.hostname()}: ${cwd}`), { code: 400 });
+  const c = new Chat(null, cwd, null);
+  c.loaded = true; c.where = await whereOf(cwd); c.start();
+  const s = await c.syncState().catch(e => { c.proc?.kill(); throw new Error(`${e.message}. ${c.stderr.trim().split('\n').pop() || ''}`); });
+  c.id = s.sessionId;
+  chats.set(c.id, c);
+  return c;
+}
+
+// tail session files that some other pi (a terminal) is writing, and retire idle processes
+setInterval(() => { for (const c of chats.values()) if (c.subs.size && !c.proc) c.ensureLoaded().catch(() => {}); }, 1500);
+setInterval(() => { for (const c of chats.values()) if (c.proc && c.status === 'idle' && Date.now() - c.active > IDLE_KILL_MS) c.proc.stdin.end(); }, 60000);
+
+// ---- other machines, over ssh. Whatever `ssh <dest>` reaches works: tailnet names, ssh config aliases.
+const MACH_FILE = path.join(os.homedir(), '.config/pidrassil/machines.json');
+// Passwords are optional and stay in memory only. ssh reads one through SSH_ASKPASS, so it never appears in argv.
+const ASKPASS = path.join(os.homedir(), '.config/pidrassil/askpass.sh');
+fs.mkdirSync(path.dirname(ASKPASS), { recursive: true });
+fs.writeFileSync(ASKPASS, '#!/bin/sh\nprintf "%s\\n" "$PIDRASSIL_SSH_PASS"\n', { mode: 0o700 });
+const sshOpts = r => ['-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2', '-o', 'StrictHostKeyChecking=accept-new',
+  ...(r.password ? ['-o', 'NumberOfPasswordPrompts=1'] : ['-o', 'BatchMode=yes'])];
+const sshEnv = r => r.password ? { ...process.env, SSH_ASKPASS: ASKPASS, SSH_ASKPASS_REQUIRE: 'force', PIDRASSIL_SSH_PASS: r.password, DISPLAY: process.env.DISPLAY || ':0' } : process.env;
+const authFailed = msg => /permission denied|authentication fail|too many authentication/i.test(msg);
+const remotes = [];          // pi runs on that machine (a keeper is copied there)
+const wsHosts = new Map();   // pi runs here, tools run there: host -> { status, ms, err, auth }
+let hidden = [];
+const saveRemotes = () => fsp.writeFile(MACH_FILE, JSON.stringify({ agents: remotes.map(r => r.dest), workspaces: [...wsHosts.keys()], hidden })).catch(() => {});
+// one-off command on a remote, script on stdin so nothing needs shell quoting on the command line
+function sshScript(r, script, extra = []) {
+  return new Promise((res, rej) => {
+    const p = spawn(SSH, [...sshOpts(r), ...extra, r.dest, 'sh -s'], { stdio: ['pipe', 'pipe', 'pipe'], env: sshEnv(r) });
+    let out = '', err = '';
+    p.stdout.on('data', c => out += c); p.stderr.on('data', c => err += c);
+    p.on('error', rej);
+    p.on('close', code => code === 0 ? res(out) : rej(new Error(err.trim().split('\n').pop() || `ssh exited with ${code}`)));
+    p.stdin.on('error', () => {}); p.stdin.end(script);
+  });
+}
+async function checkWsHost(host) {
+  const h = wsHosts.get(host); if (!h) return;
+  const t = Date.now();
+  try { await sshScript({ dest: host }, 'true'); Object.assign(h, { status: 'online', ms: Date.now() - t, err: '', auth: false }); }
+  catch (e) { Object.assign(h, { status: 'offline', ms: null, err: e.message, auth: authFailed(e.message) }); }
+}
+// A password is used once, to add this machine's key to the remote account. The extension logs in
+// with keys only (BatchMode), and afterwards so does everything else. The password is not kept.
+async function installKey(dest, password) {
+  const key = path.join(os.homedir(), '.ssh/id_ed25519');
+  if (!fs.existsSync(key + '.pub')) {
+    await fsp.mkdir(path.dirname(key), { recursive: true, mode: 0o700 });
+    await new Promise((res, rej) => { const p = spawn('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', `pidrassil@${os.hostname()}`, '-f', key]); p.on('error', rej); p.on('close', c => c ? rej(new Error('ssh-keygen failed')) : res()); });
+  }
+  const pub = (await fsp.readFile(key + '.pub', 'utf8')).trim();
+  await sshScript({ dest, password }, `umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; grep -qxF ${shq(pub)} ~/.ssh/authorized_keys || printf '%s\\n' ${shq(pub)} >> ~/.ssh/authorized_keys`);
+  try { await sshScript({ dest }, 'true'); }
+  catch (e) { throw new Error(`The key was added, but a key login to ${dest} still fails (${e.message}). Your ssh config may limit which keys are offered for this host.`); }
+}
+async function addWsHost(dest, password) {
+  if (password) await installKey(dest, password);
+  hidden = hidden.filter(h => h !== dest);
+  if (!wsHosts.has(dest)) wsHosts.set(dest, { status: 'connecting', ms: null, err: '' });
+  await checkWsHost(dest);
+  await saveRemotes();
+}
+// hosts that already have workspaces in remote.json show up without being added
+async function syncWsHosts() {
+  for (const w of (await readRemoteCfg()).workspaces) if (!wsHosts.has(w.host) && !hidden.includes(w.host)) { wsHosts.set(w.host, { status: 'connecting', ms: null, err: '' }); checkWsHost(w.host); }
+}
+setInterval(() => { syncWsHosts(); for (const h of wsHosts.keys()) checkWsHost(h); }, 45000);
+const BOOTSTRAP = `set -e; d="$HOME/.cache/pidrassil"; mkdir -p "$d"; cat > "$d/keeper.mjs"
+command -v node >/dev/null || { echo "PIDRASSIL_ERR node is not on the PATH for ssh logins"; exit 0; }
+command -v pi >/dev/null || { echo "PIDRASSIL_ERR pi is not on the PATH for ssh logins"; exit 0; }
+PIDRASSIL_SOCK="$d/keeper.sock" nohup node "$d/keeper.mjs" >> "$d/keeper.log" 2>&1 < /dev/null &
+sleep 0.7; for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$d/keeper.sock" ] && [ -s "$HOME/.config/pidrassil/token" ] && break; sleep 0.4; done
+echo "PIDRASSIL_OK $d/keeper.sock $(cat "$HOME/.config/pidrassil/token")"`;
+const freePort = () => new Promise((res, rej) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); s.on('error', rej); });
+function sshRun(r, script, input) {
+  return new Promise((res, rej) => {
+    const p = spawn(SSH, [...sshOpts(r), r.dest, `bash -lc '${script.replace(/'/g, `'\\''`)}'`], { stdio: ['pipe', 'pipe', 'pipe'], env: sshEnv(r) });
+    let out = '', err = '';
+    p.stdout.on('data', c => out += c); p.stderr.on('data', c => err += c);
+    p.on('error', rej);
+    p.on('close', code => code === 0 ? res(out) : rej(new Error(err.trim().split('\n').pop() || `ssh exited with ${code}`)));
+    p.stdin.on('error', () => {}); p.stdin.end(input);
+  });
+}
+async function connectRemote(r, gen = r.gen) {
+  if (r.gone || gen !== r.gen) return;
+  r.status = 'connecting'; r.auth = false;
+  // an ssh login was refused: wait for the user instead of hammering the machine with retries
+  const fail = (msg, wait) => { r.status = 'offline'; r.err = msg; r.auth = authFailed(msg); if (!r.auth) setTimeout(() => connectRemote(r, gen), wait); };
+  try {
+    const out = await sshRun(r, BOOTSTRAP, await fsp.readFile(fileURLToPath(import.meta.url)));
+    if (gen !== r.gen) return;
+    const bad = out.match(/PIDRASSIL_ERR (.*)/), ok = out.match(/PIDRASSIL_OK (\S+) (\S+)/);
+    if (bad || !ok) throw new Error(bad ? bad[1] : 'the keeper did not start on that machine');
+    r.token = ok[2]; r.port = await freePort();
+    const t = r.tunnel = spawn(SSH, [...sshOpts(r), '-N', '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${r.port}:${ok[1]}`, r.dest], { stdio: ['ignore', 'ignore', 'pipe'], env: sshEnv(r) });
+    let err = '';
+    t.stderr.on('data', c => { err = (err + c).slice(-500); });
+    t.on('close', () => { if (r.tunnel === t && !r.gone) fail(err.trim().split('\n').pop() || 'the ssh link dropped', 4000); });
+    r.status = 'online'; r.err = '';
+  } catch (e) { if (gen === r.gen) fail(e.message, 10000); }
+}
+function addRemote(dest, password) {
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/.test(dest)) throw Object.assign(new Error('That does not look like an ssh destination (host or user@host).'), { code: 400 });
+  let r = remotes.find(x => x.dest === dest);
+  if (!r) remotes.push(r = { dest, status: 'connecting', err: '', gen: 0 });
+  else if (!password && r.status !== 'offline') return r;
+  if (password) r.password = password;
+  r.gen++; const old = r.tunnel; r.tunnel = null; old?.kill();
+  connectRemote(r);
+  return r;
+}
+async function tailnetPeers() {
+  for (const bin of ['tailscale', '/snap/bin/tailscale', '/usr/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale']) {
+    const out = await new Promise(res => { let o = ''; const p = spawn(bin, ['status', '--json']); p.stdout.on('data', c => o += c); p.on('error', () => res(null)); p.on('close', c => res(c === 0 ? o : null)); });
+    if (!out) continue;
+    return Object.values(JSON.parse(out).Peer || {}).filter(p => !['android', 'iOS', 'windows'].includes(p.OS))
+      .map(p => ({ name: (p.DNSName || p.HostName).split('.')[0], os: p.OS, online: !!p.Online })).sort((a, b) => b.online - a.online || a.name.localeCompare(b.name));
+  }
+  return [];
+}
+function proxy(req, res, r, rest) {
+  if (r.status !== 'online') return json(res, 502, { error: `${r.dest}: ${r.err || 'connecting'}` });
+  const up = http.request({ host: '127.0.0.1', port: r.port, path: rest, method: req.method, headers: { ...req.headers, authorization: 'Bearer ' + r.token } }, ur => { res.writeHead(ur.statusCode, ur.headers); ur.pipe(res); });
+  up.on('error', e => { if (!res.headersSent) json(res, 502, { error: `${r.dest}: ${e.message}` }); else res.end(); });
+  res.on('close', () => up.destroy());
+  req.pipe(up);
+}
+
+// ---- http
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
+const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x'), p = url.pathname;
+  try {
+    if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    if (p === '/' || p === '/index.html') { const page = await fsp.readFile(path.join(HERE, 'public/index.html')); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(page); }
+    if (!p.startsWith('/api/') && !p.startsWith('/m/')) return json(res, 404, { error: 'not found' });
+    const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('token') || '';
+    if (tok.length !== TOKEN.length || !crypto.timingSafeEqual(Buffer.from(tok), Buffer.from(TOKEN))) return json(res, 401, { error: 'bad or missing token' });
+
+    const via = p.match(/^\/m\/([^/]+)(\/api\/.*)$/);
+    if (via) { const r = remotes.find(x => x.dest === decodeURIComponent(via[1])); return r ? proxy(req, res, r, via[2] + url.search) : json(res, 404, { error: 'no such machine' }); }
+    if (p === '/api/machines') {
+      if (req.method === 'POST') {
+        const b = await readBody(req), dest = String(b.dest || '').trim(), pw = b.password ? String(b.password) : '';
+        if (b.remove?.startsWith('ws:')) { const h = b.remove.slice(3); wsHosts.delete(h); if (!hidden.includes(h)) hidden.push(h); }
+        else if (b.remove) { const i = remotes.findIndex(x => x.dest === b.remove); if (i >= 0) { const [r] = remotes.splice(i, 1); r.gone = true; r.tunnel?.kill(); } }
+        else if (!/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/.test(dest)) return json(res, 400, { error: 'That does not look like an ssh destination (host or user@host).' });
+        else if (b.mode === 'agent') addRemote(dest, pw);
+        else await addWsHost(dest, pw);
+        await saveRemotes();
+      }
+      await syncWsHosts();
+      return json(res, 200, { machines: [{ key: '', kind: 'local', name: os.hostname(), status: 'online' },
+        ...[...wsHosts].map(([h, x]) => ({ key: 'ws:' + h, kind: 'workspace', name: h, status: x.status, ms: x.ms, err: x.err, auth: !!x.auth })),
+        ...remotes.map(r => ({ key: r.dest, kind: 'agent', name: r.dest, status: r.status, err: r.err, auth: !!r.auth }))] });
+    }
+    if (p === '/api/tailnet') return json(res, 200, { peers: await tailnetPeers() });
+    if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
+    if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await addWorkspace(String(b.host || ''), String(b.path || ''))); }
+    if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
+
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness)$/);
+    if (!m) return json(res, 404, { error: 'not found' });
+    const chat = await getChat(decodeURIComponent(m[1]));
+    if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
+
+    if (m[2] === 'events') {
+      await chat.ensureLoaded();
+      const [ep, sq] = String(req.headers['last-event-id'] || url.searchParams.get('after') || '').split('.');
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', ...CORS });
+      res.write('retry: 1500\n\n');
+      const ev = (type, data, id) => res.write(`${id ? `id: ${id}\n` : ''}event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+      let from = +sq || 0, sent = 0;
+      if (ep !== chat.epoch) { ev('reset', {}); from = 0; }
+      ev('meta', chat.meta());
+      for (const it of chat.items.values()) if (it.seq > from) { ev('item', it); sent++; }
+      ev('synced', { replayed: sent, resumed: from > 0 }, `${chat.epoch}.${chat.seq}`); // the id only moves once the whole replay is out
+      chat.subs.add(res);
+      const beat = setInterval(() => res.write(': beat\n\n'), 20000);
+      req.on('close', () => { clearInterval(beat); chat.subs.delete(res); });
+      return;
+    }
+    if (m[2] === 'image') {
+      const img = chat.images.get(url.searchParams.get('k'));
+      if (!img) return json(res, 404, { error: 'no such image' });
+      res.writeHead(200, { 'content-type': img.mime, 'cache-control': 'private, max-age=3600', ...CORS });
+      return res.end(Buffer.from(img.data, 'base64'));
+    }
+    if (m[2] === 'canvas') { // artifacts pi-monet wrote for this chat, read straight from the project folder
+      const dir = path.join(chat.cwd, '.pi/monet', chat.id), want = url.searchParams.get('file');
+      if (want) return json(res, 200, { html: await fsp.readFile(path.join(dir, path.basename(want)), 'utf8') });
+      const files = [];
+      for (const f of await fsp.readdir(dir).catch(() => [])) if (f.endsWith('.html')) files.push({ file: f, mtime: (await fsp.stat(path.join(dir, f))).mtimeMs });
+      return json(res, 200, { files: files.sort((a, b) => b.mtime - a.mtime) });
+    }
+    if (m[2] === 'models') return json(res, 200, await chat.models());
+    if (m[2] === 'harness') {
+      const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file) : { sections: [], tools: [], skills: [], changes: [] };
+      return json(res, 200, { ...h, home: os.homedir(), cwd: chat.cwd });
+    }
+    if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
+    const body = await readBody(req);
+    if (m[2] === 'prompt') {
+      const images = (Array.isArray(body.images) ? body.images : []).filter(i => typeof i?.data === 'string' && /^image\/[\w.+-]+$/.test(i.mimeType || ''))
+        .map(i => ({ type: 'image', data: i.data, mimeType: i.mimeType }));
+      return json(res, 200, await chat.prompt(String(body.message || ''), images));
+    }
+    if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
+    if (m[2] === 'abort') { if (chat.proc) await chat.send({ type: 'abort' }); return json(res, 200, {}); }
+    if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
+  } catch (e) {
+    if (res.headersSent) return res.end();
+    json(res, e.code === 400 ? 400 : 500, { error: e.message });
+  }
+});
+if (SOCK) {
+  // started over ssh by another keeper: one instance per machine, reachable only through its socket
+  const alive = await new Promise(r => { const q = http.get({ socketPath: SOCK, path: '/api/ping', timeout: 1500 }, x => { x.resume(); r(true); }); q.on('error', () => r(false)); q.on('timeout', () => { q.destroy(); r(false); }); });
+  if (alive) process.exit(0);
+  try { fs.unlinkSync(SOCK); } catch {}
+  server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
+} else {
+  server.listen(PORT, HOST, () => console.log(`pidrassil keeper on ${os.hostname()}\n\n  http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}/?token=${TOKEN}\n`));
+  const saved = JSON.parse(await fsp.readFile(MACH_FILE, 'utf8').catch(() => '{}'));
+  hidden = saved.hidden || [];
+  for (const dest of Array.isArray(saved) ? saved : saved.agents || []) { try { addRemote(dest); } catch {} }
+  for (const h of saved.workspaces || []) { wsHosts.set(h, { status: 'connecting', ms: null, err: '' }); checkWsHost(h); }
+  syncWsHosts();
+}
+const bye = () => { for (const r of remotes) { r.gone = true; r.tunnel?.kill(); } for (const c of chats.values()) c.proc?.stdin.end(); setTimeout(() => process.exit(0), 1500).unref(); server.close(); };
+process.on('SIGINT', bye); process.on('SIGTERM', bye);
