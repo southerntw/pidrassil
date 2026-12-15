@@ -1235,7 +1235,14 @@ function connect() {
   es.onerror = () => {
     if (my !== st.gen) return;
     if (st.conn !== 'reconnecting') { st.conn = 'reconnecting'; drawHead(); draw(); }
-    if (es.readyState === EventSource.CLOSED) setTimeout(() => my === st.gen && !locked && connect(), 2000); // the browser gave up; retry from where we were
+    // the browser gave up: retry from where we were, unless the chat is gone (deleted, maybe from another device)
+    if (es.readyState === EventSource.CLOSED) setTimeout(async () => {
+      if (my !== st.gen || locked) return;
+      await pollMachine(m).catch(() => {});
+      if (my !== st.gen) return;
+      if (m.status === 'online' && m.tree && !chatByKey(chatKey())) { closeChat(); drawSide(); return toast('That chat no longer exists on the machine.', true); }
+      connect();
+    }, 2000);
   };
 }
 async function pollCanvas() {
@@ -1698,7 +1705,7 @@ function showHelp() {
   const kb = s => s.split(' ').map(p => `<kbd>${KEYS(p)}</kbd>`).join(''), groups = {};
   for (const c of CMDS) if (c.k) (groups[c.g] ||= []).push([typeof c.t === 'function' ? c.t() : c.t, c.k]);
   const extra = {
-    'Message box': [['Send (queues it while the agent works)', 'Enter'], ['Steer the agent now', 'Alt+Enter'], ['New line', 'Shift+Enter'], ['Your earlier messages', '↑ ↓'], ['Commands', '/'], ['Mention a file', '@'], ['Stop the agent (empty box)', 'Mod+C'], ['Leave the box', 'Esc']],
+    'Message box': [['Send (queues it while the agent works)', 'Enter'], ['Steer the agent now', 'Alt+Enter'], ['New line', 'Shift+Enter'], ['Your earlier messages', '↑ ↓'], ['Commands', '/'], ['Mention a file', '@'], ['Stop the agent (empty box)', 'Mod+C'], ['Remove the last image (empty box)', 'Backspace'], ['Leave the box', 'Esc']],
     'Chat list': [['Move', '↑ ↓'], ['Open · preview', 'Enter Space'], ['Fold · unfold', '← →'], ['New chat in that folder', 'N'], ['Pin', 'P'], ['Delete', 'Del'], ['Rename', 'F2'], ['Search', '/']],
     'In the chat': [['Answer a question', '1–9 Y N'], ['Scroll', 'PgUp PgDn'], ['Undo a delete', 'Mod+Z']],
     'Harness panel': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
@@ -1741,7 +1748,8 @@ const CMDS = [
   {g: 'This chat', t: 'Export as Markdown', when: has, run: exportMd},
   {g: 'This chat', t: 'Copy last reply', when: has, run: copyLast},
   {g: 'This chat', t: 'Stop the agent', k: 'Esc Esc', manual: true, when: busy, run: stopAgent},
-  {g: 'This chat', t: 'Jump to the newest message', k: 'Mod+End', when: has, run: scrollBottom},
+  {g: 'This chat', t: 'Edit queued messages', when: () => has() && ((st.meta?.queue?.steering?.length || 0) + (st.meta?.queue?.followUp?.length || 0)) > 0, run: unqueue},
+  {g: 'This chat', t: 'Jump to the newest message', k: 'Mod+End', notTyping: true, when: has, run: scrollBottom},
   {g: 'Message box', t: 'Focus the message box', k: 'I', when: has, run: focusMsg},
   {g: 'Message box', t: 'Change model', k: 'Mod+.', when: has, run: () => mp.open ? closeModels() : openModels()},
   {g: 'Message box', t: 'Next thinking level', k: 'Mod+Shift+.', when: has, run: cycleThinking},
@@ -1773,7 +1781,7 @@ document.addEventListener('keydown', e => {
   if (ringKey(e)) return;
   if (toast.act && hit(e, 'Mod+Z')) { e.preventDefault(); const a = toast.act; hideToast(); a.run(); return; }
   for (const c of CMDS) {
-    if (!c.k || c.manual || (!/Mod|Alt|F\d/.test(c.k) && typing()) || !hit(e, c.k)) continue;
+    if (!c.k || c.manual || ((c.notTyping || !/Mod|Alt|F\d/.test(c.k)) && typing()) || !hit(e, c.k)) continue;
     e.preventDefault();
     if (!c.when || c.when()) c.run();
     return;
@@ -1919,6 +1927,7 @@ $('#msg').addEventListener('keydown', e => {
   if (e.key === 'ArrowUp' && plain && !el.value.slice(0, el.selectionStart).includes('\n') && el.selectionStart === el.selectionEnd && (!el.value || hist.i >= 0)) { e.preventDefault(); return histStep(1); }
   if (e.key === 'ArrowDown' && plain && hist.i >= 0 && !el.value.slice(el.selectionEnd).includes('\n')) { e.preventDefault(); return histStep(-1); }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && !e.shiftKey && !el.value && !getSelection().toString() && busy()) { e.preventDefault(); stopAgent(); }
+  if (e.key === 'Backspace' && plain && !el.value && att.length) { e.preventDefault(); const g = att.pop(); URL.revokeObjectURL(g.url); drawAtts(); }
 });
 $('#msg').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateCpop(); });
 addEventListener('beforeunload', saveDrafts);

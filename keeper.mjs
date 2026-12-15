@@ -130,11 +130,15 @@ async function scanMeta(file) {
   return meta;
 }
 async function allChats() {
-  const out = [];
-  for (const dir of await fsp.readdir(SESS_DIR).catch(() => [])) {
-    for (const f of await fsp.readdir(path.join(SESS_DIR, dir)).catch(() => [])) {
-      if (!f.endsWith('.jsonl')) continue;
-      const m = await scanMeta(path.join(SESS_DIR, dir, f)).catch(() => null);
+  const out = [], files = [];
+  // pi keeps one folder per project; with PI_CODING_AGENT_SESSION_DIR set it writes the files flat instead
+  for (const d of await fsp.readdir(SESS_DIR, { withFileTypes: true }).catch(() => [])) {
+    if (d.isFile() && d.name.endsWith('.jsonl')) files.push(path.join(SESS_DIR, d.name));
+    else if (d.isDirectory()) for (const f of await fsp.readdir(path.join(SESS_DIR, d.name)).catch(() => [])) if (f.endsWith('.jsonl')) files.push(path.join(SESS_DIR, d.name, f));
+  }
+  {
+    for (const file of files) {
+      const m = await scanMeta(file).catch(() => null);
       if (!m?.id || !m.cwd) continue;
       const live = chats.get(m.id);
       // no keeper process but the file just changed: a pi running in a terminal is writing it
