@@ -22,6 +22,12 @@ const SOCK = process.env.PIDRASSIL_SOCK; // set when this keeper was started on 
 const SESS_DIR = process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir(), '.pi/agent/sessions');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IDLE_KILL_MS = 10 * 60 * 1000;
+// a chat without a name gets one generated after its first reply, with the chat's own model
+const AUTO_TITLE = process.env.PIDRASSIL_AUTO_TITLE !== '0';
+const TITLE_MODEL = process.env.PIDRASSIL_TITLE_MODEL || '';
+// deleted chats are moved here (session file and canvas) so they can be restored, and purged after 30 days
+const TRASH = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'pidrassil/trash');
+const TRASH_DAYS = 30;
 const BOOT = Date.now().toString(36); // part of every stream position, so clients start over after a keeper restart
 
 // ---- token: the API can start agents, so nothing under /api works without it
@@ -219,11 +225,11 @@ class Chat {
   constructor(id, cwd, file) {
     Object.assign(this, { id, cwd, file, items: new Map(), images: new Map(), subs: new Set(), pending: new Map(), asks: new Set(),
       seq: 0, ep: 1, n: 0, rid: 0, am: 0, proc: null, running: false, loaded: false, loadedM: 0, name: '', model: '', provider: '', thinking: '', vision: null, tok: 0, ctxw: 0,
-      stderr: '', born: Date.now(), active: Date.now() });
+      queue: { steering: [], followUp: [] }, titling: null, autoTitled: false, stderr: '', born: Date.now(), active: Date.now() });
   }
   get epoch() { return `${BOOT}-${this.ep}`; }
   get status() { return this.asks.size ? 'needs-you' : this.running ? 'running' : 'idle'; }
-  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc }; }
+  meta() { return { id: this.id, cwd: this.cwd, where: this.where || '', name: this.name, model: this.model, provider: this.provider, thinking: this.thinking, vision: this.vision, tok: this.tok, ctxw: this.ctxw, status: this.status, live: !!this.proc, queue: this.queue }; }
   firstText() { for (const it of this.items.values()) if (it.k === 'user') return it.txt.slice(0, 90); return ''; }
   emit(type, data) { const f = `id: ${this.epoch}.${this.seq}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of this.subs) r.write(f); }
   metaChanged() { this.emit('meta', this.meta()); }
@@ -316,12 +322,12 @@ class Chat {
       this.metaChanged();
     });
   }
-  send(cmd) {
+  send(cmd, ms = 45000) {
     const id = 'r' + (++this.rid);
     return new Promise((res, rej) => {
       this.pending.set(id, { res, rej });
       this.proc.stdin.write(JSON.stringify({ id, ...cmd }) + '\n');
-      setTimeout(() => { if (this.pending.delete(id)) rej(new Error(`pi did not answer ${cmd.type} in time`)); }, 45000);
+      setTimeout(() => { if (this.pending.delete(id)) rej(new Error(`pi did not answer ${cmd.type} in time`)); }, ms);
     });
   }
   async syncState() {
@@ -338,11 +344,79 @@ class Chat {
     this.start(); this.active = Date.now();
     if (fresh) await this.syncState().catch(() => {});
   }
-  async prompt(message, images) {
+  // while the agent works, a message either steers it (after the current tool calls) or waits until it is done
+  async prompt(message, images, mode) {
     await this.ensureProc();
-    const r = await this.send({ type: 'prompt', message, ...(images?.length ? { images } : {}), ...(this.running ? { streamingBehavior: 'steer' } : {}) });
+    const r = await this.send({ type: 'prompt', message, ...(images?.length ? { images } : {}), ...(this.running ? { streamingBehavior: mode === 'followUp' ? 'followUp' : 'steer' } : {}) });
     this.metaChanged();
     return r;
+  }
+  // take queued messages back out of pi, so the client can put them in the message box again
+  async unqueue() {
+    if (!this.proc) return { steering: [], followUp: [] };
+    const r = await this.send({ type: 'clear_queue' });
+    this.queue = { steering: [], followUp: [] }; this.metaChanged();
+    return { steering: r.steering || [], followUp: r.followUp || [] };
+  }
+  async setName(name) {
+    name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!name) throw Object.assign(new Error('A chat name cannot be empty'), { code: 400 });
+    await this.ensureProc();
+    await this.send({ type: 'set_session_name', name });
+    this.name = name; this.metaChanged();
+    return { name };
+  }
+  // a short title from the first few turns, by a one-off pi with no tools, skills or session
+  generateTitle() {
+    return this.titling ||= (async () => {
+      await this.ensureLoaded();
+      const parts = [];
+      for (const it of this.items.values()) {
+        if ((it.k === 'user' || it.k === 'say') && it.txt?.trim()) parts.push(`${it.k === 'user' ? 'User' : 'Assistant'}: ${it.txt.trim().slice(0, 900)}`);
+        if (parts.length >= 6) break;
+      }
+      if (!parts.length) throw Object.assign(new Error('Nothing to name yet: send a message first'), { code: 400 });
+      const model = TITLE_MODEL || (this.model ? `${this.provider ? this.provider + '/' : ''}${this.model}` : '');
+      return this.setName(await titleFor(parts.join('\n\n').slice(0, 6000), model));
+    })().finally(() => { this.titling = null; });
+  }
+  // pi compacts in the background; progress and the result arrive as notes in the chat
+  async compact() {
+    await this.ensureProc();
+    if (this.running) throw Object.assign(new Error('Wait for the agent to finish before compacting'), { code: 400 });
+    const at = this.compacted = Date.now();
+    // a failure usually arrives as a compaction_end event too; only report it here when it did not
+    this.send({ type: 'compact' }, 10 * 60 * 1000).catch(e => setTimeout(() => { if (this.compacted === at) this.note(e.message.startsWith('Compaction') ? e.message : `Compaction failed: ${e.message}`, true); }, 500));
+    return {};
+  }
+  // a new chat holding this one up to (not including) the given user message, whose text comes back for editing.
+  // A separate pi process does it, so this chat and its process are untouched.
+  async fork(index, text) {
+    await this.ensureLoaded();
+    if (!this.file || !fs.existsSync(this.file)) throw Object.assign(new Error('This chat has nothing saved to fork yet'), { code: 400 });
+    const c = new Chat(null, this.cwd, this.file);
+    c.loaded = true; c.where = this.where; c.start();
+    try {
+      const { messages = [] } = await c.send({ type: 'get_fork_messages' });
+      const want = String(text || '').trim();
+      const m = messages.find((x, i) => i === index && (!want || String(x.text).trim() === want)) || (want && messages.find(x => String(x.text).trim() === want)) || messages[index];
+      if (!m) throw Object.assign(new Error('That message cannot be forked from'), { code: 400 });
+      const r = await c.send({ type: 'fork', entryId: m.entryId });
+      if (r.cancelled) throw new Error('An extension cancelled the fork');
+      const s = await c.syncState();
+      c.id = s.sessionId; c.file = s.sessionFile || null;
+      chats.set(c.id, c);
+      return { id: c.id, text: r.text ?? m.text ?? '' };
+    } catch (e) { c.proc?.stdin.end(); throw e; }
+  }
+  // project files for @ mentions; for a remote workspace they are listed on that machine
+  async files() {
+    const hit = filesCache.get(this.cwd);
+    if (hit && Date.now() - hit.at < 30000) return hit.files;
+    const cfg = await readRemoteCfg(), w = cfg.workspaces.find(w => anchorDir(cfg, w.id) === this.cwd);
+    const files = w ? await remoteFiles(w) : await localFiles(this.cwd);
+    filesCache.set(this.cwd, { at: Date.now(), files });
+    return files;
   }
   // what the model picker shows: every model pi has credentials for, and the current one's thinking levels
   async models() {
@@ -371,7 +445,11 @@ class Chat {
     switch (r.type) {
       case 'response': { const p = this.pending.get(r.id); if (p) { this.pending.delete(r.id); r.success ? p.res(r.data || {}) : p.rej(new Error(r.error || 'failed')); } break; }
       case 'agent_start': this.running = true; this.metaChanged(); break;
-      case 'agent_settled': this.running = false; this.metaChanged(); this.syncState().then(() => this.metaChanged()).catch(() => {}); break;
+      case 'agent_settled':
+        this.running = false; this.metaChanged(); this.syncState().then(() => this.metaChanged()).catch(() => {});
+        if (AUTO_TITLE && !this.name && !this.autoTitled) { this.autoTitled = true; this.generateTitle().catch(e => console.error(`[${this.id}] title:`, e.message)); }
+        break;
+      case 'queue_update': this.queue = { steering: r.steering || [], followUp: r.followUp || [] }; this.metaChanged(); break;
       case 'message_start': {
         const m = r.message;
         if (m.role === 'user') { const id = 'u' + (++this.n); this.put(id, { k: 'user', txt: textOf(m.content), img: this.saveImages(id, m.content) }); }
@@ -413,6 +491,11 @@ class Chat {
       }
       case 'session_info_changed': this.name = r.name || ''; this.metaChanged(); break;
       case 'compaction_start': this.note('Compacting context…'); break;
+      case 'compaction_end':
+        this.compacted = 0;
+        if (r.result) { this.tok = r.result.estimatedTokensAfter || 0; this.note(`Context compacted: ${Math.round((r.result.tokensBefore || 0) / 1000)}k → about ${Math.round(this.tok / 1000)}k tokens`); this.metaChanged(); }
+        else if (!r.aborted) this.note(`Compaction failed: ${r.errorMessage || 'unknown error'}`, true);
+        break;
       case 'auto_retry_start': this.note(`Retrying (${r.attempt}/${r.maxAttempts}): ${r.errorMessage}`, true); break;
       case 'extension_error': this.note(`Extension error in ${path.basename(r.extensionPath || '')}: ${r.error}`, true); break;
     }
@@ -437,6 +520,94 @@ async function newChat(cwd) {
   chats.set(c.id, c);
   return c;
 }
+
+// ---- chat titles: a one-off pi with nothing loaded, so it is quick and touches no session
+function titleFor(transcript, model) {
+  const args = ['-p', '--no-session', '-nt', '-ne', '-ns', '-np', '-nc', '--no-mcp', '--offline', '--thinking', 'off', ...(model ? ['--model', model] : []),
+    '--system-prompt', 'You name chat conversations between a user and a coding agent. Reply with only the title: 3 to 6 words, plain text, no quotes, no trailing period.',
+    'Title for this conversation:'];
+  return new Promise((res, rej) => {
+    const p = spawn(PI, args, { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    const t = setTimeout(() => p.kill(), 60000);
+    p.stdout.on('data', c => out += c); p.stderr.on('data', c => err = (err + c).slice(-800));
+    p.on('error', e => { clearTimeout(t); rej(e); });
+    p.on('close', code => {
+      clearTimeout(t);
+      const title = out.trim().split('\n').filter(Boolean).pop()?.replace(/^(title:\s*)/i, '').replace(/^["'“‘*#\s]+|["'”’*.\s]+$/g, '').slice(0, 80);
+      title && code === 0 ? res(title) : rej(new Error(`Could not generate a title. ${err.trim().split('\n').pop() || ''}`));
+    });
+    p.stdin.on('error', () => {}); p.stdin.end(transcript);
+  });
+}
+
+// ---- project files, for @ mentions in the message box
+const filesCache = new Map(); // cwd -> { at, files }
+const FILE_CAP = 20000;
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.cache', 'target', 'dist', 'build', '.venv', 'venv', '__pycache__', '.next', '.pi']);
+function localFiles(cwd) {
+  return new Promise(res => {
+    const p = spawn('git', ['ls-files', '-co', '--exclude-standard'], { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    p.stdout.on('data', c => { out += c; if (out.length > 4e6) p.kill(); });
+    p.on('error', () => res(walk(cwd)));
+    p.on('close', code => code === 0 && out ? res(out.split('\n').filter(Boolean).slice(0, FILE_CAP)) : res(walk(cwd)));
+  });
+}
+async function walk(root) {
+  const out = [], queue = [''];
+  while (queue.length && out.length < FILE_CAP) {
+    const rel = queue.shift();
+    for (const d of await fsp.readdir(path.join(root, rel), { withFileTypes: true }).catch(() => [])) {
+      const p = rel ? rel + '/' + d.name : d.name;
+      if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name)) queue.push(p); } else if (d.isFile()) out.push(p);
+    }
+  }
+  return out;
+}
+async function remoteFiles(w) {
+  const out = await sshScript({ dest: w.host }, `p=${shq(w.path)}; case "$p" in "~") p="$HOME";; "~/"*) p="$HOME/\${p#"~/"}";; esac; cd "$p" 2>/dev/null || exit 0
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git ls-files -co --exclude-standard | head -${FILE_CAP}; else find . -type d \\( ${[...SKIP_DIRS].map(d => `-name ${shq(d)}`).join(' -o ')} \\) -prune -o -type f -print 2>/dev/null | sed 's|^\\./||' | head -${FILE_CAP}; fi`).catch(() => '');
+  return out.split('\n').filter(Boolean);
+}
+
+// ---- delete: stop the chat's pi, move its session file and canvas pages to the trash; restore moves them back
+async function movePath(from, to) {
+  await fsp.mkdir(path.dirname(to), { recursive: true });
+  try { await fsp.rename(from, to); }
+  catch (e) { if (e.code !== 'EXDEV') throw e; await fsp.cp(from, to, { recursive: true }); await fsp.rm(from, { recursive: true, force: true }); }
+}
+async function deleteChat(c) {
+  const p = c.proc;
+  if (p) { c.proc = null; await new Promise(r => { const t = setTimeout(() => { p.kill(); r(); }, 3000); p.once('close', () => { clearTimeout(t); r(); }); p.stdin.end(); }); }
+  for (const r of c.subs) r.end();
+  c.subs.clear(); chats.delete(c.id);
+  const dir = path.join(TRASH, c.id), meta = { id: c.id, cwd: c.cwd, name: c.name || c.firstText(), deleted: Date.now(), file: null, canvas: null };
+  await fsp.rm(dir, { recursive: true, force: true });
+  await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
+  if (c.file && fs.existsSync(c.file)) { await movePath(c.file, path.join(dir, 'session.jsonl')); meta.file = c.file; metaCache.delete(c.file); }
+  fileById.delete(c.id);
+  const cv = path.join(c.cwd, '.pi/monet', c.id);
+  if (fs.existsSync(cv)) { await movePath(cv, path.join(dir, 'canvas')); meta.canvas = cv; }
+  await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify(meta));
+  return { id: c.id };
+}
+async function restoreChat(id) {
+  const dir = path.join(TRASH, path.basename(String(id)));
+  const meta = JSON.parse(await fsp.readFile(path.join(dir, 'meta.json'), 'utf8').catch(() => 'null'));
+  if (!meta) throw Object.assign(new Error('That chat is not in the trash'), { code: 400 });
+  if (meta.file) { if (fs.existsSync(meta.file)) throw Object.assign(new Error('A chat already exists where this one was'), { code: 400 }); await movePath(path.join(dir, 'session.jsonl'), meta.file); }
+  if (meta.canvas && !fs.existsSync(meta.canvas)) await movePath(path.join(dir, 'canvas'), meta.canvas).catch(() => {});
+  await fsp.rm(dir, { recursive: true, force: true });
+  return { id: meta.id, cwd: meta.cwd };
+}
+async function purgeTrash() {
+  for (const d of await fsp.readdir(TRASH).catch(() => [])) {
+    const meta = JSON.parse(await fsp.readFile(path.join(TRASH, d, 'meta.json'), 'utf8').catch(() => 'null'));
+    if (!meta || Date.now() - meta.deleted > TRASH_DAYS * 86400000) await fsp.rm(path.join(TRASH, d), { recursive: true, force: true }).catch(() => {});
+  }
+}
+purgeTrash(); setInterval(purgeTrash, 6 * 3600 * 1000).unref();
 
 // tail session files that some other pi (a terminal) is writing, and retire idle processes
 setInterval(() => { for (const c of chats.values()) if (c.subs.size && !c.proc) c.ensureLoaded().catch(() => {}); }, 1500);
@@ -595,8 +766,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await addWorkspace(String(b.host || ''), String(b.path || ''))); }
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
+    if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|name|title|delete|compact|fork|unqueue)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -635,13 +807,20 @@ const server = http.createServer(async (req, res) => {
       const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file) : { sections: [], tools: [], skills: [], changes: [] };
       return json(res, 200, { ...h, home: os.homedir(), cwd: chat.cwd });
     }
+    if (m[2] === 'files') return json(res, 200, { files: await chat.files() });
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
     const body = await readBody(req);
     if (m[2] === 'prompt') {
       const images = (Array.isArray(body.images) ? body.images : []).filter(i => typeof i?.data === 'string' && /^image\/[\w.+-]+$/.test(i.mimeType || ''))
         .map(i => ({ type: 'image', data: i.data, mimeType: i.mimeType }));
-      return json(res, 200, await chat.prompt(String(body.message || ''), images));
+      return json(res, 200, await chat.prompt(String(body.message || ''), images, body.mode));
     }
+    if (m[2] === 'name') return json(res, 200, await chat.setName(body.name));
+    if (m[2] === 'title') return json(res, 200, await chat.generateTitle());
+    if (m[2] === 'delete') return json(res, 200, await deleteChat(chat));
+    if (m[2] === 'compact') return json(res, 200, await chat.compact());
+    if (m[2] === 'fork') return json(res, 200, await chat.fork(+body.index || 0, body.text));
+    if (m[2] === 'unqueue') return json(res, 200, await chat.unqueue());
     if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
     if (m[2] === 'abort') { if (chat.proc) await chat.send({ type: 'abort' }); return json(res, 200, {}); }
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
