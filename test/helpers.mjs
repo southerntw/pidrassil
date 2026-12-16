@@ -81,7 +81,7 @@ export function fakeSsh(handler = () => '') {
   const ssh = {
     calls: [], tunnels: [],
     async run(t, script, opts = {}) { ssh.calls.push({ t, script, opts }); return handler(t, script, opts); },
-    tunnel(t, port, sock, onClose) { const tun = { t, port, sock, onClose, killed: false, kill() { tun.killed = true; } }; ssh.tunnels.push(tun); return tun; },
+    tunnel(t, port, sock, onClose) { const tun = { t, port, sock, onClose, killed: false, ready: Promise.resolve(), kill() { tun.killed = true; } }; ssh.tunnels.push(tun); return tun; },
     async installKey(dest, password) { ssh.calls.push({ installKey: dest, password }); },
     authFailed: msg => /permission denied/i.test(msg),
   };
