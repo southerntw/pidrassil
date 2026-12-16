@@ -327,6 +327,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 /* a user message scrolls when long, which would clip its actions, so they sit on a wrapper around it */
 .uwrap{align-self:flex-end;max-width:78%;position:relative;display:flex;flex-direction:column;align-items:flex-end}
 .uwrap>.m.user{max-width:100%}
+.m.user .skchip{display:inline-block;font:12px var(--mono);color:#5a8f3a;background:color-mix(in srgb,#5a8f3a 12%,transparent);border-radius:6px;padding:1px 6px;margin-right:4px;vertical-align:1px}
 .uwrap>.macts{right:auto;left:-6px}
 .macts button{padding:2px 8px;border-radius:6px;font-size:11.5px;color:var(--dim)}.macts button:hover{background:var(--side);color:var(--ink)}
 .m.say pre{position:relative}
@@ -993,6 +994,8 @@ const shellHTML = e => `<div class="shell${e.err ? ' err' : ''}${e.run ? ' run' 
 const imgURL = k => `${cur().base}/api/chats/${encodeURIComponent(st.id)}/image?k=${encodeURIComponent(k)}&token=${TOKEN}`;
 function chatHTML() {
   const items = [...st.items.values()], live = st.meta?.status === 'running' && st.conn === 'online', isTool = e => e.k === 'tool';
+  // a skill you invoked is a chip, not the whole skill file pi was given
+  const userHTML = e => !e.skill ? esc(e.txt) : `<span class="skchip" title="pi was given this skill's instructions">/skill:${esc(e.skill)}</span>${esc(e.txt.slice(`/skill:${e.skill}`.length).trimStart())}`;
   const shots = (e, mini) => !e.img ? '' : Array.from({length: e.img}, (_, i) => `<div class="shot${mini ? ' mini' : ''}${e.run ? ' live' : ''}" data-act="img" data-src="${esc(imgURL(e.id + '/' + i))}"><img loading="lazy" src="${esc(imgURL(e.id + '/' + i))}"><span>${e.k === 'user' ? 'attached' : esc(e.arg)}</span></div>`).join('');
   const line = e => `<div class="tl${e.err ? ' err' : ''}${st.sel === e.id ? ' sel' : ''}" data-act="node" data-id="${esc(e.id)}">${badge(e)}<b>${esc(e.tool)}</b><span class="mono">${esc(e.arg)}</span><em>${dur(e.ms)}</em></div>`
     + (e.nested || []).map(c => `<div class="tl sub${c.err ? ' err' : ''}" data-act="node" data-id="${esc(e.id)}">${badge({k: 'tool', tool: c.tool, err: c.err})}<b>${esc(c.tool)}</b><span class="mono">${esc(c.arg)}</span><em>${dur(c.ms)}</em></div>`).join('')
@@ -1004,7 +1007,7 @@ function chatHTML() {
     if (!isTool(e)) {
       if (e.k === 'user') {
         const acts = `<div class="macts"><button type="button" data-act="fork" data-id="${esc(e.id)}" data-n="${nUser}" title="Start a new chat from here, with this message ready to edit">Fork from here</button><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div>`;
-        out += (e.txt || !e.img ? `<div class="uwrap">${acts}<div class="m user">${esc(e.txt)}</div></div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
+        out += (e.txt || !e.img ? `<div class="uwrap">${acts}<div class="m user">${userHTML(e)}</div></div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
       }
       else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>`;

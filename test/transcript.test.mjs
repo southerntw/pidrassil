@@ -63,6 +63,20 @@ test('a reply that never streamed still appears, from its final message', () => 
   assert.equal(items.get('a2:0').txt, 'Hello.');
 });
 
+test('an invoked skill shows as what you typed, not the skill file, live and saved', () => {
+  const block = '<skill name="unslop" location="/s/unslop/SKILL.md">\nReferences are relative to /s/unslop.\n\n# Unslop\nlots of rules\n</skill>';
+  const withAsk = turn(`${block}\n\nfix README.md`, ['Done.']), bare = turn(block, ['Ok.']);
+  const live = new Map(), t = fresh();
+  for (const r of [...withAsk.events, ...bare.events]) collect(live, t.apply(r));
+  const b = sessionBuilder();
+  for (const x of [withAsk, bare]) { b.e('message', { message: x.user }); b.e('message', { message: x.message }); }
+  const { items: saved } = fresh().replay(b.entries());
+  for (const items of [live, saved]) {
+    assert.deepEqual([items.get('u1').txt, items.get('u1').skill], ['/skill:unslop fix README.md', 'unslop']);
+    assert.deepEqual([items.get('u3').txt, items.get('u3').skill], ['/skill:unslop', 'unslop']);
+  }
+});
+
 test('a stopped reply leaves the same error note live and saved', () => {
   const x = turn('go', ['Part'], { stopReason: 'aborted' }), t = fresh(), live = new Map();
   for (const r of x.events) collect(live, t.apply(r));
