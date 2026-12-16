@@ -103,3 +103,7 @@ _Avoid_: console, pty, shell tab
 **Canvas**:
 The panel that shows pages and images the agent made in the **Project folder**.
 _Avoid_: preview, artifact viewer
+
+**Theme**:
+The page's palette: Light, Dark, or Match system, which follows the operating system. A setting saved in the browser; shell items, code blocks and the **Terminal** stay dark in both.
+_Avoid_: dark mode, skin, color scheme
