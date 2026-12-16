@@ -1,7 +1,7 @@
 # pidrassil
 
-**Prototype.** A remote-first web UI for the [pi](https://github.com/earendil-works/pi) coding agent.
-Throwaway quality: no tests, state in memory, one HTML file for the UI.
+**Alpha.** A remote-first web UI for the [pi](https://github.com/earendil-works/pi) coding agent.
+It works and is tested, and it will still change under you. Live state is in memory; the UI is one HTML file.
 
 ## Run
 
@@ -130,8 +130,32 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
   and the chat splits into branches (see above; nothing is lost, but each program shows only one of them).
   Renaming, titling and forking such a chat start a keeper pi for it too.
 - Pins, drafts, recent chats and what you have seen are kept per browser (localStorage), not on the keeper.
-- A keeper already running on another machine is not replaced when `keeper.mjs` changes; stop it there to update.
+- A keeper already running on another machine is not replaced when the keeper's code changes; stop it there to update.
 - The keeper forgets live state on restart (chats reload from their session files).
 - No diff views, no canvas annotations, no thinking display. Branches can be read and continued, but not created
   from the UI (fork makes a new chat instead).
 - The token travels in the URL; anyone who has it can run agents on the machine.
+
+## Development
+
+```bash
+npm test                              # no pi, no model, no network: fakes stand in for pi and ssh
+PIDRASSIL_PORT=4848 node keeper.mjs   # a second keeper to try changes on
+```
+
+Restarting a keeper ends the chats it is running, so try changes on a second one.
+
+| | |
+|---|---|
+| `keeper.mjs` | wiring: configuration, the chat list, the trash, http routes |
+| `lib/chat.mjs` | one chat: which branch is shown, when pi is needed, who is listening |
+| `lib/transcript.mjs` | pi's session entries and rpc events, as the items the UI shows |
+| `lib/session-file.mjs` | pi's session files: the tree, branches, making a branch current |
+| `lib/pi-process.mjs` | starting pi and speaking its rpc protocol |
+| `lib/project-folder.mjs` | a chat folder's files, on this machine or over ssh |
+| `lib/machines.mjs`, `lib/ssh.mjs`, `lib/workspaces.mjs` | other machines, and the remote-workspaces extension's `remote.json` |
+| `lib/canvas.mjs` | the script added to canvas pages, and page versions |
+| `public/index.html`, `public/chat-status.js` | the UI |
+
+[GLOSSARY.md](GLOSSARY.md) has the vocabulary, [docs/adr/](docs/adr/) the decisions behind the less obvious
+parts, and [AGENTS.md](AGENTS.md) the rules for changing the code.

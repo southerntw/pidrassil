@@ -1,0 +1,47 @@
+# pidrassil
+
+A web UI for the pi coding agent. `GLOSSARY.md` has the words to use (Keeper, Chat, Item, Run, Machine…);
+use them in code, comments, commits and UI text. `docs/adr/` says why the odd-looking parts are the way they are;
+read the relevant one before changing item ids, how the keeper reaches another machine, or how the page loads scripts.
+
+## Before you run anything
+
+You may be running inside this keeper. It owns the pi processes, so restarting `node keeper.mjs` ends every
+running chat, yours included, and it serves `public/index.html` from disk, so an edit there is live on the next
+reload. Try changes on a second keeper: `PIDRASSIL_PORT=4848 node keeper.mjs`, from a git worktree if the change
+touches `public/` and `keeper.mjs` together.
+
+`npm test` needs no pi, no model and no network. Leave it green.
+
+## Where a change goes
+
+Each kind of knowledge has one home. Put new behaviour in its home and keep it out of the others:
+
+- What pi's entries and events look like as items: `lib/transcript.mjs`. History and a live run are two inputs
+  to this one module; change both in the same commit and extend the test that compares them.
+- How pi stores a chat on disk (the tree, branches, the one write): `lib/session-file.mjs`.
+- Starting pi and its rpc protocol: `lib/pi-process.mjs`. A chat reaches pi through `deps.pi`.
+- A chat's files, here or on another machine: `lib/project-folder.mjs`, through `folders.of(cwd)`.
+- Other machines: `lib/machines.mjs`; anything that runs over ssh goes through `lib/ssh.mjs`.
+- What a chat means (branch on screen, when pi is needed, who is listening): `lib/chat.mjs`.
+- What a chat status means and which changes are news, in the page: `public/chat-status.js`.
+- `keeper.mjs` is wiring: configuration, the chat list, the trash, and http routes that each call one method.
+  A route that grows logic has found a module that wants it.
+
+When you are about to write the same rule a second time, stop and move it to its home.
+
+## How to add things
+
+- Test through a module's interface, the way its callers use it. A test that needs a module's insides means the
+  interface is the wrong shape: fix the shape.
+- A new behaviour comes with a test. Use `fakePi`, `fakeSsh`, `chatDeps` and `sessionBuilder` from
+  `test/helpers.mjs`; reach for `test/keeper.e2e.test.mjs` when the behaviour is in the wiring.
+- A new seam (something passed in so a test can replace it) needs two real adapters. Files on disk are tested
+  with a temp folder, not a seam.
+- `lib/` has static relative imports and no npm dependencies, because the keeper copies itself to other machines.
+- UI logic that makes a decision goes in a plain script under `public/` with a node test, and is added to `PAGES`.
+- A new concept gets a name in `GLOSSARY.md` first. A decision that is hard to undo, surprising, and had a real
+  alternative gets a short ADR.
+
+For a larger restructure, use the `codebase-design` vocabulary (module, interface, seam, adapter, depth) and the
+`improve-codebase-architecture` skill.
