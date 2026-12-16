@@ -1023,7 +1023,7 @@ function loadHarness(now) { // the system prompt only lives in the session file,
   clearTimeout(hxT);
   hxT = setTimeout(async () => {
     const key = chatKey(); if (!st.id || locked) return;
-    try { const d = await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/harness`); if (key === chatKey()) { hx.data = d; drawHarness(); } } catch {}
+    try { const d = await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/harness`); if (key === chatKey()) { hx.data = d; drawHarness(); if (cpop.open && cpop.mode === 'slash') updateCpop(); } } catch {}
   }, now ? 0 : 1500);
 }
 function hxGraph() {
@@ -1038,7 +1038,7 @@ function hxGraph() {
   const tilde = p => home && (p === home || p.startsWith(home + '/')) ? '~' + p.slice(home.length) : p;
   const proj = cwd.split('/').filter(Boolean).pop() || cwd;
   const place = p => { // skill files light their skill; everything else lands in a folder lane
-    const sk = d.skills.find(s => p === s.dir || p.startsWith(s.dir + '/')); if (sk) return {skill: sk.name};
+    const sk = d.skills.find(s => s.dir && (p === s.dir || p.startsWith(s.dir + '/'))); if (sk) return {skill: sk.name};
     const inProj = cwd && (p === cwd || p.startsWith(cwd + '/')), rel = inProj ? p.slice(cwd.length + 1) : tilde(p);
     const segs = rel.split('/').filter(Boolean), isFile = /[^.]\.[\w-]{1,8}$/.test(segs[segs.length - 1] || ''), dirs = isFile ? segs.slice(0, -1) : segs;
     const group = inProj ? (dirs.length ? './' + dirs[0] : proj) : (rel.startsWith('/') ? '/' : '') + dirs.slice(0, rel.startsWith('~') ? 2 : 1).join('/') || '/';
@@ -2406,6 +2406,7 @@ function updateCpop() {
   const before = v.slice(0, at);
   let m, items;
   if ((m = before.match(/^\/([\w:-]*)$/))) {
+    if (!hx.data) loadHarness(true); // skills come with the harness; the list redraws when it arrives
     const q = m[1], skills = (hx.data?.skills || []).map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true}));
     items = [...SLASH, ...skills].map(c => ({...c, s: c.n.startsWith(q) ? 2000 - c.n.length : fuzzy(q, c.n)})).filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30)
       .map(c => ({label: '/' + c.n, hint: (c.a ? c.a + '  ' : '') + (c.d || ''), cmd: c}));

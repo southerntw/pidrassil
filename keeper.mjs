@@ -1100,6 +1100,12 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') {
       const h = chat.file && fs.existsSync(chat.file) ? await harnessOf(chat.file, chat.leaf) : { sections: [], tools: [], skills: [], changes: [] };
+      // a new chat has no session file until pi's first reply, so ask pi itself for the skills (/ autocomplete needs them)
+      if (!h.skills.length && !(chat.file && fs.existsSync(chat.file))) try {
+        await chat.ensureProc();
+        const { commands = [] } = await chat.send({ type: 'get_commands' }, 10000);
+        h.skills = commands.filter(c => c.source === 'skill').map(c => ({ name: c.name.replace(/^skill:/, ''), desc: String(c.description || '').slice(0, 300), dir: c.sourceInfo?.path ? path.dirname(c.sourceInfo.path) : '' }));
+      } catch {}
       return json(res, 200, { ...h, home: os.homedir(), cwd: chat.cwd });
     }
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
