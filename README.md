@@ -112,6 +112,12 @@ Added machines are remembered in `~/.config/pidrassil/machines.json`.
 - Files tab (Ctrl+3, or Ctrl+O to search): the chat's folder as a tree (arrows to move and fold, `/` to filter).
   Markdown is rendered, code shown with line numbers, images displayed; `@` mentions the file in your message and
   Canvas opens a page there. Reading is limited to the chat's folder (symlinks out of it are refused).
+- `!command` in the message box runs it in the chat's folder (on the remote, for remote workspaces), like `!` in pi:
+  the output shows in the chat and goes to the model with your next message; `!!command` keeps it from the model.
+  Not while the agent works; Stop (or Esc twice) ends a command.
+- Terminal tab (Ctrl+4): a shell in the chat's folder, one per chat, on the workspace machine for remote workspaces.
+  The keeper keeps it running when the page closes, and a page that opens later sees the screen as it was. Every key
+  goes to the shell while it has focus. Needs `python3` on the machine (see `docs/adr/0005`).
 - What a chat cost, from the usage pi records per reply: next to the context meter (hover for tokens), and on hover in
   the chat list. Optional one-line summaries under the chat title, rewritten every few messages by the title model.
 - Settings (Ctrl+, or the gear in the sidebar): interface and chat text size, send with Enter or Ctrl+Enter,

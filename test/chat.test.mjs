@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { Chat } from '../lib/chat.mjs';
 import { openSession } from '../lib/session-file.mjs';
@@ -240,4 +241,23 @@ test('a `!` command pi could not run ends stopped, with a note saying why', asyn
   await new Promise(r => setImmediate(r));
   assert.deepEqual([chat.items.get('b1').run, chat.items.get('b1').cancelled, chat.shelling], [false, true, false]);
   assert.match([...chat.items.values()].at(-1).txt, /The command failed: no shell/);
+});
+
+test('a chat\'s terminal: started in its folder when first opened, resized after, gone with the chat', async t => {
+  if (spawnSync('python3', ['-c', '']).status !== 0) return t.skip('needs python3');
+  const dir = tmp(), deps = chatDeps();
+  const chat = new Chat('sess-1', dir, null, deps);
+  t.after(() => chat.closeTerminal()); // a failed check must not leave a shell keeping the tests alive
+  assert.throws(() => chat.typeInTerminal('ls\n'), { code: 409 });
+  assert.deepEqual(await chat.openTerminal({ cols: 90, rows: 20 }), { alive: true });
+  const term = chat.term;
+  await chat.openTerminal({ cols: 91, rows: 21 });
+  assert.equal(chat.term, term); // the same shell, at a new size
+  chat.typeInTerminal('stty size; pwd\n');
+  await new Promise((res, rej) => { const t0 = Date.now(); const tick = () => term.backlog.includes(dir) && term.backlog.includes('21 91') ? res() : Date.now() - t0 > 5000 ? rej(new Error(term.backlog)) : setTimeout(tick, 50); tick(); });
+  assert.equal(deps.pis.length, 0); // pi is not needed for a terminal
+  const gone = new Promise(r => term.subs.add(type => type === 'exit' && r()));
+  await chat.dispose();
+  await gone;
+  assert.equal(term.alive, false);
 });

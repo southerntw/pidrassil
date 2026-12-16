@@ -84,3 +84,13 @@ test('workspaces.add checks the folder there, records it once, and makes its anc
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.pi/agent/remote.json'), 'utf8')).workspaces.length, 2);
   await assert.rejects(workspaces.add('box', '/srv/missing'), { code: 400, message: 'no folder /srv/missing on box' });
 });
+
+test('a shell in the folder: here a login shell, for a remote workspace one on its machine over ssh', async () => {
+  const { folders, local, home, ssh } = setup();
+  const here = (await folders.of(local)).shell();
+  assert.deepEqual([here.cwd, here.args], [local, ['-l']]);
+  const there = (await folders.of(path.join(home, '.pi/remote-workspaces/box-app'))).shell();
+  assert.equal(there.file, 'sh'); // what the fake ssh gives
+  assert.match(there.args[1], /p='\/srv\/app'.*cd "\$p" \|\| exit 1; exec "\$\{SHELL:-sh\}" -l/s);
+  assert.equal(ssh.calls.length, 0); // nothing runs until a Terminal starts it
+});

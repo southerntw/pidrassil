@@ -225,7 +225,9 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js' };
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js',
+  // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
+  '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = url.pathname;
@@ -256,7 +258,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -275,6 +277,18 @@ const server = http.createServer(async (req, res) => {
       chat.subs.add(res); chat.watchCanvas();
       const beat = setInterval(() => res.write(': beat\n\n'), 20000);
       req.on('close', () => { clearInterval(beat); chat.subs.delete(res); chat.unwatchCanvas(); });
+      return;
+    }
+    if (m[2] === 'terminal' && req.method === 'GET') { // the terminal's screen: what it printed so far, then as it prints
+      const term = chat.term;
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', ...CORS });
+      const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+      if (!term?.alive) { ev('exit', { code: term?.code ?? null, error: term?.error || '' }); return res.end(); }
+      ev('reset', { data: term.backlog });
+      const fn = (type, data) => { ev(type, data); if (type === 'exit') res.end(); };
+      term.subs.add(fn);
+      const beat = setInterval(() => res.write(': beat\n\n'), 20000);
+      req.on('close', () => { clearInterval(beat); term.subs.delete(fn); });
       return;
     }
     if (m[2] === 'image') {
@@ -317,12 +331,14 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'unqueue') return json(res, 200, await chat.unqueue());
     if (m[2] === 'branch') return json(res, 200, await chat.viewBranch(String(body.leaf || '')));
     if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
+    if (m[2] === 'terminal') return json(res, 200, await chat.openTerminal(body));
+    if (m[2] === 'keys') return json(res, 200, chat.typeInTerminal(body.data));
     if (m[2] === 'bash') return json(res, 200, await chat.bash(body.command, body.exclude));
     if (m[2] === 'abort') { await chat.abort(); return json(res, 200, {}); }
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
   } catch (e) {
     if (res.headersSent) return res.end();
-    json(res, [400, 404, 413].includes(e.code) ? e.code : 500, { error: e.message });
+    json(res, [400, 404, 409, 413].includes(e.code) ? e.code : 500, { error: e.message });
   }
 });
 if (SOCK) {
@@ -335,5 +351,5 @@ if (SOCK) {
   server.listen(PORT, HOST, () => console.log(`pidrassil keeper on ${os.hostname()}\n\n  http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}/?token=${TOKEN}\n`));
   await machines.load();
 }
-const bye = () => { machines.close(); for (const c of chats.values()) c.stopPi(); setTimeout(() => process.exit(0), 1500).unref(); server.close(); };
+const bye = () => { machines.close(); for (const c of chats.values()) { c.stopPi(); c.closeTerminal(); } setTimeout(() => process.exit(0), 1500).unref(); server.close(); };
 process.on('SIGINT', bye); process.on('SIGTERM', bye);

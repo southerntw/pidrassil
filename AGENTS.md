@@ -2,7 +2,8 @@
 
 A web UI for the pi coding agent. `GLOSSARY.md` has the words to use (Keeper, Chat, Item, Run, Machine…);
 use them in code, comments, commits and UI text. `docs/adr/` says why the odd-looking parts are the way they are;
-read the relevant one before changing item ids, how the keeper reaches another machine, or how the page loads scripts.
+read the relevant one before changing item ids, how the keeper reaches another machine, how the page loads scripts,
+or how the terminal works.
 
 ## Before you run anything
 
@@ -21,6 +22,8 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
   to this one module; change both in the same commit and extend the test that compares them.
 - How pi stores a chat on disk (the tree, branches, the one write): `lib/session-file.mjs`.
 - Starting pi and its rpc protocol: `lib/pi-process.mjs`. A chat reaches pi through `deps.pi`.
+- A chat's terminal (the pseudo-terminal and its screen): `lib/terminal.mjs`. What shell it runs, and where, comes from
+  `folders.of(cwd).shell()`.
 - A chat's files, here or on another machine: `lib/project-folder.mjs`, through `folders.of(cwd)`.
 - Other machines: `lib/machines.mjs`; anything that runs over ssh goes through `lib/ssh.mjs`.
 - What a chat means (branch on screen, when pi is needed, who is listening): `lib/chat.mjs`.

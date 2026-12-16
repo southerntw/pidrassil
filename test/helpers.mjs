@@ -60,7 +60,7 @@ export function chatDeps(over = {}) {
     boot: 'boot', pis, registered, state,
     settings: { autoTitle: false, titleModel: '' },
     summaries: { get: id => summaries.get(id), set: (id, s) => (summaries.set(id, s), s) },
-    folders: { of: async cwd => ({ cwd, where: '', list: async () => ['a.txt'], read: async () => ({ size: 0, data: Buffer.alloc(0) }) }) },
+    folders: { of: async cwd => ({ cwd, where: '', list: async () => ['a.txt'], read: async () => ({ size: 0, data: Buffer.alloc(0) }), shell: () => ({ file: 'sh', args: [], cwd, env: process.env }) }) },
     pi: { start(o) { const pi = fakePi({ get_state: () => state, ...(over.answers || {}) }); pi.opts = o; pis.push(pi); return pi; }, oneShot: async () => 'A Fake Title\n' },
     register: c => registered.push(c),
     ...over.deps,
@@ -81,6 +81,7 @@ export function fakeSsh(handler = () => '') {
   const ssh = {
     calls: [], tunnels: [],
     async run(t, script, opts = {}) { ssh.calls.push({ t, script, opts }); return handler(t, script, opts); },
+    interactive: (t, script) => ({ file: 'sh', args: ['-c', script], env: process.env }),
     tunnel(t, port, sock, onClose) { const tun = { t, port, sock, onClose, killed: false, ready: Promise.resolve(), kill() { tun.killed = true; } }; ssh.tunnels.push(tun); return tun; },
     async installKey(dest, password) { ssh.calls.push({ installKey: dest, password }); },
     authFailed: msg => /permission denied/i.test(msg),

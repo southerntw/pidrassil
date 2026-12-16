@@ -129,6 +129,22 @@ test('a `!` command runs through pi, streams its output, and is saved in the cha
   assert.deepEqual(last, JSON.parse(JSON.stringify(saved.items.get('b1'))));
 });
 
+test('a chat\'s terminal: opened, typed in and watched over http, and it says when the shell is gone', async t => {
+  if (spawnSync('python3', ['-c', '']).status !== 0) return t.skip('needs python3');
+  const { body: chat } = await call('/api/chats', { cwd: proj }), p = `/api/chats/${chat.id}`;
+  const none = await events(`${p}/terminal`, e => e.type === 'exit');
+  assert.deepEqual(none.map(e => e.type), ['exit']);
+  assert.equal((await call(`${p}/keys`, { data: 'ls\n' })).status, 409);
+  assert.deepEqual((await call(`${p}/terminal`, { cols: 80, rows: 24 })).body, { alive: true });
+  const screen = events(`${p}/terminal`, e => e.type === 'exit');
+  await new Promise(r => setTimeout(r, 200));
+  await call(`${p}/keys`, { data: 'cat a.txt; exit 3\n' });
+  const seen = await screen;
+  assert.equal(seen[0].type, 'reset');
+  assert.match(seen.filter(e => e.type === 'out').map(e => e.data.data).join(''), /hello file/);
+  assert.deepEqual(seen.at(-1).data, { code: 3, error: '' });
+});
+
 test('deleting a chat moves it to the trash, and it can be put back', async () => {
   const file = path.join(sessions, 'seed-1.jsonl');
   assert.deepEqual((await call('/api/chats/seed-1/delete', {})).body, { id: 'seed-1' });

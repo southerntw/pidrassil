@@ -9,7 +9,7 @@ let forward = null;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '-o') i++;
   else if (argv[i] === '-L') forward = argv[++i];
-  else if (argv[i] !== '-N') rest.push(argv[i]);
+  else if (argv[i] !== '-N' && argv[i] !== '-tt') rest.push(argv[i]);
 }
 if (forward) {
   const [, port, sock] = forward.match(/^127\.0\.0\.1:(\d+):(.*)$/);

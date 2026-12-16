@@ -91,6 +91,10 @@ _Avoid_: context, config, setup
 The resumable feed of changes to one **Chat** that the page follows. A dropped link replays only what was missed.
 _Avoid_: socket, feed, subscription
 
+**Terminal**:
+A shell in a **Chat**'s **Project folder**, shown in the panel beside Files and Canvas. One per chat; the **Keeper** owns it, so it outlives browsers and the chat's **pi process**, and it goes when the chat does.
+_Avoid_: console, pty, shell tab
+
 **Canvas**:
 The panel that shows pages and images the agent made in the **Project folder**.
 _Avoid_: preview, artifact viewer

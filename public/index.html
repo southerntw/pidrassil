@@ -112,7 +112,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .shell .sc{color:#b7d98b;white-space:pre-wrap;overflow-wrap:anywhere}.shell .sc i{font-style:normal;color:#8a8f85;margin-right:6px}
 .shell pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:#e8e6dc;font:inherit}
 .shell .sx{position:absolute;top:8px;right:12px;font:11px var(--sans);color:#8a8f85}.shell.err .sx{color:#e58e7d}.shell.run .sx{color:#d7c56b}
-.cbox.shellmode{box-shadow:0 0 0 2px #b7d98b55}
+.cbox.shellmode{box-shadow:0 0 0 2px #8bb35b99}
 .m.say{font-size:var(--chatfs,15px);line-height:1.65;overflow-wrap:anywhere}
 .m.user{font-size:calc(var(--chatfs,15px) - 1px)}
 .m.say p{margin:0 0 10px}.m.say>:last-child,.m.say [data-say]>:last-child{margin-bottom:0}
@@ -251,6 +251,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .cvbar{display:flex;align-items:center;gap:6px;padding:10px 12px;flex:none;overflow:auto;background:var(--bg)}
 .cvbar button{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--side);white-space:nowrap;font:11.5px var(--mono);color:var(--dim)}
 .cvbar button.on{background:var(--surface);color:var(--ink);border-color:var(--line2);box-shadow:var(--sh)}
+.termwrap{flex:1;min-height:0;background:#1f241e;padding:8px 4px 4px 10px;display:flex}.termwrap>div{flex:1;min-width:0}
 .cvwrap{flex:1;min-height:0;padding:0 12px 12px;background:var(--bg);display:flex;position:relative}
 .cvtools{display:flex;gap:6px;align-items:center}
 .cvbar .cvtools button.on{background:var(--goldbg);border-color:var(--goldline);color:#8a6417;box-shadow:none}
@@ -1264,7 +1265,7 @@ function drawQueue() {
 }
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
-  $('#tabs').innerHTML = ['harness', 'canvas', 'files'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
+  $('#tabs').innerHTML = ['harness', 'canvas', 'files', 'terminal'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
     + `<span class="sp"></span>${st.id && n ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
     + (ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
       : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button><button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>`);
@@ -1275,6 +1276,7 @@ function drawPanel() {
     $('#panel').innerHTML = `<div id="hxmap" class="hxmap scroll"></div><div id="hxtl" class="hxtl"></div><div id="insp" class="insp scroll"></div>`;
     drawHarness();
   } else if (st.tab === 'files') drawFiles();
+  else if (st.tab === 'terminal') drawTerminal();
   else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
 }
 function drawChat() {
@@ -1317,6 +1319,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   closeModels(); closeCpop();
   st.es?.close();
   Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
+  if (tm.key !== chatKey()) termClose();
   fx.reset();
   Object.assign(hx, {data: null, of: '', sel: null, cur: null, open: {}});
   hist.i = -1; $('#newpill').hidden = true;
@@ -1329,7 +1332,7 @@ function openChat(mi, id, {keepFocus} = {}) {
 }
 // back to the empty view, as after deleting the open chat
 function closeChat() {
-  st.es?.close(); closeModels(); closeCpop();
+  st.es?.close(); closeModels(); closeCpop(); termClose();
   Object.assign(st, {m: null, id: null, items: new Map(), meta: null, sel: null, renaming: false});
   att = []; $('#msg').value = ''; drawAtts();
   history.replaceState(null, '', location.pathname); drawAll();
@@ -1527,7 +1530,7 @@ $('#q').addEventListener('input', e => { st.q = e.target.value.trim(); drawSide(
 window.addEventListener('resize', draw);
 // the lanes are drawn at the panel's width: redraw when it is shown (it is 0 wide while hidden) or dragged wider
 let panelW = 0;
-new ResizeObserver(() => { const w = $('#panel').clientWidth; if (w && w !== panelW && st.tab === 'harness') drawHarness(); panelW = w; }).observe($('#panel'));
+new ResizeObserver(() => { const w = $('#panel').clientWidth; if (w && w !== panelW && st.tab === 'harness') drawHarness(); panelW = w; if (st.tab === 'terminal') termFit(); }).observe($('#panel'));
 
 // model picker search: type to filter, arrows to move, Enter to pick
 $('#mpop').addEventListener('input', e => { if (e.target.id === 'mq') { mp.q = e.target.value; mp.kb = 0; drawModels(); } });
@@ -2100,8 +2103,63 @@ function pickFolder() {
 function showTab(t) {
   if (!ui.right) toggle('right');
   if (st.tab !== t) { st.tab = t; drawPanel(); }
+  if (t === 'terminal') return tm.xt?.focus();
   (t === 'files' && ($('#fxview') || $('#fxlist .fxrow') || $('#fxq')) || $('#panel')).focus();
 }
+
+/* ---------- terminal: a shell in the chat's folder, kept by the keeper (lib/terminal.mjs), shown with xterm.js ---------- */
+const tm = {key: null, m: null, id: null, xt: null, fit: null, el: null, es: null, q: '', sending: false, exited: false, size: '', lib: null};
+const loadXterm = () => tm.lib ||= new Promise((res, rej) => {
+  document.head.append(Object.assign(document.createElement('link'), {rel: 'stylesheet', href: '/vendor/xterm.css'}));
+  const add = (src, next) => document.head.append(Object.assign(document.createElement('script'), {src, onload: next, onerror: () => { tm.lib = null; rej(new Error('Could not load the terminal')); }}));
+  add('/vendor/xterm.js', () => add('/vendor/xterm-addon-fit.js', res));
+});
+const termPath = p => `/api/chats/${encodeURIComponent(tm.id)}/${p}`;
+async function drawTerminal() {
+  const p = $('#panel');
+  if (!st.id) { p.innerHTML = `<div class="empty"><div>${markImg()}Pick a chat to open a terminal in its folder.</div></div>`; return; }
+  if (tm.key !== chatKey()) termClose();
+  if (tm.el) { p.replaceChildren(tm.el); termFit(); return; } // the same terminal, back on screen
+  p.innerHTML = `<div class="empty"><div class="dim">Opening a terminal…</div></div>`;
+  try { await loadXterm(); } catch (e) { p.innerHTML = `<div class="empty"><div>${esc(e.message)}</div></div>`; return; }
+  if (st.tab !== 'terminal' || tm.el) return;
+  Object.assign(tm, {key: chatKey(), m: cur(), id: st.id, el: Object.assign(document.createElement('div'), {className: 'termwrap'})});
+  const box = document.createElement('div'); tm.el.append(box); p.replaceChildren(tm.el);
+  const css = getComputedStyle(document.body);
+  tm.xt = new Terminal({fontFamily: css.getPropertyValue('--mono').trim() || 'monospace', fontSize: 13, cursorBlink: true, scrollback: 5000, allowProposedApi: false,
+    theme: {background: '#1f241e', foreground: '#e8e6dc', cursor: '#b7d98b', selectionBackground: '#4a5a3f'}});
+  tm.fit = new FitAddon.FitAddon(); tm.xt.loadAddon(tm.fit); tm.xt.open(box);
+  tm.xt.onData(termKeys);
+  termFit(true); termStart(); tm.xt.focus();
+}
+// fit the panel; the shell is told only when its size really changed
+function termFit(quiet) {
+  if (!tm.fit || !tm.el?.isConnected) return;
+  try { tm.fit.fit(); } catch { return; }
+  const size = `${tm.xt.cols}x${tm.xt.rows}`;
+  if (size === tm.size) return; tm.size = size;
+  if (!quiet && !tm.exited) api(tm.m, termPath('terminal'), {cols: tm.xt.cols, rows: tm.xt.rows}).catch(() => {});
+}
+async function termStart() {
+  tm.exited = false; tm.es?.close();
+  const key = tm.key;
+  try { await api(tm.m, termPath('terminal'), {cols: tm.xt.cols, rows: tm.xt.rows}); }
+  catch (e) { if (key === tm.key) { tm.xt.write(`\r\n\x1b[31m${e.message}\x1b[0m\r\n`); tm.exited = true; } return; }
+  if (key !== tm.key) return;
+  const es = tm.es = new EventSource(`${tm.m.base}${termPath('terminal')}?token=${TOKEN}`), on = (t, fn) => es.addEventListener(t, e => { if (tm.es === es) fn(JSON.parse(e.data)); });
+  on('reset', d => { tm.xt.reset(); tm.xt.write(d.data); });
+  on('out', d => tm.xt.write(d.data));
+  on('exit', d => { es.close(); tm.exited = true; tm.xt.write(`\r\n\x1b[2m[${d.error || 'The shell exited' + (d.code != null ? ` (${d.code})` : '')}. Press Enter for a new one.]\x1b[0m\r\n`); });
+}
+// keys go one request at a time, so they arrive in the order they were typed
+async function termKeys(d) {
+  if (tm.exited) { if (d.includes('\r')) termStart(); return; }
+  tm.q += d; if (tm.sending) return;
+  tm.sending = true;
+  try { while (tm.q) { const keys = tm.q; tm.q = ''; await api(tm.m, termPath('keys'), {data: keys}).catch(() => {}); } }
+  finally { tm.sending = false; }
+}
+function termClose() { tm.es?.close(); tm.xt?.dispose(); Object.assign(tm, {key: null, xt: null, fit: null, el: null, es: null, q: '', exited: false, size: ''}); }
 
 /* ---------- moving between chats: next in the sidebar, the next one that needs you, the sidebar itself ---------- */
 function stepSide(d) {
@@ -2305,6 +2363,7 @@ const CMDS = [
   {g: 'Layout', t: 'Canvas: versions of this page…', when: () => cvItem()?.kind === 'monet', run: cvHistory},
   {g: 'Layout', t: 'Canvas: send this page\'s errors to pi', when: () => cvt.errs.length > 0, run: cvErrors},
   {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
+  {g: 'Layout', t: 'Show Terminal', k: 'Mod+4', run: () => showTab('terminal')},
   {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},
   {g: 'This chat', t: 'Summarize this chat', when: has, run: () => summarize(true)},
   {g: 'Layout', t: 'Panel fills the window', k: 'Mod+Shift+F', run: () => toggle('full')},
@@ -2319,6 +2378,7 @@ const typing = () => { const a = document.activeElement; return !!a && (a.tagNam
 let escAt = 0;
 document.addEventListener('keydown', e => {
   if (locked || e.isComposing) return;
+  if (e.target.closest?.('.termwrap')) return; // every key belongs to the shell, Esc and Ctrl+K included
   if ($('#dlg').style.display === 'grid') { if (e.key === 'Escape') $('#dlg').style.display = 'none'; return; }
   if (!$('#help').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelp(); } return; }
   if (!$('#prefs').hidden) { if (e.key === 'Escape' || hit(e, 'Mod+,')) { e.preventDefault(); closePrefs(); } return; }
