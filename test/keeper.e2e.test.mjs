@@ -53,10 +53,11 @@ before(async () => {
   const url = await new Promise((res, rej) => { let out = ''; keeper.stdout.on('data', c => { out += c; const m = out.match(/(http:\/\/\S+)\/\?token=(\S+)/); if (m) res(m); }); keeper.on('exit', c => rej(new Error('keeper exited ' + c))); });
   base = url[1]; token = url[2];
 });
-after(() => {
-  keeper?.kill();
+after(async () => {
   spawnSync('pkill', ['-f', path.join(home, '.cache/pidrassil/keeper.mjs')]); // the keeper it started "on the other machine"
-  fs.rmSync(home, { recursive: true, force: true });
+  if (keeper && keeper.exitCode === null) { const gone = new Promise(r => keeper.once('exit', r)); keeper.kill(); await gone; }
+  // both keepers are gone, or going: retry, since one may still be writing its last lines
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 test('the page and its script load without a token; the API does not', async () => {
@@ -97,7 +98,8 @@ test('harness, files and previews of a chat', async () => {
 test('a new chat runs a turn; afterwards the live items and the session file agree', async () => {
   const { body: chat } = await call('/api/chats', { cwd: proj });
   assert.ok(chat.id && chat.live);
-  const stream = events(`/api/chats/${chat.id}/events`, (e, all) => e.type === 'meta' && e.data.ended === 'done' && all.some(x => x.data.id === 'a2:0'));
+  // done when the reply is there and the run has ended, whichever is seen last
+  const stream = events(`/api/chats/${chat.id}/events`, (e, all) => all.some(x => x.data.id === 'a2:0') && all.findLast(x => x.type === 'meta').data.ended === 'done');
   await new Promise(r => setTimeout(r, 100));
   assert.equal((await call(`/api/chats/${chat.id}/prompt`, { message: 'hi' })).status, 200);
   const seen = await stream, items = new Map();
