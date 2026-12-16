@@ -112,7 +112,6 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .shell .sc{color:#b7d98b;white-space:pre-wrap;overflow-wrap:anywhere}.shell .sc i{font-style:normal;color:#8a8f85;margin-right:6px}
 .shell pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:#e8e6dc;font:inherit}
 .shell .sx{position:absolute;top:8px;right:12px;font:11px var(--sans);color:#8a8f85}.shell.err .sx{color:#e58e7d}.shell.run .sx{color:#d7c56b}
-.cbox.shellmode{box-shadow:0 0 0 2px #8bb35b99}
 .m.say{font-size:var(--chatfs,15px);line-height:1.65;overflow-wrap:anywhere}
 .m.user{font-size:calc(var(--chatfs,15px) - 1px)}
 .m.say p{margin:0 0 10px}.m.say>:last-child,.m.say [data-say]>:last-child{margin-bottom:0}
@@ -172,6 +171,12 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .cbox:focus-within{border-color:rgba(47,107,58,.45);box-shadow:0 0 0 4px rgba(47,107,58,.08),var(--sh)}
 .cbox textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;padding:14px 16px 4px;height:52px;max-height:220px;font-size:14.5px}
 .cbox textarea:disabled{cursor:not-allowed}
+/* `!` at the start: the box runs a command, so it looks like the shell items it makes */
+.cbox.shellmode,.cbox.shellmode:focus-within{border-color:#8bb35b;box-shadow:0 0 0 4px #8bb35b26,var(--sh)}
+.cbox.shellmode textarea{font-family:var(--mono);font-size:13px}
+.shtag{display:flex;align-items:center;gap:8px;padding:8px 16px 0;font-size:11.5px;color:var(--dim)}
+.shtag b{font:600 11px var(--mono);color:#e8e6dc;background:#1f241e;border-radius:5px;padding:2px 7px}
+.shtag b i{font-style:normal;color:#b7d98b;margin-right:4px}
 .cbox.drop{border-color:var(--leaf);border-style:dashed;box-shadow:0 0 0 4px var(--leafbg),var(--sh)}
 .atts{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 0}
 .att{position:relative;width:64px;height:64px;border-radius:10px;border:1px solid var(--line2);background:var(--side);overflow:hidden}
@@ -442,6 +447,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
       <div id="queue" class="queue" hidden></div>
       <div id="branchbar" class="queue" hidden></div>
       <div id="atts" class="atts" hidden></div>
+      <div id="shtag" class="shtag" hidden></div>
       <textarea id="msg" placeholder="Pick a chat first" disabled></textarea>
       <div class="cbar" id="cbar"></div>
     </div><input type="file" id="file" accept="image/*" multiple hidden><div class="hint" id="hint"></div></form></main>
@@ -1421,12 +1427,16 @@ async function send(mode = 'followUp') {
 async function runShell(text) {
   const el = $('#msg'), exclude = text.startsWith('!!'), command = text.slice(exclude ? 2 : 1).trim();
   if (!command) return toast('Type a command after the !', true);
-  el.value = ''; grow(); closeCpop(); hist.i = -1; saveDrafts(); shellMode();
+  el.value = ''; grow(); closeCpop(); hist.i = -1; saveDrafts();
   const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent);
   try { await chatApi('/bash', {command, exclude}); }
-  catch (e) { if (!el.value) { el.value = text; grow(); shellMode(); } toast(e.message, true); }
+  catch (e) { if (!el.value) { el.value = text; grow(); } toast(e.message, true); }
 }
-const shellMode = () => $('.cbox').classList.toggle('shellmode', $('#msg').value.startsWith('!'));
+function shellMode() {
+  const v = $('#msg').value, on = v.startsWith('!'), x = v.startsWith('!!'), tag = $('#shtag');
+  $('.cbox').classList.toggle('shellmode', on); tag.hidden = !on;
+  if (on) tag.innerHTML = `<b><i>${x ? '!!' : '!'}</i>shell</b><span>${x ? 'runs in the chat\'s folder · output is not sent to pi' : 'runs in the chat\'s folder · output goes to pi with your next message · <code>!!</code> to keep it out'}</span>`;
+}
 async function newChat(mi, cwd, label) {
   try { toast(`Starting pi in ${label || cwd}…`); const m = machines.find(x => x.key === mi), c = await api(m, '/api/chats', {cwd});
     if (prefs.think) await api(m, `/api/chats/${encodeURIComponent(c.id)}/model`, {thinking: prefs.think}).catch(() => {});
@@ -1529,7 +1539,8 @@ $('#dlg form').addEventListener('submit', async e => {
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').style.display = 'none'; });
 $('#lb').addEventListener('click', e => e.currentTarget.style.display = 'none');
 $('#composer').addEventListener('submit', e => { e.preventDefault(); send(); });
-const grow = () => { const el = $('#msg'); el.style.height = '52px'; el.style.height = Math.min(el.scrollHeight, 220) + 'px'; };
+// whenever the box's text changes: its height, and whether it is a `!` command
+const grow = () => { shellMode(); const el = $('#msg'); el.style.height = '52px'; el.style.height = Math.min(el.scrollHeight, 220) + 'px'; };
 $('#q').addEventListener('input', e => { st.q = e.target.value.trim(); drawSide(); });
 window.addEventListener('resize', draw);
 // the lanes are drawn at the panel's width: redraw when it is shown (it is 0 wide while hidden) or dragged wider
@@ -2532,7 +2543,7 @@ function pickCpop(i, complete) {
   const pos = cpop.start + ins.length; closeCpop(); el.focus(); el.setSelectionRange(pos, pos); grow(); saveDrafts();
 }
 let draftT = 0;
-$('#msg').addEventListener('input', () => { shellMode(); grow(); hist.i = -1; updateCpop(); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 400); });
+$('#msg').addEventListener('input', () => { grow(); hist.i = -1; updateCpop(); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 400); });
 $('#msg').addEventListener('click', updateCpop);
 $('#msg').addEventListener('blur', () => setTimeout(() => { if (!document.activeElement?.closest?.('#cpop,#msg')) closeCpop(); }, 150));
 $('#msg').addEventListener('keydown', e => {
