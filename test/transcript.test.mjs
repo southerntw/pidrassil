@@ -104,3 +104,32 @@ test('harness: changes point at item ids the transcript gives', () => {
   assert.equal(h.sections.find(s => s.name === 'base').changedAfter, 'a2:0');
   assert.ok(items.has(h.changes[0].after));
 });
+
+test('a `!` command: the same item live and saved, numbered among the others', () => {
+  const t = fresh(), live = new Map();
+  for (const r of turn('hi', ['Hello.']).events) collect(live, t.apply(r));
+  collect(live, t.shell('ls', false));
+  assert.equal(live.get('b1').run, true);
+  collect(live, t.apply({ type: 'bash_execution_update', id: 'r9', delta: 'a.txt\n' }));
+  assert.equal(live.get('b1').txt, 'a.txt\n');
+  collect(live, t.shellDone({ output: 'a.txt\n', exitCode: 2, cancelled: false, truncated: false }));
+  collect(live, t.shell('pwd', true)); collect(live, t.shellDone({ output: '/work\n', exitCode: 0 }));
+
+  const b = sessionBuilder(), x = turn('hi', ['Hello.']);
+  b.e('message', { message: x.user }); b.e('message', { message: x.message });
+  b.e('message', { message: { role: 'bashExecution', command: 'ls', output: 'a.txt\n', exitCode: 2, cancelled: false, truncated: false } });
+  b.e('message', { message: { role: 'bashExecution', command: 'pwd', output: '/work\n', exitCode: 0, cancelled: false, truncated: false, excludeFromContext: true } });
+  const { items: saved } = fresh().replay(b.entries());
+
+  assert.deepEqual([...live.keys()], [...saved.keys()]);
+  assert.deepEqual([...live.values()], [...saved.values()]);
+  assert.deepEqual(saved.get('b1'), { id: 'b1', k: 'shell', cmd: 'ls', txt: 'a.txt\n', code: 2, cancelled: undefined, err: true, x: undefined, run: false });
+  assert.equal(saved.get('b2').x, true);
+});
+
+test('a `!` command that prints without end shows only so much while it runs', () => {
+  const t = fresh(), live = new Map();
+  collect(live, t.shell('yes', false));
+  for (let i = 0; i < 100; i++) collect(live, t.apply({ type: 'bash_execution_update', delta: 'y\n'.repeat(100) }));
+  assert.equal(live.get('b1').txt.length, 6000);
+});

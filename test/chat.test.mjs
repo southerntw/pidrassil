@@ -209,3 +209,35 @@ test('dispose stops pi quietly and hangs up on clients', async () => {
   await chat.dispose();
   assert.deepEqual([pi.alive, res.ended, chat.subs.size, chat.items.size], [false, true, 0, n]);
 });
+
+test('a `!` command runs through pi and shows its output; Stop aborts it, and it is refused during a run', async () => {
+  let finish, started;
+  const running = new Promise(r => { started = r; });
+  const deps = chatDeps({ answers: { bash: (cmd, pi) => new Promise(res => { pi.emit({ type: 'bash_execution_update', delta: 'a.txt\n' }); finish = res; started(); }) } });
+  const { chat } = saved(deps), events = listen(chat);
+  assert.deepEqual(await chat.bash('  ls  ', true), {});
+  await running;
+  assert.deepEqual(chat.pi.sent.at(-1), { type: 'bash', command: 'ls', excludeFromContext: true });
+  assert.equal(chat.meta().shell, true);
+  assert.equal(chat.items.get('b1').txt, 'a.txt\n');
+  assert.ok(events.some(e => e.type === 'delta' && e.data.id === 'b1'));
+  await assert.rejects(chat.bash('pwd'), /already running/);
+  assert.equal(chat.retirable(0), false);
+  await chat.abort();
+  assert.equal(chat.pi.sent.at(-1).type, 'abort_bash');
+  finish({ output: 'a.txt\n', exitCode: null, cancelled: true });
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual([chat.items.get('b1').run, chat.items.get('b1').err, chat.meta().shell], [false, true, false]);
+
+  chat.pi.emit({ type: 'agent_start' });
+  await assert.rejects(chat.bash('ls'), /Wait for the agent/);
+  await assert.rejects(chat.bash('  '), /Type a command/);
+});
+
+test('a `!` command pi could not run ends stopped, with a note saying why', async () => {
+  const { chat } = saved(chatDeps({ answers: { bash: new Error('no shell') } }));
+  await chat.bash('ls');
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual([chat.items.get('b1').run, chat.items.get('b1').cancelled, chat.shelling], [false, true, false]);
+  assert.match([...chat.items.values()].at(-1).txt, /The command failed: no shell/);
+});

@@ -29,6 +29,12 @@ else {
       case 'set_session_name': name = c.name; entry({ type: 'session_info', name }); ok({}); return out({ type: 'session_info_changed', name });
       case 'clear_queue': return ok({ steering: [], followUp: [] });
       case 'abort': return ok({});
+      case 'bash': { // echo the command back, as `echo` would
+        const output = c.command + '\n', r = { output, exitCode: 0, cancelled: false, truncated: false };
+        out({ type: 'bash_execution_update', id: c.id, delta: output });
+        entry({ type: 'message', message: { role: 'bashExecution', command: c.command, ...r, excludeFromContext: c.excludeFromContext, timestamp: Date.now() } });
+        return ok(r);
+      }
       case 'hang': return; // never answered
       case 'prompt': {
         ok({ disposition: 'started' });

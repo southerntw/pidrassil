@@ -76,6 +76,10 @@ _Avoid_: history, messages, log
 One thing in a **Chat transcript**: a message of yours, a passage of pi's reply, a tool call, a note, or a question.
 _Avoid_: message, entry, event, row
 
+**`!` command**:
+A shell command you run in a **Chat** by starting a message with `!`. pi runs it in the **Project folder** and saves it in the **Session file**; its output goes to the model with your next message, unless you wrote `!!`.
+_Avoid_: bash item, user bash
+
 **Live-only item**:
 An **Item** that exists only while the **Keeper** remembers it and is never in the **Session file**: a note from the keeper, or a question from an extension.
 

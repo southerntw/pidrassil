@@ -108,6 +108,11 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 #chat{flex:1}
 .chat{max-width:760px;margin:0 auto;padding:28px 28px 20px;display:flex;flex-direction:column;gap:14px}
 .m.user{align-self:flex-end;max-width:78%;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);padding:10px 14px;border-radius:16px 16px 4px 16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}
+.shell{background:#1f241e;color:#e8e6dc;border-radius:10px;padding:10px 14px;font:12.5px/1.55 var(--mono);position:relative}
+.shell .sc{color:#b7d98b;white-space:pre-wrap;overflow-wrap:anywhere}.shell .sc i{font-style:normal;color:#8a8f85;margin-right:6px}
+.shell pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:#e8e6dc;font:inherit}
+.shell .sx{position:absolute;top:8px;right:12px;font:11px var(--sans);color:#8a8f85}.shell.err .sx{color:#e58e7d}.shell.run .sx{color:#d7c56b}
+.cbox.shellmode{box-shadow:0 0 0 2px #b7d98b55}
 .m.say{font-size:var(--chatfs,15px);line-height:1.65;overflow-wrap:anywhere}
 .m.user{font-size:calc(var(--chatfs,15px) - 1px)}
 .m.say p{margin:0 0 10px}.m.say>:last-child,.m.say [data-say]>:last-child{margin-bottom:0}
@@ -909,7 +914,7 @@ function newTarget() {
 /* ---------- chat ---------- */
 const LOOK = ['read', 'grep', 'find', 'ls'];
 const kindOf = e => e.k !== 'tool' ? e.k : LOOK.includes(e.tool) ? 'look' : e.tool === 'bash' ? 'cmd' : ['edit', 'write'].includes(e.tool) ? 'edit' : 'tool';
-const glyph = e => ({user: 'U', say: 'A', ask: '?', cmd: '$', edit: '±', tool: '·'})[kindOf(e)] || (e.tool === 'read' ? 'R' : 'S');
+const glyph = e => ({user: 'U', say: 'A', ask: '?', shell: '!', cmd: '$', edit: '±', tool: '·'})[kindOf(e)] || (e.tool === 'read' ? 'R' : 'S');
 const badge = (e, extra = '') => `<span class="nd k-${kindOf(e)}${e.run ? ' run' : ''}${e.err ? ' err' : ''}${e.img ? ' img' : ''}${extra}">${glyph(e)}</span>`;
 const WHIMSY = ['Watering the roots', 'Asking the Norns', 'Counting rings', 'Waking Ratatoskr', 'Polishing Bifröst', 'Feeding the ravens', 'Reading the runes', 'Climbing the branches', 'Consulting Mímir', 'Tending the ash', 'Listening to the well', 'Weaving fate'];
 const whim = () => WHIMSY[Math.floor(st.items.size / 2) % WHIMSY.length];
@@ -978,6 +983,11 @@ function md(src) {
     return out.join('');
   }).join('');
 }
+// a `!` command you ran: the command, its output, how it ended; `!!` ones were kept from the model
+const shellNote = e => e.run ? 'running…' : e.cancelled ? 'stopped' : e.code ? `exit ${e.code}` : '';
+const shellHTML = e => `<div class="shell${e.err ? ' err' : ''}${e.run ? ' run' : ''}"><div class="sc"><i>${e.x ? '!!' : '!'}</i>${esc(e.cmd)}</div>`
+  + `<span class="sx" title="${e.x ? 'Output not sent to the model' : 'Output goes to the model with your next message'}">${esc(shellNote(e))}${e.x ? ' · not sent to pi' : ''}</span>`
+  + `<pre data-shell="${esc(e.id)}"${e.txt ? '' : ' hidden'}>${esc(e.txt || '')}</pre></div>`;
 const imgURL = k => `${cur().base}/api/chats/${encodeURIComponent(st.id)}/image?k=${encodeURIComponent(k)}&token=${TOKEN}`;
 function chatHTML() {
   const items = [...st.items.values()], live = st.meta?.status === 'running' && st.conn === 'online', isTool = e => e.k === 'tool';
@@ -996,6 +1006,7 @@ function chatHTML() {
       }
       else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>`;
+      else if (e.k === 'shell') out += shellHTML(e);
       else if (e.k === 'ask') out += `<div class="ask"><h4>${ICO.ask}${esc(e.title || 'The agent needs an answer')}</h4>${e.message ? `<div class="msgtxt">${esc(e.message)}</div>` : ''}` + (e.res ? `<div class="res">${esc(e.res)}</div>`
         : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes${kb('Y', 0)}</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No${kb('N', 0)}</button></div>`
         : e.method === 'select' ? `<div class="btns">${(e.options || []).map((o, k) => `<button class="btn${k ? '' : ' go'}" data-act="ans" data-rid="${esc(e.rid)}" data-v="${esc(o)}">${esc(o)}${kb(k + 1, k)}</button>`).join('')}<button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`
@@ -1123,6 +1134,7 @@ function hxSVG(W, G, c) {
 }
 function hxStepLabel(e, nd) {
   if (!e) return '';
+  if (e.k === 'shell') return '! ' + e.cmd.split('\n')[0];
   if (e.k !== 'tool') return (e.k === 'user' ? 'you: ' : e.k === 'say' ? 'pi: ' : '') + (e.txt || e.title || '').split('\n')[0];
   const sub = nd?.kind === 'tool' && nd.label !== e.tool && (e.nested || []).find(x => x.tool === nd.label);
   return sub ? `${e.tool} › ${sub.tool} ${sub.arg}` : `${e.tool} ${e.arg || ''}`;
@@ -1172,6 +1184,7 @@ function inspHTML() {
   const e = st.items.get(st.sel);
   if (!e) return `<span class="dim" style="font-size:13px">Click a step, or a tool line in the chat, to see what it did. ${st.items.size} steps so far.</span>`;
   const imgs = Array.from({length: e.img || 0}, (_, i) => `<img data-act="img" data-src="${esc(imgURL(e.id + '/' + i))}" src="${esc(imgURL(e.id + '/' + i))}">`).join('');
+  if (e.k === 'shell') return `<h4>${badge(e)}Your command<span class="dim mono">${esc(shellNote(e) || 'done')}</span></h4><div class="lbl">Command</div><pre>${esc(e.cmd)}</pre><div class="lbl">Output</div><pre>${esc(e.txt || '')}</pre>`;
   if (e.k !== 'tool') return `<h4>${badge(e)}${e.k === 'user' ? 'You' : e.k === 'say' ? 'Reply' : 'Question'}</h4><div class="lbl">Text</div><pre>${esc((e.txt || e.title || '').slice(0, 3000))}</pre>${imgs}`;
   return `<h4>${badge(e)}${esc(e.tool)}<span class="dim mono">${e.run ? 'running' : e.err ? 'failed' : 'done'} ${dur(e.ms)}</span></h4>${imgs}<div class="lbl">Arguments</div><pre>${esc(e.args || e.arg)}</pre>`
     + (e.nested ? `<div class="lbl">Nested calls</div><pre>${esc(e.nested.map(c => `${c.err ? '✗' : '✓'} ${c.tool} ${c.arg} ${dur(c.ms)}`).join('\n'))}</pre>` : '') + (e.out ? `<div class="lbl">Output</div><pre>${esc(e.out)}</pre>` : '');
@@ -1195,8 +1208,8 @@ function drawHead() {
   $('#msg').disabled = !st.id;
   const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
   drawBranchBar();
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files)`;
-  drawSum();
+  $('#msg').placeholder = !st.id ? 'Pick a chat first' : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
+  drawSum(); shellMode();
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
   const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
   $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (${KEYS('Mod+U')}, or paste, or drop them here)"${st.id ? '' : ' disabled'}>${ICO.clip}</button>`
@@ -1204,7 +1217,7 @@ function drawHead() {
     + (pct != null ? `<button type="button" class="ctx${pct >= 85 ? ' hot' : pct >= 65 ? ' warm' : ''}" data-act="compact" style="--p:${pct}%" title="Context: ${Math.round(s.tok / 1000)}k of ${Math.round(s.ctxw / 1000)}k tokens. Click to compact."><i></i>${pct}%</button>` : '')
     + (prefs.cost && s?.spent?.replies ? `<span class="cost" title="${esc(spentText(s.spent))}">${money(s.spent.cost)}</span>` : '')
     + `<span class="sp"></span>`
-    + (running ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
+    + (running || s?.shell ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
   $('#hint').innerHTML = st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
   setTitle();
   drawQueue();
@@ -1331,10 +1344,10 @@ function connect() {
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
     it.txt += d.d;
-    const el = document.querySelector(`[data-say="${CSS.escape(d.id)}"]`), c = $('#chat');
+    const el = document.querySelector(`[data-say="${CSS.escape(d.id)}"],[data-shell="${CSS.escape(d.id)}"]`), c = $('#chat');
     if (!el) return draw();
     const stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120;
-    el.innerHTML = md(it.txt);
+    if (it.k === 'shell') { el.hidden = false; el.textContent = it.txt; el.scrollTop = el.scrollHeight; } else el.innerHTML = md(it.txt);
     if (stick) c.scrollTop = c.scrollHeight; else $('#newpill').hidden = false;
   });
   on('canvas', () => pollCanvas());
@@ -1385,6 +1398,7 @@ async function send(mode = 'followUp') {
   const el = $('#msg'), text = el.value.trim(), imgs = att;
   if ((!text && !imgs.length) || !st.id) return;
   if (!imgs.length && runSlash(text)) { el.value = ''; grow(); saveDrafts(); return; }
+  if (!imgs.length && text.startsWith('!')) return runShell(text);
   if (imgs.length && st.meta?.vision === false) return toast(`${st.meta.model} cannot read images. Pick another model first.`, true);
   el.value = ''; att = []; drawAtts(); grow(); closeCpop(); hist.i = -1; saveDrafts();
   if (text) { const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent); }
@@ -1396,6 +1410,16 @@ async function send(mode = 'followUp') {
     imgs.forEach(a => URL.revokeObjectURL(a.url)); pollAll();
   } catch (e) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); toast(e.message, true); }
 }
+// `!cmd` runs a command in the chat's folder through pi; its output goes to the model with your next message. `!!cmd` keeps it out.
+async function runShell(text) {
+  const el = $('#msg'), exclude = text.startsWith('!!'), command = text.slice(exclude ? 2 : 1).trim();
+  if (!command) return toast('Type a command after the !', true);
+  el.value = ''; grow(); closeCpop(); hist.i = -1; saveDrafts(); shellMode();
+  const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent);
+  try { await chatApi('/bash', {command, exclude}); }
+  catch (e) { if (!el.value) { el.value = text; grow(); shellMode(); } toast(e.message, true); }
+}
+const shellMode = () => $('.cbox').classList.toggle('shellmode', $('#msg').value.startsWith('!'));
 async function newChat(mi, cwd, label) {
   try { toast(`Starting pi in ${label || cwd}…`); const m = machines.find(x => x.key === mi), c = await api(m, '/api/chats', {cwd});
     if (prefs.think) await api(m, `/api/chats/${encodeURIComponent(c.id)}/model`, {thinking: prefs.think}).catch(() => {});
@@ -1958,7 +1982,7 @@ const busy = () => ChatStatus.busy(st.meta?.status);
 const chatApi = (path, body) => api(cur(), `/api/chats/${encodeURIComponent(st.id)}${path}`, body);
 function focusMsg() { if (st.id) $('#msg').focus(); }
 function scrollBottom() { const c = $('#chat'); c.scrollTop = c.scrollHeight; $('#newpill').hidden = true; }
-function stopAgent() { if (st.id) chatApi('/abort', {}).then(() => toast('Stopping the agent…'), e => toast(e.message, true)); }
+function stopAgent() { if (st.id) chatApi('/abort', {}).then(() => toast(st.meta?.shell ? 'Stopping the command…' : 'Stopping the agent…'), e => toast(e.message, true)); }
 function startRename() { if (!st.id) return; st.renaming = true; drawHead(); }
 function finishRename(save) {
   if (!st.renaming) return;
@@ -2036,6 +2060,7 @@ function exportMd() {
     if (e.k === 'user') out.push('## You', '', e.txt || '_(image)_', '');
     else if (e.k === 'say') out.push(...(last === 'say' ? [] : ['## pi', '']), e.txt, '');
     else if (e.k === 'note') out.push(`> ${e.txt}`, '');
+    else if (e.k === 'shell') out.push('```console', `$ ${e.cmd}`, ...(e.txt ? [e.txt.replace(/\n$/, '')] : []), '```', '');
     else if (e.k === 'ask') out.push(`> **${e.title || 'Question'}** ${e.message || ''} → ${e.res || 'not answered'}`, '');
     last = e.k;
   }
@@ -2261,7 +2286,7 @@ const CMDS = [
   {g: 'This chat', t: 'Compact context', when: has, run: compactChat},
   {g: 'This chat', t: 'Export as Markdown', when: has, run: exportMd},
   {g: 'This chat', t: 'Copy last reply', when: has, run: copyLast},
-  {g: 'This chat', t: 'Stop the agent', k: 'Esc Esc', manual: true, when: busy, run: stopAgent},
+  {g: 'This chat', t: 'Stop the agent', k: 'Esc Esc', manual: true, when: () => busy() || !!st.meta?.shell, run: stopAgent},
   {g: 'This chat', t: 'Switch branch…', when: () => has() && st.meta?.branches?.length > 1, run: pickBranch},
   {g: 'This chat', t: 'Back to the newest branch', when: () => has() && !!st.meta?.viewing, run: () => switchBranch(st.meta.branches.find(b => b.current)?.leaf)},
   {g: 'This chat', t: 'Edit queued messages', when: () => has() && ((st.meta?.queue?.steering?.length || 0) + (st.meta?.queue?.followUp?.length || 0)) > 0, run: unqueue},
@@ -2445,7 +2470,7 @@ function pickCpop(i, complete) {
   const pos = cpop.start + ins.length; closeCpop(); el.focus(); el.setSelectionRange(pos, pos); grow(); saveDrafts();
 }
 let draftT = 0;
-$('#msg').addEventListener('input', () => { grow(); hist.i = -1; updateCpop(); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 400); });
+$('#msg').addEventListener('input', () => { shellMode(); grow(); hist.i = -1; updateCpop(); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 400); });
 $('#msg').addEventListener('click', updateCpop);
 $('#msg').addEventListener('blur', () => setTimeout(() => { if (!document.activeElement?.closest?.('#cpop,#msg')) closeCpop(); }, 150));
 $('#msg').addEventListener('keydown', e => {

@@ -200,7 +200,7 @@ purgeTrash(); setInterval(purgeTrash, 6 * 3600 * 1000).unref();
 
 // tail session files that some other pi (a terminal) is writing, and retire idle processes
 setInterval(() => { for (const c of chats.values()) if (c.subs.size) { c.watchCanvas(); if (!c.live) c.ensureLoaded().catch(() => {}); } }, 1500);
-setInterval(() => { for (const c of chats.values()) if (c.live && c.status === 'idle' && Date.now() - c.active > IDLE_KILL_MS) c.stopPi(); }, 60000);
+setInterval(() => { for (const c of chats.values()) if (c.retirable(IDLE_KILL_MS)) c.stopPi(); }, 60000);
 
 // ---- other machines
 async function tailnetPeers() {
@@ -256,7 +256,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -317,6 +317,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'unqueue') return json(res, 200, await chat.unqueue());
     if (m[2] === 'branch') return json(res, 200, await chat.viewBranch(String(body.leaf || '')));
     if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
+    if (m[2] === 'bash') return json(res, 200, await chat.bash(body.command, body.exclude));
     if (m[2] === 'abort') { await chat.abort(); return json(res, 200, {}); }
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
   } catch (e) {

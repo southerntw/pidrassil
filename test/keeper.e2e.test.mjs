@@ -116,6 +116,19 @@ test('a new chat runs a turn; afterwards the live items and the session file agr
   assert.deepEqual([listed.title, listed.status, listed.ended], ['A Fake Title', 'idle', 'done']);
 });
 
+test('a `!` command runs through pi, streams its output, and is saved in the chat', async () => {
+  const { body: chat } = await call('/api/chats', { cwd: proj });
+  const stream = events(`/api/chats/${chat.id}/events`, (e, all) => all.some(x => x.type === 'item' && x.data.id === 'b1' && x.data.run === false));
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal((await call(`/api/chats/${chat.id}/bash`, { command: 'hello there' })).status, 200);
+  const seen = await stream;
+  assert.ok(seen.some(e => e.type === 'delta' && e.data.id === 'b1'));
+  const { Transcript } = await import('../lib/transcript.mjs'), { openSession } = await import('../lib/session-file.mjs');
+  const saved = new Transcript({ cwd: proj }).replay((await openSession(path.join(sessions, chat.id + '.jsonl'))).branch());
+  const { seq, ...last } = seen.findLast(e => e.type === 'item' && e.data.id === 'b1').data;
+  assert.deepEqual(last, JSON.parse(JSON.stringify(saved.items.get('b1'))));
+});
+
 test('deleting a chat moves it to the trash, and it can be put back', async () => {
   const file = path.join(sessions, 'seed-1.jsonl');
   assert.deepEqual((await call('/api/chats/seed-1/delete', {})).body, { id: 'seed-1' });
@@ -131,7 +144,7 @@ test('"pi there": the keeper ships itself over ssh, starts, and is reached throu
   const m = await waitFor(async () => { const x = (await call('/api/machines')).body.machines.find(m => m.key === 'far'); if (x.status === 'offline') throw new Error(x.err); return x.status === 'online' && x; });
   assert.deepEqual(fs.readdirSync(path.join(home, '.cache/pidrassil/lib')).sort(), fs.readdirSync(path.join(ROOT, 'lib')).sort());
   const far = await call(m.treeUrl);
-  assert.equal(far.status, 200);
+  assert.equal(far.status, 200, JSON.stringify(far.body));
   assert.ok(far.body.projects[0].chats.some(c => c.id === 'seed-1'));
   const hist = await events(`${m.base}/api/chats/seed-1/events`, e => e.type === 'synced');
   assert.deepEqual(hist.filter(e => e.type === 'item').map(e => e.data.id), ['u1', 'a2:0', 'call-1']);
