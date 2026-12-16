@@ -121,7 +121,7 @@ Restarting a keeper ends the chats it is running, so try changes on a second one
 | `lib/terminal.mjs` | a chat's terminal: the pseudo-terminal and its screen |
 | `lib/machines.mjs`, `lib/ssh.mjs`, `lib/workspaces.mjs` | other machines, and the remote-workspaces extension's `remote.json` |
 | `lib/canvas.mjs` | the script added to canvas pages, and page versions |
-| `public/index.html`, `public/chat-status.js` | the UI |
+| `public/index.html`, `public/chat-status.js`, `public/pending.js` | the UI |
 
 [GLOSSARY.md](GLOSSARY.md) has the vocabulary, [docs/adr/](docs/adr/) the decisions behind the less obvious
 parts, and [AGENTS.md](AGENTS.md) the rules for changing the code.

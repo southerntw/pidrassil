@@ -60,11 +60,14 @@ after(async () => {
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-test('the page and its script load without a token; the API does not', async () => {
-  const page = await fetch(base + '/'), js = await fetch(base + '/chat-status.js');
-  assert.match(await page.text(), /<script src="chat-status\.js"><\/script>/);
-  assert.match(js.headers.get('content-type'), /javascript/);
-  assert.match(await js.text(), /ChatStatus/);
+test('the page and its scripts load without a token; the API does not', async () => {
+  const html = await (await fetch(base + '/')).text();
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending']]) {
+    const js = await fetch(base + '/' + file);
+    assert.ok(html.includes(`<script src="${file}"></script>`), file);
+    assert.match(js.headers.get('content-type'), /javascript/);
+    assert.match(await js.text(), new RegExp(`root\\.${global} =`));
+  }
   assert.equal((await fetch(base + '/api/machines')).status, 401);
   assert.equal((await fetch(base + '/keeper.mjs')).status, 404);
 });

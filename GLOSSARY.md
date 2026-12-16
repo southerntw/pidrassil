@@ -81,6 +81,10 @@ _Avoid_: message, entry, event, row
 A shell command you run in a **Chat** by starting a message with `!`. pi runs it in the **Project folder** and saves it in the **Session file**; its output goes to the model with your next message, unless you wrote `!!`.
 _Avoid_: bash item, user bash
 
+**Pending message**:
+A message you sent that the **Keeper** has not shown back yet. The page shows it dimmed, in the **Chat transcript** or the queue, until its **Item** arrives or the keeper takes it into pi's queue. It exists only in the page.
+_Avoid_: optimistic message, draft
+
 **Live-only item**:
 An **Item** that exists only while the **Keeper** remembers it and is never in the **Session file**: a note from the keeper, or a question from an extension.
 

@@ -334,6 +334,10 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 .uwrap>.m.user{max-width:100%}
 .m.user .skchip{display:inline-block;font:12px var(--mono);color:#5a8f3a;background:color-mix(in srgb,#5a8f3a 12%,transparent);border-radius:6px;padding:1px 6px;margin-right:4px;vertical-align:1px}
 .uwrap>.macts{right:auto;left:-6px}
+/* a pending message (public/pending.js): sent, not yet shown back by the keeper */
+.uwrap.pending>.m.user,.uwrap.pending>.thumbs{opacity:.6}
+.pendl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);margin-top:5px}
+.pendl .spin,.queue .q .spin{display:inline-block;flex:none;width:10px;height:10px;border-width:1.5px;border-color:var(--line2);border-top-color:var(--forest)}
 .macts button{padding:2px 8px;border-radius:6px;font-size:11.5px;color:var(--dim)}.macts button:hover{background:var(--side);color:var(--ink)}
 .m.say pre{position:relative}
 .m.say pre .cpy{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:6px;font:11px var(--sans);color:#c9c6ba;background:rgba(255,255,255,.08);opacity:0;transition:opacity .1s}
@@ -482,6 +486,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
   </form></div>
 </div>
 <script src="chat-status.js"></script>
+<script src="pending.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -744,6 +749,7 @@ function signOut() {
 }
 
 /* ---------- state ---------- */
+const pend = {}; // pending messages (public/pending.js) per chat key
 const st = {m: null, id: null, items: new Map(), meta: null, conn: 'idle', lastId: '', gen: 0, es: null, sel: null, tab: 'harness', col: {}, more: {}, open: {}, q: '', cv: {files: [], file: null, mtime: 0}};
 const cur = () => machines.find(m => m.key === st.m);
 const titleOf = () => st.meta?.name || cur()?.tree?.flatMap(p => p.chats).find(c => c.id === st.id)?.title || 'New chat';
@@ -1031,6 +1037,7 @@ function chatHTML() {
       + (open ? `<div class="grpbody">${g.map(line).join('')}</div>` : '') + (thumbs ? `<div class="thumbs">${thumbs}</div>` : '') + `</div>`;
     i = j;
   }
+  for (const p of pend[chatKey()] || []) if (p.into === 'chat') out += pendingHTML(p);
   if (st.conn === 'reconnecting') out += `<div class="note">Connection to ${esc(cur().name)} lost. The agent keeps running on the machine; this view catches up when the link is back.</div>`;
   else if (live && (!items.length || !isTool(items[items.length - 1]))) out += `<div class="standalone">${whimHTML()}</div>`;
   return `<div class="chat">${out}</div>`;
@@ -1270,9 +1277,22 @@ async function switchBranch(leaf) {
 }
 function drawQueue() {
   const q = st.meta?.queue || {}, list = [...(q.steering || []).map(t => ['steer', t]), ...(q.followUp || []).map(t => ['next', t])], el = $('#queue');
-  el.hidden = !st.id || !list.length;
-  el.innerHTML = list.map(([k, t], i) => `<div class="q"><b>${k === 'steer' ? 'steering' : 'queued'}</b><span>${esc(t)}</span>${i ? '' : `<button type="button" data-act="unqueue" title="Take queued messages back into the message box">Edit</button>`}</div>`).join('');
+  const sending = st.id ? (pend[chatKey()] || []).filter(p => p.into === 'queue') : [];
+  el.hidden = !st.id || !list.length && !sending.length;
+  el.innerHTML = list.map(([k, t], i) => `<div class="q"><b>${k === 'steer' ? 'steering' : 'queued'}</b><span>${esc(t)}</span>${i ? '' : `<button type="button" data-act="unqueue" title="Take queued messages back into the message box">Edit</button>`}</div>`).join('')
+    + sending.map(p => `<div class="q"><b>sending</b><span>${esc(p.text || (p.imgs.length === 1 ? 'an image' : `${p.imgs.length} images`))}</span><i class="spin"></i></div>`).join('');
 }
+// a pending message stops showing once the keeper shows it back (public/pending.js)
+const userItems = () => [...st.items.values()].filter(e => e.k === 'user').length;
+function settlePending() {
+  const k = chatKey(), was = pend[k]; if (!was?.length) return;
+  const now = Pending.settle(was, userItems()); if (now.length === was.length) return;
+  was.filter(p => !now.some(x => x.id === p.id)).forEach(p => p.imgs.forEach(a => URL.revokeObjectURL(a.url)));
+  pend[k] = now; draw(); drawQueue();
+}
+const pendingHTML = p => `<div class="uwrap pending">${p.text ? `<div class="m user">${esc(p.text)}</div>` : ''}`
+  + (p.imgs.length ? `<div class="thumbs user">${p.imgs.map(a => `<div class="shot mini"><img src="${esc(a.url)}" alt=""></div>`).join('')}</div>` : '')
+  + `<div class="pendl"><i class="spin"></i>${esc(Pending.label(p, st.meta?.live))}</div></div>`;
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
   $('#tabs').innerHTML = ['harness', 'canvas', 'files', 'terminal'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
@@ -1353,7 +1373,7 @@ function connect() {
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
   on('meta', d => { if (st.meta?.id === d.id && ChatStatus.change(st.meta, d) === 'finished') doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
-  on('item', d => { st.items.set(d.id, d); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
+  on('item', d => { st.items.set(d.id, d); if (d.k === 'user') settlePending(); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
     it.txt += d.d;
@@ -1366,7 +1386,7 @@ function connect() {
   on('canvas', () => pollCanvas());
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
-    st.conn = 'online'; drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
+    st.conn = 'online'; settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
     if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { $('#chat').scrollTop = 1e9; }));
   });
   es.onerror = () => {
@@ -1416,12 +1436,21 @@ async function send(mode = 'followUp') {
   el.value = ''; att = []; drawAtts(); grow(); closeCpop(); hist.i = -1; saveDrafts();
   if (text) { const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent); }
   askNotify(true);
+  // shown as pending at once: on another machine the keeper may take seconds to answer, and longer to show it back
+  const key = chatKey(), running = busy(), {list, p} = Pending.add(pend[key] || [], {text, imgs, busy: running, users: userItems()});
+  pend[key] = list; drawChat(); drawQueue(); $('#chat').scrollTop = 1e9;
   try {
-    const running = busy();
     await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: skillFirst(text), images: imgs.map(a => ({data: a.data, mimeType: a.mimeType})), mode});
+    pend[key] = Pending.ack(pend[key] || [], p.id);
+    if (key === chatKey()) { settlePending(); draw(); setTimeout(settlePending, Pending.GRACE + 100); }
     if (running) toast(mode === 'steer' ? 'Steering: the agent reads this after its current tool calls.' : 'Queued: the agent reads this when it finishes. Alt+Enter steers instead.');
-    imgs.forEach(a => URL.revokeObjectURL(a.url)); pollAll();
-  } catch (e) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); toast(e.message, true); }
+    pollAll();
+  } catch (e) {
+    pend[key] = Pending.drop(pend[key] || [], p.id);
+    if (key === chatKey()) { if (!el.value) el.value = text; att = imgs.concat(att); drawAtts(); grow(); draw(); drawQueue(); }
+    else { const d = drafts[key] ||= {text: '', att: []}; if (!d.text) d.text = text; d.att = imgs.concat(d.att); saveDrafts(); }
+    toast(e.message, true);
+  }
 }
 // `!cmd` runs a command in the chat's folder through pi; its output goes to the model with your next message. `!!cmd` keeps it out.
 async function runShell(text) {
