@@ -64,6 +64,7 @@ _Avoid_: turn, task, job
 
 **Chat status**:
 What a **Chat** is doing now: idle, running (a **Run** is under way), or needs you (pi is waiting for an answer).
+When no **pi process** of the **Keeper**'s has the chat, its status is guessed from when the **Session file** was last written (another pi may be writing it), and a change in a guessed status is never news.
 _Avoid_: state
 
 ### What a chat shows

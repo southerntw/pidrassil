@@ -72,6 +72,8 @@ test('the page and its script load without a token; the API does not', async () 
 test('the chat list is built from pi\'s session files', async () => {
   const { body } = await call('/api/tree');
   assert.deepEqual(body.projects.map(p => [p.cwd, p.chats.map(c => [c.id, c.title, c.cost])]), [[proj, [['seed-1', 'seeded question', 0.01]]]]);
+  // no pi process of the keeper's has it, so its status is a guess from the file, and never news
+  assert.equal(body.projects[0].chats[0].guessed, true);
   assert.deepEqual((await call('/api/machines')).body.machines.map(m => [m.key, m.base, m.treeUrl]), [['', '', '/api/tree']]);
 });
 
@@ -113,7 +115,7 @@ test('a new chat runs a turn; afterwards the live items and the session file agr
   assert.deepEqual([...saved.items.values()].map(i => [i.id, i.txt]), [['u1', 'hi'], ['a2:0', 'You said: hi']]);
   assert.equal(saved.set.name, 'A Fake Title');
   const listed = (await call('/api/tree')).body.projects[0].chats.find(c => c.id === chat.id);
-  assert.deepEqual([listed.title, listed.status, listed.ended], ['A Fake Title', 'idle', 'done']);
+  assert.deepEqual([listed.title, listed.status, listed.ended, listed.guessed], ['A Fake Title', 'idle', 'done', undefined]);
 });
 
 test('a `!` command runs through pi, streams its output, and is saved in the chat', async () => {

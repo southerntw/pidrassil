@@ -666,7 +666,7 @@ $('#search').insertAdjacentHTML('afterbegin', ICO.search); $('#kaddr').textConte
 /* ---------- machines: this keeper, plus every machine it reaches over ssh ---------- */
 let TOKEN = localStorage.getItem('pidrassil.token') || sessionStorage.getItem('pidrassil.token') || localStorage.getItem('ulduar.token') || '';
 { const q = new URL(location.href).searchParams.get('token'); if (q) { localStorage.setItem('pidrassil.token', TOKEN = q); history.replaceState(null, '', location.pathname + location.hash); } }
-let machines = []; // {key, kind, name, base, treeUrl, checked, link, status, err, ms, tree, home}; key '' is the machine serving this page
+let machines = []; // {key, kind, name, base, treeUrl, checked, link, status, err, ms, tree, fresh, home}; key '' is the machine serving this page; fresh: the last poll read its tree
 let locked = false; // the login screen is up: stop polling until a token works
 async function hub(path, body, ms = 60000) {
   const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {authorization: 'Bearer ' + TOKEN, ...(body ? {'content-type': 'application/json'} : {})}, body: body && JSON.stringify(body), signal: AbortSignal.timeout(ms)});
@@ -678,11 +678,12 @@ async function hub(path, body, ms = 60000) {
 }
 const api = (m, path, body) => hub(m.base + path, body);
 async function pollMachine(m) {
+  m.fresh = false;
   // the keeper checks this machine itself and keeps its chats, so their history loads even while it is unreachable
-  if (m.checked) { try { m.tree = (await hub(m.treeUrl, null, 8000)).projects; } catch {} m.status = m.link; return; }
+  if (m.checked) { try { m.tree = (await hub(m.treeUrl, null, 8000)).projects; m.fresh = true; } catch {} m.status = m.link; return; }
   if (m.link !== 'online') { m.status = m.link; return; }
   const t = performance.now();
-  try { const j = await hub(m.treeUrl, null, 8000); Object.assign(m, {tree: j.projects, host: j.host, home: j.home, ms: Math.round(performance.now() - t), status: 'online', err: ''}); }
+  try { const j = await hub(m.treeUrl, null, 8000); Object.assign(m, {tree: j.projects, host: j.host, home: j.home, ms: Math.round(performance.now() - t), status: 'online', err: '', fresh: true}); }
   catch (e) { m.status = 'offline'; m.err = e.message; }
 }
 async function pollAll() {
@@ -1962,15 +1963,13 @@ function askNotify(auto) {
   LS.set('askedNotify', 1);
   Notification.requestPermission().then(p => p === 'granted' && toast('Notifications on: you hear about chats that finish or need you while this tab is in the background.'));
 }
-let lastStatus = null;
+const lookAtChats = ChatStatus.watcher();
 function watchChats() {
-  const list = chatList(), away = document.hidden || !document.hasFocus();
-  if (lastStatus) for (const c of list) {
-    const news = ChatStatus.change(lastStatus.get(c.key), c);
+  const away = document.hidden || !document.hasFocus(), fresh = new Set(machines.filter(m => m.fresh).map(m => m.key));
+  for (const {chat: c, news} of lookAtChats(chatList().filter(c => fresh.has(c.m)))) {
     if (news === 'needs-you') { notifyChat(c, 'A chat needs you', away); if (!away && c.key !== chatKey()) toast(`"${c.title}" needs you · ${KEYS('Mod+J')} goes there`); }
     else if (news === 'finished') notifyChat(c, 'Chat finished', away); // a stopped run is not news
   }
-  lastStatus = new Map(list.map(c => [c.key, {status: c.status}]));
   if (st.id && !document.hidden) markSeen();
   setTitle();
 }

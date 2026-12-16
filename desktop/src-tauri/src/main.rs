@@ -12,7 +12,7 @@ use std::{
     fs,
     path::PathBuf,
     sync::Mutex,
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use serde::{Deserialize, Serialize};
@@ -159,8 +159,19 @@ async fn connect(app: AppHandle, url: String) -> Result<(), String> {
     w.navigate(Url::parse(&url).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
-/// Every chat on every machine the keeper knows: key -> (status, title, machine).
-async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, (String, String, String)>, String> {
+/// What the keeper says about one chat: its status (idle, running, needs-you), how its last run ended
+/// (done, aborted, exited), and whether the status is only a guess from its session file.
+struct Seen {
+    status: String,
+    ended: String,
+    guessed: bool,
+    title: String,
+    machine: String,
+}
+
+/// Every chat on every machine the keeper knows, keyed "machine|chat". A machine whose chats could not be
+/// read is left out, so its chats are forgotten rather than compared with what they were before.
+async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, Seen>, String> {
     let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
     let machines = get(origin, token, "/api/machines").await?;
     let mut out = HashMap::new();
@@ -177,26 +188,59 @@ async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, (String, 
         let Ok(tree) = get(origin, token, &path).await else { continue };
         for p in tree["projects"].as_array().into_iter().flatten() {
             for c in p["chats"].as_array().into_iter().flatten() {
-                let id = format!("{key}|{}", c["id"].as_str().unwrap_or(""));
-                let status = c["status"].as_str().unwrap_or("").to_string();
-                let title = c["title"].as_str().unwrap_or("A chat").to_string();
-                out.insert(id, (status, title, name.clone()));
+                let s = |k: &str| c[k].as_str().unwrap_or("").to_string();
+                out.insert(
+                    format!("{key}|{}", s("id")),
+                    Seen {
+                        status: s("status"),
+                        ended: s("ended"),
+                        guessed: c["guessed"].as_bool().unwrap_or(false),
+                        title: c["title"].as_str().unwrap_or("A chat").to_string(),
+                        machine: name.clone(),
+                    },
+                );
             }
         }
     }
     Ok(out)
 }
 
+/// Which change from one look at a chat to the next is worth a notification. A copy of `ChatStatus.change`
+/// in public/chat-status.js (this app cannot load that file): change both together. A guessed status is never
+/// news, and a run that was stopped or whose pi exited is not news either.
+fn news(was: Option<&Seen>, now: &Seen) -> Option<&'static str> {
+    let was = was?;
+    if now.guessed || was.status == now.status {
+        return None;
+    }
+    match (was.status.as_str(), now.status.as_str()) {
+        (_, "needs-you") => Some("A chat needs you"),
+        ("running", "idle") if !was.guessed && now.ended != "aborted" && now.ended != "exited" => Some("Chat finished"),
+        _ => None,
+    }
+}
+
+/// A look this long after the one before (the computer slept, the keeper could not be reached) only takes
+/// note, so runs that ended meanwhile are not news. As `ChatStatus.watcher` in public/chat-status.js.
+const GAP: Duration = Duration::from_secs(120);
+
 /// Poll the keeper and raise a notification when a chat starts needing you or finishes,
 /// unless the window is already in front of you.
 fn watch(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut last: Option<HashMap<String, (String, String, String)>> = None;
+        // the last look, and when it was taken (wall-clock time, which keeps counting while the computer sleeps)
+        let mut last: Option<(HashMap<String, Seen>, SystemTime)> = None;
         loop {
             let url = app.state::<AppState>().cfg.lock().unwrap().url.clone();
-            if let Ok((origin, token)) = parse(&url) {
-                if let Ok(now) = snapshot(&origin, &token).await {
-                    let waiting = now.values().filter(|c| c.0 == "needs-you").count();
+            let now = match parse(&url) {
+                Ok((origin, token)) => snapshot(&origin, &token).await.ok(),
+                Err(_) => None,
+            };
+            match now {
+                // nothing to compare the next look with: an old look would make old runs news
+                None => last = None,
+                Some(now) => {
+                    let waiting = now.values().filter(|c| c.status == "needs-you").count();
                     if let Some(tray) = app.tray_by_id("main") {
                         let tip = if waiting > 0 { format!("pidrassil: {waiting} chat(s) need you") } else { "pidrassil".into() };
                         let _ = tray.set_tooltip(Some(tip));
@@ -205,20 +249,16 @@ fn watch(app: AppHandle) {
                         .get_webview_window("main")
                         .map(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
                         .unwrap_or(false);
-                    if let (Some(prev), false) = (&last, in_front) {
-                        for (id, (status, title, machine)) in &now {
-                            let before = prev.get(id).map(|c| c.0.as_str());
-                            if before == Some(status.as_str()) {
-                                continue;
-                            }
-                            match (before, status.as_str()) {
-                                (_, "needs-you") => notify(&app, "A chat needs you", &format!("{title} · {machine}")),
-                                (Some("running"), "idle") => notify(&app, "Chat finished", &format!("{title} · {machine}")),
-                                _ => {}
+                    let at = SystemTime::now();
+                    let prev = last.as_ref().filter(|(_, t)| at.duration_since(*t).map_or(true, |d| d <= GAP));
+                    if let (Some((prev, _)), false) = (prev, in_front) {
+                        for (id, c) in &now {
+                            if let Some(head) = news(prev.get(id), c) {
+                                notify(&app, head, &format!("{} · {}", c.title, c.machine));
                             }
                         }
                     }
-                    last = Some(now);
+                    last = Some((now, at));
                 }
             }
             tokio::time::sleep(Duration::from_secs(5)).await;

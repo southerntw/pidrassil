@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/chat-status.js';
 
-const { busy, top, change } = globalThis.ChatStatus;
+const { busy, top, change, watcher } = globalThis.ChatStatus;
 
 test('busy: the agent is working or waiting for an answer', () => {
   assert.deepEqual(['idle', 'running', 'needs-you', undefined].map(busy), [false, true, true, false]);
@@ -16,7 +16,15 @@ test('top: a folder shows its most urgent chat', () => {
 
 test('change: a run that ended by itself is finished', () => {
   assert.equal(change({ status: 'running' }, { status: 'idle', ended: 'done' }), 'finished');
-  assert.equal(change({ status: 'running' }, { status: 'idle' }), 'finished'); // a terminal pi: the keeper never saw it end
+});
+
+test('change: a guessed status is not news, since the keeper did not see that run', () => {
+  // another pi writing the session file: a long tool call looks the same as the end of its run
+  assert.equal(change({ status: 'running', guessed: true }, { status: 'idle', guessed: true }), null);
+  assert.equal(change({ status: 'running', guessed: true }, { status: 'idle', ended: 'done' }), null);
+  assert.equal(change({ status: 'running' }, { status: 'idle', guessed: true }), null);
+  // a chat the keeper retired, then picked up again
+  assert.equal(change({ status: 'idle', guessed: true }, { status: 'needs-you' }), 'needs-you');
 });
 
 test('change: a run that was stopped, or whose pi exited, is not news', () => {
@@ -29,6 +37,27 @@ test('change: a question is news from any state; answering it is not', () => {
   assert.equal(change({ status: 'idle' }, { status: 'needs-you' }), 'needs-you');
   assert.equal(change({ status: 'needs-you' }, { status: 'running' }), null);
   assert.equal(change({ status: 'needs-you' }, { status: 'idle', ended: 'done' }), null);
+});
+
+test('watcher: the first look and unchanged chats are not news; a change is', () => {
+  const look = watcher(), news = (chats, at) => look(chats, at).map(x => [x.chat.key, x.news]);
+  assert.deepEqual(news([{ key: 'a', status: 'running' }, { key: 'b', status: 'running' }], 0), []);
+  assert.deepEqual(news([{ key: 'a', status: 'idle', ended: 'done' }, { key: 'b', status: 'running' }], 5000), [['a', 'finished']]);
+  assert.deepEqual(news([{ key: 'a', status: 'idle', ended: 'done' }, { key: 'b', status: 'needs-you' }], 10000), [['b', 'needs-you']]);
+});
+
+test('watcher: a chat that could not be read is forgotten, and says nothing when it comes back', () => {
+  const look = watcher();
+  look([{ key: 'a', status: 'running' }], 0);
+  look([], 5000); // its machine did not answer
+  assert.deepEqual(look([{ key: 'a', status: 'idle', ended: 'done' }], 10000), []);
+});
+
+test('watcher: a look long after the one before only takes note', () => {
+  const look = watcher(60000);
+  look([{ key: 'a', status: 'running' }], 0);
+  assert.deepEqual(look([{ key: 'a', status: 'idle', ended: 'done' }], 5 * 3600e3), []); // the computer slept
+  assert.deepEqual(look([{ key: 'a', status: 'needs-you' }], 5 * 3600e3 + 5000).map(x => x.news), ['needs-you']);
 });
 
 test('change: nothing to say about a chat seen for the first time, or one that did not change', () => {
