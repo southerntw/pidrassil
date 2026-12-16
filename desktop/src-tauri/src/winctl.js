@@ -1,6 +1,7 @@
 // pidrassil desktop: window buttons for the frameless window on Windows.
 // Injected into every page the window shows (the bundled setup page and the keeper's web UI).
-// Pages mark their header bars with data-drag; the space for the buttons is --winctl-w.
+// Pages mark their header bars with data-drag; the space for the buttons is --winctl-w. The buttons take the
+// page's --ink and --faint, so they follow its Theme.
 (() => {
   if (window.top !== window || window.__pidrassilWinctl) return;
   window.__pidrassilWinctl = true;
@@ -14,12 +15,12 @@
   };
   const css = `
 #pd-winctl{position:fixed;top:0;right:0;z-index:2147483000;display:flex;height:34px;-webkit-user-select:none;user-select:none}
-#pd-winctl button{width:46px;height:34px;border:0;margin:0;padding:0;background:transparent;color:#22261f;display:grid;place-items:center;cursor:default;border-radius:0;font:inherit}
-#pd-winctl button:hover{background:rgba(34,38,31,.08)}
-#pd-winctl button:active{background:rgba(34,38,31,.14)}
+#pd-winctl button{width:46px;height:34px;border:0;margin:0;padding:0;background:transparent;color:var(--ink,#22261f);display:grid;place-items:center;cursor:default;border-radius:0;font:inherit}
+#pd-winctl button:hover{background:color-mix(in srgb,var(--ink,#22261f) 8%,transparent)}
+#pd-winctl button:active{background:color-mix(in srgb,var(--ink,#22261f) 14%,transparent)}
 #pd-winctl button.x:hover{background:#c42b1c;color:#fff}
 #pd-winctl button.x:active{background:#b22a1b;color:#fff}
-html.pd-blur #pd-winctl button{color:#a9a69b}`;
+html.pd-blur #pd-winctl button{color:var(--faint,#a9a69b)}`;
   function mount() {
     if (document.getElementById('pd-winctl') || !document.body) return;
     document.documentElement.style.setProperty('--winctl-w', '138px');

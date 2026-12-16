@@ -85,6 +85,10 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 /* the desktop app draws its own window buttons in the top-right corner and sets --winctl-w */
 .tabs{padding-right:calc(12px + var(--winctl-w,0px))!important}
 #app.noright .head{padding-right:calc(20px + var(--winctl-w,0px))}
+/* desktop apps built before winctl.js used --ink draw dark buttons; on the dark Theme they need these. Remove once
+   no one runs such a build. */
+:root[data-theme=dark] #pd-winctl button{color:var(--ink)}:root[data-theme=dark].pd-blur #pd-winctl button{color:var(--faint)}
+:root[data-theme=dark] #pd-winctl button:not(.x):hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 
 /* sidebar: machine > project folder > chats */
 .side{background:var(--side);border-right:1px solid var(--line)}
