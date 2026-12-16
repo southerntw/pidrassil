@@ -468,6 +468,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <div class="lhelp">On the keeper's machine the token is in <code>~/.config/pidrassil/token</code>, or set with <code>PIDRASSIL_TOKEN</code>.</div>
   </form></div>
 </div>
+<script src="chat-status.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -659,7 +660,7 @@ $('#search').insertAdjacentHTML('afterbegin', ICO.search); $('#kaddr').textConte
 /* ---------- machines: this keeper, plus every machine it reaches over ssh ---------- */
 let TOKEN = localStorage.getItem('pidrassil.token') || sessionStorage.getItem('pidrassil.token') || localStorage.getItem('ulduar.token') || '';
 { const q = new URL(location.href).searchParams.get('token'); if (q) { localStorage.setItem('pidrassil.token', TOKEN = q); history.replaceState(null, '', location.pathname + location.hash); } }
-let machines = []; // {key, name, base, link, status, err, ms, tree, home}; key '' is the machine serving this page
+let machines = []; // {key, kind, name, base, treeUrl, checked, link, status, err, ms, tree, home}; key '' is the machine serving this page
 let locked = false; // the login screen is up: stop polling until a token works
 async function hub(path, body, ms = 60000) {
   const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {authorization: 'Bearer ' + TOKEN, ...(body ? {'content-type': 'application/json'} : {})}, body: body && JSON.stringify(body), signal: AbortSignal.timeout(ms)});
@@ -671,18 +672,18 @@ async function hub(path, body, ms = 60000) {
 }
 const api = (m, path, body) => hub(m.base + path, body);
 async function pollMachine(m) {
-  // workspace chats live on this keeper, so their history loads even while the remote is unreachable
-  if (m.kind === 'workspace') { try { m.tree = (await hub('/api/tree' + m.tq, null, 8000)).projects; } catch {} m.status = m.link; return; }
+  // the keeper checks this machine itself and keeps its chats, so their history loads even while it is unreachable
+  if (m.checked) { try { m.tree = (await hub(m.treeUrl, null, 8000)).projects; } catch {} m.status = m.link; return; }
   if (m.link !== 'online') { m.status = m.link; return; }
   const t = performance.now();
-  try { const j = await hub(m.base + '/api/tree', null, 8000); Object.assign(m, {tree: j.projects, host: j.host, home: j.home, ms: Math.round(performance.now() - t), status: 'online', err: ''}); }
+  try { const j = await hub(m.treeUrl, null, 8000); Object.assign(m, {tree: j.projects, host: j.host, home: j.home, ms: Math.round(performance.now() - t), status: 'online', err: ''}); }
   catch (e) { m.status = 'offline'; m.err = e.message; }
 }
 async function pollAll() {
   if (locked || !TOKEN) return;
   try {
     const list = (await hub('/api/machines', null, 8000)).machines;
-    machines = list.map(x => Object.assign(machines.find(m => m.key === x.key) || {tree: null, ms: null}, x, {link: x.status, base: x.kind === 'agent' ? '/m/' + encodeURIComponent(x.key) : '', tq: x.kind === 'workspace' ? '?host=' + encodeURIComponent(x.name) : ''}));
+    machines = list.map(x => Object.assign(machines.find(m => m.key === x.key) || {tree: null, ms: null}, x, {link: x.status})); // base and treeUrl come from the keeper
   } catch (e) { if (locked) return; machines.forEach(m => { m.link = 'offline'; m.err = e.message; }); }
   await Promise.all(machines.map(pollMachine));
   watchChats(); drawSide();
@@ -858,7 +859,7 @@ function chatRowHTML(m, cwd, x, where) {
   return `<div class="srow${on ? ' on' : ''}${un ? ' unread' : ''}${where ? ' pinned' : ''}" data-act="sess" data-m="${mi}" data-id="${esc(x.id)}" data-cwd="${esc(cwd)}" data-nav="s:${esc(key)}" tabindex="-1" title="${esc(x.title + (where ? `\n${where}` : '') + (prefs.summaries && x.summary ? '\n' + x.summary : '') + (prefs.cost && x.cost ? `\n${money(x.cost)} spent` : ''))}">`
     + (pin ? `<i class="pin" title="Pinned">${ICO.pin}</i>` : '') + `<span>${esc(x.title)}</span>`
     + (where ? `<small class="where">${esc(where)}</small>` : '')
-    + (['running', 'needs-you'].includes(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : where ? '' : `<small>${ago(x.mtime)}</small>`)
+    + (ChatStatus.busy(x.status) ? `<i class="dot ${x.status}" style="margin-right:4px"></i>` : un ? `<i class="dot unread" title="New since you last looked" style="margin-right:4px"></i>` : where ? '' : `<small>${ago(x.mtime)}</small>`)
     + `<span class="sacts"><button type="button" data-act="pinchat" data-m="${mi}" data-id="${esc(x.id)}" title="${pin ? 'Unpin' : 'Pin'} (P)">${pin ? ICO.pin : ICO.pinO}</button><button type="button" class="del" data-act="delchat" data-m="${mi}" data-id="${esc(x.id)}" title="Delete (Del)">${ICO.trash}</button></span></div>`;
 }
 function drawSide() {
@@ -886,7 +887,7 @@ function drawSide() {
         const chats = p.chats.filter(x => match(x) && !pins.has(ckey(m.key, x.id)));
         if (q && !chats.length) return '';
         const n = st.more[k] || q ? 999 : 6;
-        const top = ['needs-you', 'running'].find(s => p.chats.some(x => x.status === s));
+        const top = ChatStatus.top(p.chats);
         return `<div class="prow${open ? '' : ' folded'}${k === active ? ' active' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}${open ? '' : ` · ${p.chats.length} chat${p.chats.length === 1 ? '' : 's'}, click to show`}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${!open && top ? `<i class="dot ${top}"></i>` : ''}${!open && chats.length ? `<small class="cnt">${chats.length}</small>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
           + (!open ? '' : chats.slice(0, n).map(x => chatRowHTML(m, p.cwd, x)).join('')
             + (chats.length > n ? `<div class="srow dim" data-act="more" data-k="${esc(k)}" data-nav="o:${esc(k)}" tabindex="-1">${chats.length - n} older…</div>` : ''));
@@ -1325,7 +1326,7 @@ function connect() {
   const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}`);
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
-  on('meta', d => { if (st.meta?.id === d.id && st.meta.status === 'running' && d.status === 'idle' && !['aborted', 'exited'].includes(d.ended)) doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
+  on('meta', d => { if (st.meta?.id === d.id && ChatStatus.change(st.meta, d) === 'finished') doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
   on('item', d => { st.items.set(d.id, d); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
@@ -1389,7 +1390,7 @@ async function send(mode = 'followUp') {
   if (text) { const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent); }
   askNotify(true);
   try {
-    const running = ['running', 'needs-you'].includes(st.meta?.status);
+    const running = busy();
     await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/prompt`, {message: skillFirst(text), images: imgs.map(a => ({data: a.data, mimeType: a.mimeType})), mode});
     if (running) toast(mode === 'steer' ? 'Steering: the agent reads this after its current tool calls.' : 'Queued: the agent reads this when it finishes. Alt+Enter steers instead.');
     imgs.forEach(a => URL.revokeObjectURL(a.url)); pollAll();
@@ -1938,11 +1939,11 @@ let lastStatus = null;
 function watchChats() {
   const list = chatList(), away = document.hidden || !document.hasFocus();
   if (lastStatus) for (const c of list) {
-    const was = lastStatus.get(c.key); if (was === undefined || was === c.status) continue;
-    if (c.status === 'needs-you') { notifyChat(c, 'A chat needs you', away); if (!away && c.key !== chatKey()) toast(`"${c.title}" needs you · ${KEYS('Mod+J')} goes there`); }
-    else if (was === 'running' && c.status === 'idle' && !['aborted', 'exited'].includes(c.ended)) notifyChat(c, 'Chat finished', away); // a stopped run is not news
+    const news = ChatStatus.change(lastStatus.get(c.key), c);
+    if (news === 'needs-you') { notifyChat(c, 'A chat needs you', away); if (!away && c.key !== chatKey()) toast(`"${c.title}" needs you · ${KEYS('Mod+J')} goes there`); }
+    else if (news === 'finished') notifyChat(c, 'Chat finished', away); // a stopped run is not news
   }
-  lastStatus = new Map(list.map(c => [c.key, c.status]));
+  lastStatus = new Map(list.map(c => [c.key, {status: c.status}]));
   if (st.id && !document.hidden) markSeen();
   setTitle();
 }
@@ -1953,7 +1954,7 @@ function notifyChat(c, head, away) {
 }
 
 /* ---------- chat actions ---------- */
-const busy = () => ['running', 'needs-you'].includes(st.meta?.status);
+const busy = () => ChatStatus.busy(st.meta?.status);
 const chatApi = (path, body) => api(cur(), `/api/chats/${encodeURIComponent(st.id)}${path}`, body);
 function focusMsg() { if (st.id) $('#msg').focus(); }
 function scrollBottom() { const c = $('#chat'); c.scrollTop = c.scrollHeight; $('#newpill').hidden = true; }
@@ -1976,7 +1977,7 @@ async function genTitle() {
 async function delChat(mi, id) {
   const m = machines.find(x => x.key === mi), key = ckey(mi, id), c = chatByKey(key); if (!m || !id) return;
   const title = c?.title || (st.id === id ? titleOf() : 'this chat'), pinned = pins.has(key), open = st.m === mi && st.id === id;
-  if (['running', 'needs-you'].includes(c?.status || (open && st.meta?.status)) && !confirm(`"${title}" is still working. Stop it and delete the chat?`)) return;
+  if (ChatStatus.busy(c?.status || (open && st.meta?.status)) && !confirm(`"${title}" is still working. Stop it and delete the chat?`)) return;
   try {
     if (open) st.es?.close();
     await api(m, `/api/chats/${encodeURIComponent(id)}/delete`, {});

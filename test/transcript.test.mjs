@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Transcript, harnessOf } from '../lib/transcript.mjs';
+import { sessionBuilder, turn } from './helpers.mjs';
+
+const fresh = () => new Transcript({ cwd: '/work', exists: () => true });
+// what an item says, without the fields that only describe progress
+const core = it => ({ id: it.id, k: it.k, txt: it.txt, tool: it.tool, arg: it.arg, out: it.out, done: it.done, bad: it.bad });
+// carry out ops the way a Chat does, into a plain map
+function collect(items, ops) {
+  for (const op of ops) {
+    if (op.put) items.set(op.put, { ...(items.get(op.put) || { id: op.put }), ...op.patch });
+    else if (op.append) items.get(op.append).txt += op.d;
+  }
+  return items;
+}
+
+test('history: a branch becomes user, say and tool items in order', () => {
+  const b = sessionBuilder();
+  b.user('list the files');
+  b.say([{ type: 'text', text: 'Looking.' }, { type: 'toolCall', id: 'call-1', name: 'bash', arguments: { command: 'ls src/a.js' } }]);
+  b.result('call-1', 'a.js');
+  b.say('One file.');
+  const { items, set } = fresh().replay(b.entries());
+  assert.deepEqual([...items.keys()], ['u1', 'a2:0', 'call-1', 'a3:0']);
+  assert.equal(items.get('u1').txt, 'list the files');
+  assert.deepEqual(core(items.get('call-1')), { id: 'call-1', k: 'tool', txt: undefined, tool: 'bash', arg: 'ls src/a.js', out: 'a.js', done: true, bad: undefined });
+  assert.deepEqual(items.get('call-1').paths, ['/work/src/a.js']);
+  assert.deepEqual(set, { model: 'fake-1', provider: 'fake', tok: 15 });
+});
+
+test('a live run and the session file it leaves behind give the same items with the same ids', () => {
+  const blocks = ['Looking.', { id: 'call-1', tool: 'read', args: { path: '/work/a.js' }, out: 'content' }, 'Done.'];
+  const first = turn('read a.js', blocks), second = turn('thanks', ['Welcome.']);
+
+  const live = new Map(), t = fresh();
+  for (const r of [...first.events, ...second.events]) collect(live, t.apply(r));
+
+  const b = sessionBuilder();
+  for (const x of [first, second]) { b.e('message', { message: x.user }); b.e('message', { message: x.message }); for (const r of x.results) b.e('message', { message: r }); }
+  const { items: saved } = fresh().replay(b.entries());
+
+  assert.deepEqual([...live.keys()], [...saved.keys()]);
+  assert.deepEqual([...live.values()].map(core), [...saved.values()].map(core));
+});
+
+test('live continues the numbering of the history it was loaded from', () => {
+  const b = sessionBuilder(); b.user('one'); b.say('two');
+  const t = fresh(); t.replay(b.entries());
+  const ids = turn('three', ['four']).events.flatMap(r => t.apply(r)).filter(op => op.put).map(op => op.put);
+  assert.deepEqual([...new Set(ids)], ['u3', 'a4:0']);
+});
+
+test('text that is only whitespace never becomes an item, live or saved', () => {
+  const t = fresh(), items = new Map();
+  for (const r of turn('go', ['\n\n', { id: 'call-1', tool: 'bash', args: { command: 'true' } }]).events) collect(items, t.apply(r));
+  assert.deepEqual([...items.keys()], ['u1', 'call-1']);
+});
+
+test('a reply that never streamed still appears, from its final message', () => {
+  const t = fresh(), items = new Map(), { user, message } = turn('hi', ['Hello.']);
+  for (const r of [{ type: 'message_start', message: user }, { type: 'message_start', message: { role: 'assistant', content: [] } }, { type: 'message_end', message }]) collect(items, t.apply(r));
+  assert.equal(items.get('a2:0').txt, 'Hello.');
+});
+
+test('a stopped reply leaves the same error note live and saved', () => {
+  const x = turn('go', ['Part'], { stopReason: 'aborted' }), t = fresh(), live = new Map();
+  for (const r of x.events) collect(live, t.apply(r));
+  const b = sessionBuilder(); b.e('message', { message: x.user }); b.e('message', { message: x.message });
+  const { items } = fresh().replay(b.entries());
+  assert.deepEqual(core(live.get('a2:x')), core(items.get('a2:x')));
+  assert.equal(items.get('a2:x').bad, true);
+  assert.ok(t.apply({ type: 'message_end', message: x.message }).some(op => op.set?.lastStop === 'aborted'));
+});
+
+test('notes and questions are live-only; everything from the file is durable', () => {
+  const t = fresh();
+  const [note] = t.note('pi exited', true);
+  const [ask] = t.apply({ type: 'extension_ui_request', id: 'q1', method: 'confirm', title: 'Sure?' });
+  const [user] = t.apply({ type: 'message_start', message: { role: 'user', content: 'hi' } });
+  assert.equal(t.durable(note.put), false);
+  assert.equal(t.durable(ask.put), false);
+  assert.equal(t.durable(user.put), true);
+  assert.equal(ask.patch.k, 'ask');
+  assert.deepEqual(t.answered('q1', 'Yes'), [{ put: 'ask:q1', patch: { res: 'Yes' } }]);
+});
+
+test('images are handed over beside the item that shows them', () => {
+  const ops = fresh().apply({ type: 'message_start', message: { role: 'user', content: [{ type: 'text', text: 'see' }, { type: 'image', data: 'AAAA', mimeType: 'image/png' }] } });
+  assert.deepEqual(ops[0], { image: 'u1/0', mime: 'image/png', data: 'AAAA' });
+  assert.equal(ops[1].patch.img, 1);
+});
+
+test('harness: changes point at item ids the transcript gives', () => {
+  const b = sessionBuilder();
+  const sys = (sections, toolsAdded = [], toolsRemoved = []) => b.e('message', { message: { role: 'system', sections, toolsAdded, toolsRemoved } });
+  sys({ base: 'abc', skills: '<name>demo</name><description>A &amp; B</description><location>/skills/demo/SKILL.md</location>' }, [{ name: 'bash', description: 'Run\nmore' }, { name: 'mcp__x', description: '' }]);
+  b.user('hi'); b.say('hello');
+  sys({ base: 'abcdef' }, [{ name: 'canvas', description: 'Draw' }], [{ name: 'mcp__x' }]);
+  const h = harnessOf(b.entries()), { items } = fresh().replay(b.entries());
+  assert.deepEqual(h.skills, [{ name: 'demo', desc: 'A & B', dir: '/skills/demo' }]);
+  assert.deepEqual(h.tools.map(t => [t.name, t.src]), [['bash', 'built-in'], ['canvas', 'extension']]);
+  assert.deepEqual(h.changes, [{ after: 'a2:0', added: ['canvas'], removed: ['mcp__x'] }]);
+  assert.equal(h.sections.find(s => s.name === 'base').changedAfter, 'a2:0');
+  assert.ok(items.has(h.changes[0].after));
+});

@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Chat } from '../lib/chat.mjs';
+import { openSession } from '../lib/session-file.mjs';
+import { sessionBuilder, chatDeps, listen, turn, tmp } from './helpers.mjs';
+
+const texts = chat => [...chat.items.values()].map(it => it.txt ?? it.tool);
+// a saved chat with one exchange, in a temp folder
+function saved(deps = chatDeps()) {
+  const b = sessionBuilder('sess-1', '/work'); b.user('hello'); b.say('hi there');
+  const file = b.write(path.join(tmp(), 'sess-1.jsonl'));
+  deps.state.sessionId = 'sess-1'; deps.state.sessionFile = file;
+  return { b, file, deps, chat: new Chat('sess-1', '/work', file, deps) };
+}
+// what pi does for a turn: say it, and write it to the session file
+function play(chat, b, t) {
+  for (const r of t.events) chat.pi.emit(r);
+  b.e('message', { message: t.user }); b.e('message', { message: t.message }); for (const r of t.results) b.e('message', { message: r });
+  b.write(chat.file);
+}
+
+test('opening a saved chat shows its history without starting pi', async () => {
+  const { chat, deps } = saved();
+  await chat.ensureLoaded();
+  assert.deepEqual(texts(chat), ['hello', 'hi there']);
+  assert.equal(deps.pis.length, 0);
+  assert.equal(chat.status, 'idle');
+  assert.equal(chat.model, 'fake-1');
+  assert.equal(chat.spent.replies, 1);
+});
+
+test('a prompt starts pi on the session file and the run shows up as items', async () => {
+  const { chat, deps, b } = saved();
+  await chat.prompt('what now?');
+  assert.equal(deps.pis.length, 1);
+  assert.equal(deps.pis[0].opts.sessionFile, chat.file);
+  assert.deepEqual(chat.pi.sent.map(c => c.type), ['get_state', 'prompt']);
+  chat.pi.emit({ type: 'agent_start' });
+  assert.equal(chat.status, 'running');
+  play(chat, b, turn('what now?', ['Reading.', { id: 'call-1', tool: 'read', args: { path: '/work/a' }, out: 'A' }]));
+  assert.deepEqual(texts(chat), ['hello', 'hi there', 'what now?', 'Reading.', 'read']);
+  assert.equal(chat.items.get('call-1').out, 'A');
+  assert.deepEqual([chat.status, chat.ended], ['idle', 'done']);
+  assert.equal(chat.spent.replies, 2);
+});
+
+test('while the agent works, a message steers it or waits, as asked', async () => {
+  const { chat } = saved();
+  await chat.prompt('go');
+  chat.pi.emit({ type: 'agent_start' });
+  await chat.prompt('also this', [], 'followUp');
+  await chat.prompt('no, this');
+  assert.deepEqual(chat.pi.sent.filter(c => c.type === 'prompt').map(c => c.streamingBehavior), [undefined, 'followUp', 'steer']);
+});
+
+test('reading the file again after a live run changes nothing for clients that kept up', async () => {
+  const { chat, b } = saved();
+  await chat.prompt('what now?');
+  play(chat, b, turn('what now?', ['Reading.', { id: 'call-1', tool: 'read', args: { path: '/work/a' }, out: 'A' }, 'Done.']));
+  chat.note('a note only this keeper knows');
+  const before = [...chat.items.keys()], epoch = chat.epoch;
+  await chat.stopPi();
+  const events = listen(chat);
+  chat.loaded = false;
+  await chat.ensureLoaded();
+  assert.equal(chat.epoch, epoch);
+  assert.deepEqual([...chat.items.keys()], before);
+  assert.deepEqual(events.filter(e => e.type === 'reset'), []);
+  assert.deepEqual(events.filter(e => e.type === 'item' && e.data.k === 'user'), []);
+});
+
+test('a different branch under the chat: clients are reset when its shape differs, updated in place when it does not', async () => {
+  const { chat, file } = saved();
+  await chat.ensureLoaded();
+  const epoch = chat.epoch, events = listen(chat);
+  const rewrite = (...build) => { const b = sessionBuilder('sess-1', '/work'); for (const f of build) f(b); b.write(file); const t = new Date(Date.now() + 5000 * (events.length + 1)); fs.utimesSync(file, t, t); };
+  rewrite(b => b.user('another question'), b => b.say('another answer'));
+  await chat.ensureLoaded();
+  assert.equal(chat.epoch, epoch);
+  assert.deepEqual(texts(chat), ['another question', 'another answer']);
+  assert.deepEqual(events.filter(e => e.type === 'item').map(e => e.data.txt), ['another question', 'another answer']);
+  rewrite(b => b.user('one'), b => b.user('two'), b => b.say('three'));
+  await chat.ensureLoaded();
+  assert.notEqual(chat.epoch, epoch);
+  assert.ok(events.some(e => e.type === 'reset'));
+  assert.deepEqual(texts(chat), ['one', 'two', 'three']);
+});
+
+test('a stopped run ends as aborted; a pi that dies mid-run ends as exited, with a note', async () => {
+  const { chat, b } = saved();
+  await chat.prompt('go');
+  play(chat, b, turn('go', ['Part'], { stopReason: 'aborted' }));
+  assert.deepEqual([chat.status, chat.ended], ['idle', 'aborted']);
+  chat.pi.emit({ type: 'agent_start' });
+  const pi = chat.pi; pi.stderr = 'boom\n'; pi.exit(1);
+  assert.deepEqual([chat.status, chat.ended, chat.live], ['idle', 'exited', false]);
+  assert.match(texts(chat).at(-1), /pi exited \(1\)\. boom/);
+});
+
+test('a question from an extension makes the chat need you until it is answered', async () => {
+  const { chat } = saved();
+  await chat.prompt('go');
+  chat.pi.emit({ type: 'extension_ui_request', id: 'q1', method: 'confirm', title: 'Delete it?' });
+  assert.equal(chat.status, 'needs-you');
+  chat.pi.emit({ type: 'extension_ui_request', id: 'n1', method: 'notify', message: 'fyi' });
+  assert.equal(chat.asks.size, 1);
+  assert.equal(chat.answer('q1', { confirmed: true }), true);
+  assert.deepEqual(chat.pi.told, [{ type: 'extension_ui_response', id: 'q1', confirmed: true }]);
+  assert.equal(chat.items.get('ask:q1').res, 'Yes');
+  assert.equal(chat.status, 'idle');
+  assert.equal(chat.answer('q1', { confirmed: true }), false);
+});
+
+test('clients get every change with a position, and meta when the status changes', async () => {
+  const { chat } = saved();
+  await chat.ensureLoaded();
+  const events = listen(chat);
+  await chat.prompt('go');
+  for (const r of turn('go', ['Okay.']).events) chat.pi.emit(r);
+  const kinds = events.map(e => e.type);
+  assert.ok(kinds.includes('delta') && kinds.includes('item') && kinds.includes('meta'));
+  assert.deepEqual(events.filter(e => e.type === 'meta').map(e => e.data.status).filter((s, i, a) => s !== a[i - 1]), ['idle', 'running', 'idle']);
+  assert.equal(events.at(-1).id.split('.')[0], chat.epoch);
+});
+
+test('viewing an older branch is read-only; replying on it makes it the current one', async () => {
+  const deps = chatDeps(), b = sessionBuilder('sess-1', '/work');
+  b.user('start'); const reply = b.say('ok');
+  b.user('old question'); const oldEnd = b.say('old answer');
+  b.user('new question', reply); b.say('new answer');
+  const file = b.write(path.join(tmp(), 's.jsonl')), chat = new Chat('sess-1', '/work', file, deps);
+  await chat.ensureLoaded();
+  assert.deepEqual(texts(chat), ['start', 'ok', 'new question', 'new answer']);
+  assert.equal(chat.meta().branches.length, 2);
+  assert.deepEqual(await chat.viewBranch(oldEnd), { viewing: oldEnd });
+  assert.deepEqual(texts(chat), ['start', 'ok', 'old question', 'old answer']);
+  assert.equal(deps.pis.length, 0);
+  await chat.prompt('continue the old one');
+  assert.equal(chat.leaf, null);
+  assert.equal((await openSession(file)).branches().find(x => x.current).last, 'old question');
+  await assert.rejects(chat.viewBranch('gone'), /not in this chat/);
+});
+
+test('a title comes from a bare pi and is saved through the chat\'s own pi', async () => {
+  const { chat } = saved();
+  assert.deepEqual(await chat.generateTitle(), { name: 'A Fake Title' });
+  assert.deepEqual(chat.pi.sent.at(-1), { type: 'set_session_name', name: 'A Fake Title' });
+  await assert.rejects(new Chat('x', '/work', null, chatDeps()).generateTitle(), /Nothing to name yet/);
+});
+
+test('a finished first run names the chat when the setting is on', async () => {
+  const deps = chatDeps(); deps.settings.autoTitle = true;
+  const { chat } = saved(deps);
+  await chat.prompt('go');
+  for (const r of turn('go', ['Okay.']).events) chat.pi.emit(r);
+  await chat.titling;
+  assert.equal(chat.name, 'A Fake Title');
+});
+
+test('summaries are kept through the store the chat was given', async () => {
+  const { chat, deps } = saved();
+  const s = await chat.summarize();
+  assert.deepEqual([s.text, s.turns], ['A Fake Title', 1]);
+  assert.equal(deps.summaries.get('sess-1'), s);
+  assert.equal(chat.meta().summary, s);
+});
+
+test('fork: another pi makes the new chat and stays with it; this chat is untouched', async () => {
+  const forkedFile = path.join(tmp(), 'fork.jsonl');
+  const fb = sessionBuilder('fork-1', '/work'); fb.user('hello'); fb.say('hi there'); fb.write(forkedFile);
+  const deps = chatDeps({ answers: {
+    get_fork_messages: { messages: [{ entryId: 'e1', text: 'hello' }, { entryId: 'e3', text: 'second' }] },
+    fork: (cmd, pi) => { pi.forkedAt = cmd.entryId; return { text: 'second' }; },
+  } });
+  const { chat } = saved(deps);
+  deps.pi.start = (start => o => { const pi = start(o); if (deps.pis.length === 1) pi.send = (send => async cmd => cmd.type === 'get_state' ? { ...deps.state, sessionId: 'fork-1', sessionFile: forkedFile } : send(cmd))(pi.send); return pi; })(deps.pi.start);
+  const r = await chat.fork(1, 'second');
+  assert.deepEqual(r, { id: 'fork-1', text: 'second' });
+  assert.equal(deps.pis[0].forkedAt, 'e3');
+  const c = deps.registered[0];
+  assert.deepEqual([c.id, c.file, c.live], ['fork-1', forkedFile, true]);
+  assert.deepEqual(texts(c), ['hello', 'hi there']);
+  assert.equal(chat.live, false);
+  await assert.rejects(new Chat('x', '/work', null, chatDeps()).fork(0, ''), /nothing saved to fork/);
+});
+
+test('a new chat asks pi for its id, and says so when pi cannot start', async () => {
+  const c = await Chat.create('/work', chatDeps());
+  assert.deepEqual([c.id, c.live, c.loaded], ['new-1', true, true]);
+  const failing = chatDeps({ answers: { get_state: new Error('no credentials') } });
+  await assert.rejects(Chat.create('/work', failing), /no credentials/);
+  assert.equal(failing.pis[0].alive, false);
+});
+
+test('harness: a new chat has no file yet, so its skills come from pi', async () => {
+  const c = await Chat.create('/work', chatDeps({ answers: { get_commands: { commands: [{ name: 'skill:demo', source: 'skill', description: 'Demo', sourceInfo: { path: '/s/demo/SKILL.md' } }, { name: 'model', source: 'builtin' }] } } }));
+  const h = await c.harness();
+  assert.deepEqual(h.skills, [{ name: 'demo', desc: 'Demo', dir: '/s/demo' }]);
+  assert.equal(h.cwd, '/work');
+});
+
+test('dispose stops pi quietly and hangs up on clients', async () => {
+  const { chat } = saved();
+  await chat.prompt('go'); chat.pi.emit({ type: 'agent_start' });
+  const pi = chat.pi, res = { write() {}, end() { res.ended = true; } }; chat.subs.add(res);
+  const n = chat.items.size;
+  await chat.dispose();
+  assert.deepEqual([pi.alive, res.ended, chat.subs.size, chat.items.size], [false, true, 0, n]);
+});

@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// A stand-in for the pi binary, for end-to-end tests: speaks enough of `pi --mode rpc` for the keeper, answers
+// `pi -p` with a fixed line, and writes a session file the way pi does. No model is called.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const argv = process.argv.slice(2);
+if (argv.includes('-p')) { process.stdin.resume(); process.stdin.on('end', () => { console.log('A Fake Title'); }); }
+else {
+  const dir = process.env.PI_CODING_AGENT_SESSION_DIR;
+  let file = argv.includes('--session') ? argv[argv.indexOf('--session') + 1] : null, id, last = null, name = '';
+  if (file) { for (const l of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) { const e = JSON.parse(l); if (e.type === 'session') id = e.id; else last = e.id; } }
+  else { id = crypto.randomUUID(); file = path.join(dir, id + '.jsonl'); }
+  const out = r => process.stdout.write(JSON.stringify(r) + '\n');
+  const entry = fields => {
+    if (!fs.existsSync(file)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ type: 'session', version: 3, id, cwd: process.cwd(), timestamp: new Date().toISOString() }) + '\n'); }
+    const e = { id: crypto.randomBytes(4).toString('hex'), parentId: last, timestamp: new Date().toISOString(), ...fields };
+    fs.appendFileSync(file, JSON.stringify(e) + '\n'); last = e.id;
+  };
+  const model = { id: 'fake-1', provider: 'fake', name: 'Fake One', input: ['text'], contextWindow: 1000 };
+  const handle = c => {
+    const ok = data => out({ id: c.id, type: 'response', command: c.type, success: true, data });
+    switch (c.type) {
+      case 'get_state': return ok({ sessionId: id, sessionFile: file, sessionName: name, model, thinkingLevel: 'off' });
+      case 'get_available_models': return ok({ models: [model] });
+      case 'get_available_thinking_levels': return ok({ levels: ['off'] });
+      case 'get_commands': return ok({ commands: [{ name: 'skill:demo', source: 'skill', description: 'A demo skill', sourceInfo: { path: '/skills/demo/SKILL.md' } }] });
+      case 'set_session_name': name = c.name; entry({ type: 'session_info', name }); ok({}); return out({ type: 'session_info_changed', name });
+      case 'clear_queue': return ok({ steering: [], followUp: [] });
+      case 'abort': return ok({});
+      case 'hang': return; // never answered
+      case 'prompt': {
+        ok({ disposition: 'started' });
+        const user = { role: 'user', content: [{ type: 'text', text: c.message }] }, text = `You said: ${c.message}`;
+        const reply = { role: 'assistant', model: model.id, provider: model.provider, stopReason: 'stop', usage: { input: 3, output: 4, totalTokens: 7, cost: { total: 0.002 } }, content: [{ type: 'text', text }] };
+        out({ type: 'agent_start' });
+        out({ type: 'message_start', message: user }); out({ type: 'message_end', message: user }); entry({ type: 'message', message: user });
+        out({ type: 'message_start', message: { role: 'assistant', content: [] } });
+        out({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: 'You said: ' } });
+        out({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: c.message } });
+        out({ type: 'message_update', assistantMessageEvent: { type: 'text_end', contentIndex: 0, content: text } });
+        out({ type: 'message_end', message: reply }); entry({ type: 'message', message: reply });
+        return out({ type: 'agent_settled' });
+      }
+      default: return out({ id: c.id, type: 'response', command: c.type, success: false, error: `fake pi does not know ${c.type}` });
+    }
+  };
+  let buf = '';
+  process.stdin.on('data', d => { buf += d; for (let i; (i = buf.indexOf('\n')) >= 0;) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line) handle(JSON.parse(line)); } });
+  process.stdin.on('end', () => process.exit(0));
+}

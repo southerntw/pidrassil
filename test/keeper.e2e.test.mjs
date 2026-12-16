@@ -1,0 +1,138 @@
+// The whole keeper, started as a program, with a fake pi and a fake ssh on a temp HOME: nothing of yours is
+// touched, no model is called, and "the other machine" is this one.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sessionBuilder, tmp } from './helpers.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(HERE);
+const home = tmp(), proj = path.join(home, 'proj'), sessions = path.join(home, 'sessions');
+let keeper, base, token;
+
+const call = async (p, body, method = body ? 'POST' : 'GET') => {
+  const r = await fetch(base + p, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+  return { status: r.status, headers: r.headers, body: await (r.headers.get('content-type')?.includes('json') ? r.json() : r.text()) };
+};
+// read a chat's event stream until `until(event)` says stop
+async function events(p, until) {
+  const ac = new AbortController(), r = await fetch(base + p, { headers: { authorization: 'Bearer ' + token }, signal: ac.signal }), out = [], dec = new TextDecoder();
+  let buf = '';
+  try {
+    for await (const chunk of r.body) {
+      buf += dec.decode(chunk, { stream: true });
+      for (let i; (i = buf.indexOf('\n\n')) >= 0;) {
+        const f = buf.slice(0, i); buf = buf.slice(i + 2);
+        const type = f.match(/^event: (.*)$/m)?.[1]; if (!type) continue;
+        const e = { type, id: f.match(/^id: (.*)$/m)?.[1], data: JSON.parse(f.match(/^data: (.*)$/m)[1]) };
+        out.push(e);
+        if (until(e, out)) { ac.abort(); return out; }
+      }
+    }
+  } catch (e) { if (e.name !== 'AbortError') throw e; }
+  return out;
+}
+const freePort = () => new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const waitFor = async (fn, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 150)); } throw new Error('timed out waiting'); };
+
+before(async () => {
+  fs.mkdirSync(path.join(home, 'bin'), { recursive: true }); fs.mkdirSync(proj, { recursive: true });
+  fs.symlinkSync(path.join(HERE, 'bin/fake-pi.mjs'), path.join(home, 'bin/pi'));
+  fs.writeFileSync(path.join(proj, 'a.txt'), 'hello file'); fs.writeFileSync(path.join(proj, 'page.html'), '<html><head><title>x</title></head><body>hi</body></html>');
+  const b = sessionBuilder('seed-1', proj);
+  b.e('message', { message: { role: 'system', sections: { base: 'You are pi.' }, toolsAdded: [{ name: 'bash', description: 'Run a command' }] } });
+  b.user('seeded question'); b.say([{ type: 'text', text: 'seeded answer' }, { type: 'toolCall', id: 'call-1', name: 'bash', arguments: { command: 'ls' } }]); b.result('call-1', 'a.txt');
+  b.write(path.join(sessions, 'seed-1.jsonl'));
+  const port = await freePort(), env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(home, 'data'), PATH: `${path.join(home, 'bin')}:${process.env.PATH}`, PIDRASSIL_PORT: String(port),
+    PI_BIN: path.join(HERE, 'bin/fake-pi.mjs'), PIDRASSIL_SSH: path.join(HERE, 'bin/fake-ssh.mjs'), PI_CODING_AGENT_SESSION_DIR: sessions, PIDRASSIL_AUTO_TITLE: '0' };
+  for (const k of ['PIDRASSIL_TOKEN', 'PIDRASSIL_HOST', 'PIDRASSIL_SOCK', 'PI_REMOTE_CONFIG', 'PI_CODING_AGENT_DIR', 'PI_REMOTE_ANCHOR_DIR']) delete env[k];
+  keeper = spawn(process.execPath, [path.join(ROOT, 'keeper.mjs')], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const url = await new Promise((res, rej) => { let out = ''; keeper.stdout.on('data', c => { out += c; const m = out.match(/(http:\/\/\S+)\/\?token=(\S+)/); if (m) res(m); }); keeper.on('exit', c => rej(new Error('keeper exited ' + c))); });
+  base = url[1]; token = url[2];
+});
+after(() => {
+  keeper?.kill();
+  spawnSync('pkill', ['-f', path.join(home, '.cache/pidrassil/keeper.mjs')]); // the keeper it started "on the other machine"
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('the page and its script load without a token; the API does not', async () => {
+  const page = await fetch(base + '/'), js = await fetch(base + '/chat-status.js');
+  assert.match(await page.text(), /<script src="chat-status\.js"><\/script>/);
+  assert.match(js.headers.get('content-type'), /javascript/);
+  assert.match(await js.text(), /ChatStatus/);
+  assert.equal((await fetch(base + '/api/machines')).status, 401);
+  assert.equal((await fetch(base + '/keeper.mjs')).status, 404);
+});
+
+test('the chat list is built from pi\'s session files', async () => {
+  const { body } = await call('/api/tree');
+  assert.deepEqual(body.projects.map(p => [p.cwd, p.chats.map(c => [c.id, c.title, c.cost])]), [[proj, [['seed-1', 'seeded question', 0.01]]]]);
+  assert.deepEqual((await call('/api/machines')).body.machines.map(m => [m.key, m.base, m.treeUrl]), [['', '', '/api/tree']]);
+});
+
+test('a saved chat streams its history, and a resumed stream replays nothing', async () => {
+  const first = await events('/api/chats/seed-1/events', e => e.type === 'synced');
+  assert.deepEqual(first.filter(e => e.type === 'item').map(e => [e.data.id, e.data.k]), [['u1', 'user'], ['a2:0', 'say'], ['call-1', 'tool']]);
+  assert.equal(first.find(e => e.data.id === 'call-1').data.out, 'a.txt');
+  const again = await events(`/api/chats/seed-1/events?after=${first.at(-1).id}`, e => e.type === 'synced');
+  assert.deepEqual(again.at(-1).data, { replayed: 0, resumed: true });
+});
+
+test('harness, files and previews of a chat', async () => {
+  const h = (await call('/api/chats/seed-1/harness')).body;
+  assert.deepEqual([h.tools.map(t => t.name), h.sections, h.cwd], [['bash'], [{ name: 'base', len: 11 }], proj]);
+  assert.deepEqual((await call('/api/chats/seed-1/files')).body.files.sort(), ['a.txt', 'page.html']);
+  assert.equal((await call('/api/chats/seed-1/file?path=a.txt')).body.text, 'hello file');
+  assert.equal((await call('/api/chats/seed-1/file?path=../sessions/seed-1.jsonl')).status, 400);
+  const { base: pv } = (await call('/api/chats/seed-1/preview')).body, page = await fetch(base + pv + 'page.html');
+  assert.match(page.headers.get('content-security-policy'), /^sandbox/);
+  assert.match(await page.text(), /__pidrassil/);
+  assert.equal((await fetch(base + pv + '../a.txt')).status, 404);
+});
+
+test('a new chat runs a turn; afterwards the live items and the session file agree', async () => {
+  const { body: chat } = await call('/api/chats', { cwd: proj });
+  assert.ok(chat.id && chat.live);
+  const stream = events(`/api/chats/${chat.id}/events`, (e, all) => e.type === 'meta' && e.data.ended === 'done' && all.some(x => x.data.id === 'a2:0'));
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal((await call(`/api/chats/${chat.id}/prompt`, { message: 'hi' })).status, 200);
+  const seen = await stream, items = new Map();
+  for (const e of seen) { if (e.type === 'item') items.set(e.data.id, e.data); else if (e.type === 'delta') items.get(e.data.id).txt += e.data.d; }
+  assert.deepEqual([...items.values()].map(i => [i.id, i.txt]), [['u1', 'hi'], ['a2:0', 'You said: hi']]);
+  assert.deepEqual((await call(`/api/chats/${chat.id}/name`, { name: '  My   chat ' })).body, { name: 'My chat' });
+  assert.equal((await call(`/api/chats/${chat.id}/title`, {})).body.name, 'A Fake Title');
+  // the same chat as a keeper that only has the file would show it
+  const { Transcript } = await import('../lib/transcript.mjs'), { openSession } = await import('../lib/session-file.mjs');
+  const saved = new Transcript({ cwd: proj }).replay((await openSession(path.join(sessions, chat.id + '.jsonl'))).branch());
+  assert.deepEqual([...saved.items.values()].map(i => [i.id, i.txt]), [['u1', 'hi'], ['a2:0', 'You said: hi']]);
+  assert.equal(saved.set.name, 'A Fake Title');
+  const listed = (await call('/api/tree')).body.projects[0].chats.find(c => c.id === chat.id);
+  assert.deepEqual([listed.title, listed.status, listed.ended], ['A Fake Title', 'idle', 'done']);
+});
+
+test('deleting a chat moves it to the trash, and it can be put back', async () => {
+  const file = path.join(sessions, 'seed-1.jsonl');
+  assert.deepEqual((await call('/api/chats/seed-1/delete', {})).body, { id: 'seed-1' });
+  assert.equal(fs.existsSync(file), false);
+  assert.equal((await call('/api/chats/seed-1/harness')).status, 404);
+  assert.deepEqual((await call('/api/trash/restore', { id: 'seed-1' })).body, { id: 'seed-1', cwd: proj });
+  assert.equal(fs.existsSync(file), true);
+});
+
+test('"pi there": the keeper ships itself over ssh, starts, and is reached through a tunnel', async () => {
+  assert.equal((await call('/api/machines', { dest: 'bad dest', mode: 'agent' })).status, 400);
+  await call('/api/machines', { dest: 'far', mode: 'agent' });
+  const m = await waitFor(async () => { const x = (await call('/api/machines')).body.machines.find(m => m.key === 'far'); if (x.status === 'offline') throw new Error(x.err); return x.status === 'online' && x; });
+  assert.deepEqual(fs.readdirSync(path.join(home, '.cache/pidrassil/lib')).sort(), fs.readdirSync(path.join(ROOT, 'lib')).sort());
+  const far = await call(m.treeUrl);
+  assert.equal(far.status, 200);
+  assert.ok(far.body.projects[0].chats.some(c => c.id === 'seed-1'));
+  const hist = await events(`${m.base}/api/chats/seed-1/events`, e => e.type === 'synced');
+  assert.deepEqual(hist.filter(e => e.type === 'item').map(e => e.data.id), ['u1', 'a2:0', 'call-1']);
+  await call('/api/machines', { remove: 'far' });
+  assert.equal((await call(m.treeUrl)).status, 404);
+});
