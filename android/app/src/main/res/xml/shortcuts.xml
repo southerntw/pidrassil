@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- long-press the icon: Change keeper opens the setup screen -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="change_keeper"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/change_keeper">
+        <intent
+            android:action="dev.southerntw.pidrassil.CHANGE_KEEPER"
+            android:targetPackage="dev.southerntw.pidrassil"
+            android:targetClass="dev.southerntw.pidrassil.MainActivity" />
+    </shortcut>
+</shortcuts>

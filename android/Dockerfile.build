@@ -1,0 +1,7 @@
+# Builds the Android app on Linux without a JDK or Android SDK on the host: the SDK image, plus Gradle.
+FROM ghcr.io/cirruslabs/android-sdk:35
+ARG GRADLE=8.11.1
+RUN curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE}-bin.zip" -o /tmp/gradle.zip \
+ && unzip -q /tmp/gradle.zip -d /opt && rm /tmp/gradle.zip \
+ && ln -s "/opt/gradle-${GRADLE}/bin/gradle" /usr/local/bin/gradle \
+ && chmod -R a+rwX /opt/android-sdk-linux

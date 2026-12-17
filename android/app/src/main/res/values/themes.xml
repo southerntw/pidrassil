@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- light: the WebView tells the page prefers-color-scheme from this theme, so Match system follows the phone -->
+    <style name="Theme.Pidrassil" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/forest</item>
+    </style>
+</resources>

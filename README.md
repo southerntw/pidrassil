@@ -101,6 +101,12 @@ The skills and pi extensions I use with pidrassil, including remote-workspaces, 
 [desktop/](desktop/) has a Windows app that opens your keeper's page in its own window, with a tray icon and
 native notifications.
 
+## Android app
+
+[android/](android/) has an app for phones and tablets: the keeper's page laid out for the screen, and
+notifications when a chat needs you or finishes, even with the app in the background. The APK is attached to each
+GitHub release.
+
 ## Development
 
 ```bash

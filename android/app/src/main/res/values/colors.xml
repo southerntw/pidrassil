@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the page's background colour, so nothing flashes before it draws -->
+    <color name="bg">#F7F5EF</color>
+    <color name="forest">#2F6B3A</color>
+    <color name="ic_launcher_background">#E6DFCC</color>
+</resources>

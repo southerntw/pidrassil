@@ -1768,7 +1768,7 @@ function drawPrefs(keep) {
   const chk = (k, on = prefs[k], attr = 'pref') => `<input type="checkbox" data-${attr}="${k}"${on ? ' checked' : ''}>`;
   const row = (t, sub, ctl) => `<label class="pset"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</label>`;
   const grp = (t, rows) => `<div class="pgrp"><h5>${esc(t)}</h5>${rows.join('')}</div>`;
-  const perm = TAURI ? 'The desktop app sends its own, so this browser setting does nothing there.' : !canNotify() ? 'This browser only allows them over https or on localhost (tailscale serve gives you https).'
+  const perm = APP ? 'The pidrassil app sends its own, so this browser setting does nothing there.' : !canNotify() ? 'This browser only allows them over https or on localhost (tailscale serve gives you https).'
     : Notification.permission === 'denied' ? 'Blocked for this site in the browser; allow them in the site settings.' : Notification.permission === 'granted' ? 'For chats that finish or need you while this tab is in the background.' : 'The browser will ask for permission.';
   const k = kset.m, kd = kset.data;
   $('#prefs').innerHTML = `<div class="hbox" role="dialog" aria-label="Settings"><h4>Settings</h4>`
@@ -2101,7 +2101,8 @@ $('#panel').addEventListener('keydown', e => {
 
 /* ---------- notifications: in the background, for chats that finish or need you. The desktop app sends its own. ---------- */
 const TAURI = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
-const canNotify = () => !TAURI && 'Notification' in window && isSecureContext;
+const APP = TAURI || /\bpidrassil-android\b/.test(navigator.userAgent); // the desktop app, or the Android app (android/)
+const canNotify = () => !APP && 'Notification' in window && isSecureContext;
 function askNotify(auto) {
   if (!canNotify() || Notification.permission !== 'default' || (auto && (LS.get('askedNotify', 0) || !prefs.notify))) return;
   LS.set('askedNotify', 1);

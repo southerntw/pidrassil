@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">pidrassil</string>
+    <string name="change_keeper">Change keeper</string>
+    <string name="channel_needs_you">A chat needs you</string>
+    <string name="channel_finished">Chat finished</string>
+    <string name="channel_watching">Watching your keeper</string>
+    <string name="channel_problems">Problems</string>
+</resources>

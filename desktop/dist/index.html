@@ -62,8 +62,8 @@ code{font:11.5px var(--mono);background:var(--side);border:1px solid var(--line)
       <label><span>Access token</span><input id="tok" type="password" placeholder="paste the token" autocomplete="off" spellcheck="false"></label>
       <div class="row"><button class="go" id="go">Connect</button><button type="button" class="ghost" id="retry" hidden>Try again</button></div>
       <div class="err" id="err"></div>
-      <div class="help">On the machine that runs the keeper, print the full URL with<br>
-        <code>echo "http://$(hostname).&lt;tailnet&gt;.ts.net:4747/?token=$(cat ~/.config/pidrassil/token)"</code></div>
+      <div class="help">The keeper prints its URL with the token when it starts. The address is where you reach it
+        (a tailnet name, or your tunnel's), and on its machine the token is in <code>~/.config/pidrassil/token</code>.</div>
     </form>
   </div></div>
 </main>

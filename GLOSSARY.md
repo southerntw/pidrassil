@@ -102,6 +102,11 @@ A change in a **Chat status** worth telling you about: a chat that needs you, or
 notification is how an app shows news.
 _Avoid_: alert, event, update
 
+**Watcher**:
+The part of the Android app that waits on the **Keeper** for **News** while the app is in the background, and shows
+it as notifications. Android only lets it run with a quiet notification of its own.
+_Avoid_: daemon, poller, background service
+
 **Event stream**:
 The resumable feed of changes to one **Chat** that the page follows. A dropped link replays only what was missed.
 _Avoid_: socket, feed, subscription
