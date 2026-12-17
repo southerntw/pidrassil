@@ -16,4 +16,9 @@
     pidrassilApp.postMessage(JSON.stringify({ id, cmd, args: args || {} }));
   });
   window.__TAURI__ = { core: { invoke } };
+  // the app colours its system bars with the page's background, as the keeper's page tells it (public/theme.js)
+  addEventListener('DOMContentLoaded', () => {
+    const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [];
+    if (rgb.length >= 3 && window.pidrassilTheme) pidrassilTheme.postMessage('#' + rgb.slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join(''));
+  });
 })();

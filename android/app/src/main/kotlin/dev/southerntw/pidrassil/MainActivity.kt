@@ -4,7 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var web: WebView
+    private lateinit var frame: FrameLayout
     private lateinit var store: Store
     /** A chat to open once the keeper's page is up (a notification was tapped before it was). */
     private var pendingHash: String? = null
@@ -69,19 +70,19 @@ class MainActivity : ComponentActivity() {
         store = Store(this)
         Notifier.channels(this)
 
-        // draw under the system bars, and keep the page clear of them and of the keyboard
+        // draw under the system bars, which show the frame's colour: the page's background (paintBars)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).run {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-        }
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        // before Android 8 the navigation buttons are always white, so their bar stays dark
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 26) window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         web = WebView(this)
-        web.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
         // a WebView draws under its own padding, so the padding goes on a frame around it: the page then ends at the
         // bars and the keyboard, and shrinks when the keyboard opens
-        val frame = FrameLayout(this)
-        frame.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
+        frame = FrameLayout(this)
+        paintBars(ContextCompat.getColor(this, R.color.bg))
         frame.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
@@ -123,6 +124,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            // any page may say its background colour (public/theme.js, setup-shim.js); a colour is all this takes
+            WebViewCompat.addWebMessageListener(web, "pidrassilTheme", setOf("*")) { _, message, _, isMainFrame, _ ->
+                val c = message.data.orEmpty()
+                if (isMainFrame && Regex("^#[0-9a-fA-F]{6}$").matches(c)) paintBars(Color.parseColor(c))
+            }
             WebViewCompat.addWebMessageListener(web, "pidrassilApp", setOf(ASSETS)) { _, message, _, _, reply ->
                 val m = JSONObject(message.data ?: "{}")
                 command(m.optString("cmd"), m.optJSONObject("args") ?: JSONObject()) { value, error ->
@@ -161,6 +167,17 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         inFront = false
         super.onPause()
+    }
+
+    /** The page's background behind the system bars, with their icons dark on a light one and light on a dark one. */
+    private fun paintBars(color: Int) {
+        frame.setBackgroundColor(color)
+        web.setBackgroundColor(color)
+        val light = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) > 140
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light && Build.VERSION.SDK_INT >= 26
+        }
     }
 
     /** What an intent asks for: a chat (a tapped notification), the setup screen (the Change keeper shortcut), or the app. */

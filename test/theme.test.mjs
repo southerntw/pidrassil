@@ -21,6 +21,15 @@ test('a missing or unknown choice, as from an older saved pref, follows the syst
   assert.equal(Theme.resolve('sepia', false), 'light');
 });
 
+test('the Android app hears the background of each palette applied', () => {
+  const sent = [];
+  globalThis.pidrassilTheme = { postMessage: c => sent.push(c) };
+  Theme.apply('dark'); Theme.apply('light');
+  delete globalThis.pidrassilTheme;
+  assert.deepEqual(sent, [Theme.BG.dark, Theme.BG.light]);
+  assert.match(Theme.BG.dark, /^#[0-9a-f]{6}$/);
+});
+
 test('applying a choice tells those listening which palette is on screen', () => {
   const seen = [];
   Theme.onChange(t => seen.push(t));
