@@ -87,6 +87,12 @@ What arrived in a **Chat** since you last had it on screen on this device. The s
 the chat shows a line, "New since you last looked", above its first unread **Item**.
 _Avoid_: unseen, new messages
 
+**Reply details**:
+One small line below what pi did for a message of yours, for what you chose in the settings: when it finished, the
+tokens in and out, and what it cost. It adds up the whole **Run**, tool calls included, and shows once the run is
+over, so the lines of a **Branch** add up to what that branch cost.
+_Avoid_: stats, usage line, footer, metadata
+
 **Item**:
 One thing in a **Chat transcript**: a message of yours, a passage of pi's reply, a tool call, a note, or a question.
 _Avoid_: message, entry, event, row

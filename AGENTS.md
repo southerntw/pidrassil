@@ -33,6 +33,7 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - Where the line above what is new in a chat goes: `public/unread.js`.
 - Which pages get a File card, and which canvas tabs you closed stay hidden: `public/canvas-files.js`.
 - Which Cat a chat gets, what it does, and the line beside it: `public/cats.js`.
+- Where the Reply details of a Run go and what they add up: `public/reply-details.js`.
 - Which panes are on screen for the window's width, and what back does: `public/layout.js`; what a swipe does with
   them: `public/swipe.js`.
 - The Android app (the WebView, the Watcher, notifications): `android/`, built with `android/build-android.sh`, which

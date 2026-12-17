@@ -19,8 +19,8 @@ export function sessionBuilder(id = 'sess-1', cwd = '/work') {
       lines.push(entry); last = entry.id; return entry.id;
     },
     user: (text, parent) => b.e('message', { message: { role: 'user', content: [{ type: 'text', text }] } }, parent),
-    say: (content, extra = {}, parent) => b.e('message', { message: { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason: 'stop',
-      usage: { input: 10, output: 5, totalTokens: 15, cost: { total: 0.01 } }, content: typeof content === 'string' ? [{ type: 'text', text: content }] : content, ...extra } }, parent),
+    say: (content, extra = {}, parent) => b.e('message', { message: { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason: 'stop', timestamp: Date.UTC(2026, 0, 1, 0, 0, n + 1),
+      usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 20, totalTokens: 15, cost: { total: 0.01 } }, content: typeof content === 'string' ? [{ type: 'text', text: content }] : content, ...extra } }, parent),
     result: (toolCallId, text, extra = {}) => b.e('message', { message: { role: 'toolResult', toolCallId, content: [{ type: 'text', text }], ...extra } }),
     entries: () => lines.slice(1),
     text: () => lines.map(l => JSON.stringify(l)).join('\n') + '\n',
@@ -104,7 +104,7 @@ export function turn(userText, blocks, { stopReason = 'stop', errorMessage } = {
     } else out.push({ type: 'message_update', assistantMessageEvent: { type: 'toolcall_start', contentIndex: i, id: b.id, toolName: b.name } },
       { type: 'message_update', assistantMessageEvent: { type: 'toolcall_end', contentIndex: i, toolCall: b } });
   });
-  const message = { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason, errorMessage, usage: { input: 10, output: 5, totalTokens: 15, cost: { total: 0.01 } }, content };
+  const message = { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason, errorMessage, timestamp: Date.UTC(2026, 0, 1, 9, 30), usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 20, totalTokens: 15, cost: { total: 0.01 } }, content };
   out.push({ type: 'message_end', message });
   for (const b of blocks) if (typeof b !== 'string') {
     const res = { role: 'toolResult', toolCallId: b.id, content: [{ type: 'text', text: b.out || '' }] };

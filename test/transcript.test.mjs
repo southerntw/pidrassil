@@ -42,6 +42,12 @@ test('a live run and the session file it leaves behind give the same items with 
 
   assert.deepEqual([...live.keys()], [...saved.keys()]);
   assert.deepEqual([...live.values()].map(core), [...saved.values()].map(core));
+  // and each learns the same from its reply: when pi wrote it, and on the reply's first item only, what it used
+  const learnt = it => ({ id: it.id, tok: it.tok, at: it.at, use: it.use });
+  assert.deepEqual([...live.values()].map(learnt), [...saved.values()].map(learnt));
+  const use = { in: 130, out: 5, cache: 100, cost: 0.01 }, at = Date.UTC(2026, 0, 1, 9, 30);
+  assert.deepEqual(['a2:0', 'call-1', 'a2:2', 'a4:0'].map(id => learnt(live.get(id))),
+    [{ id: 'a2:0', tok: 15, at, use }, { id: 'call-1', tok: 15, at, use: undefined }, { id: 'a2:2', tok: 15, at, use: undefined }, { id: 'a4:0', tok: 15, at, use }]);
 });
 
 test('live continues the numbering of the history it was loaded from', () => {
@@ -85,6 +91,16 @@ test('a stopped reply leaves the same error note live and saved', () => {
   assert.deepEqual(core(live.get('a2:x')), core(items.get('a2:x')));
   assert.equal(items.get('a2:x').bad, true);
   assert.ok(t.apply({ type: 'message_end', message: x.message }).some(op => op.set?.lastStop === 'aborted'));
+  assert.equal(items.get('a2:x').use, undefined); // the text it did say carries what the reply used
+});
+
+test('a reply stopped before it said anything still counts: its error note carries what it used, live and saved', () => {
+  const x = turn('go', [], { stopReason: 'aborted' }), t = fresh(), live = new Map();
+  for (const r of x.events) collect(live, t.apply(r));
+  const b = sessionBuilder(); b.e('message', { message: x.user }); b.e('message', { message: x.message });
+  const { items } = fresh().replay(b.entries());
+  assert.deepEqual(live.get('a2:x'), items.get('a2:x'));
+  assert.deepEqual(items.get('a2:x').use, { in: 130, out: 5, cache: 100, cost: 0.01 });
 });
 
 test('notes and questions are live-only; everything from the file is durable', () => {

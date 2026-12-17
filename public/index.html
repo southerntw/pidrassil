@@ -211,6 +211,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .leaf{width:14px;height:14px;flex:none;color:var(--gold);animation:sway 1.6s ease-in-out infinite}
 @keyframes sway{50%{transform:rotate(18deg) translateY(-1px)}}
 .cat{width:30px;height:21px;flex:none;margin:-3px 0;image-rendering:pixelated}
+.rdet{font:11px var(--mono);color:var(--faint);margin-top:6px;user-select:none}.rdet.alone{align-self:flex-start;margin:-6px 0 0 2px}
 .standalone{align-self:flex-start;padding:4px 2px;font-size:13.5px}
 
 .composer{padding:0 28px 18px;flex:none}
@@ -593,6 +594,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="chime.js"></script>
 <script src="canvas-files.js"></script>
 <script src="cats.js"></script>
+<script src="reply-details.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1197,6 +1199,13 @@ function chatHTML() {
   const cards = window.CanvasFiles ? CanvasFiles.cards(items, {cwd: st.meta?.cwd, chatId: st.id, live}) : new Map();
   const cardHTML = c => `<button type="button" class="fcard" data-act="fcard" data-f="${esc(c.key)}" title="Show ${esc(c.label)} in the canvas"><span class="fi">${ICO.page}</span>`
     + `<span class="ft"><b>${esc(c.title || c.label.split('/').pop())}</b><span>${c.kind === 'monet' ? 'Canvas page' : /\.svg$/i.test(c.label) ? 'Drawing' : 'Page'} · ${c.made} · ${esc(c.label)}</span></span><span class="fgo">Show in canvas ›</span></button>`;
+  // Reply details, for what the settings ask for. A keeper started before reply-details.js existed does not serve it
+  const want = {time: prefs.replyTime, tokens: prefs.replyTokens, cost: prefs.replyCost};
+  const details = window.ReplyDetails && (want.time || want.tokens || want.cost) ? ReplyDetails.lines(items, {live}) : new Map();
+  const detailHTML = (id, alone) => {
+    const l = details.get(id), p = l ? ReplyDetails.parts(l, want, hhmm) : [];
+    return p.length ? `<div class="rdet${alone ? ' alone' : ''}" title="${esc([l.at ? new Date(l.at).toLocaleString() : '', ReplyDetails.title(l)].filter(Boolean).join(' · '))}">${esc(p.join(' · '))}</div>` : '';
+  };
   let out = '', i = 0, afterUser = true, nUser = 0;
   const kb = (k, n) => n < 9 ? `<kbd>${k}</kbd>` : '';
   const unreadLine = '<div class="unreadline">New since you last looked</div>';
@@ -1208,8 +1217,8 @@ function chatHTML() {
         const acts = `<div class="macts"><button type="button" data-act="fork" data-id="${esc(e.id)}" data-n="${nUser}" title="Start a new chat from here, with this message ready to edit">Fork from here</button><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div>`;
         out += (e.txt || !e.img ? `<div class="uwrap">${acts}<div class="m user">${userHTML(e)}</div></div>` : '') + (e.img ? `<div class="thumbs user">${shots(e, true)}</div>` : ''); afterUser = true; nUser++;
       }
-      else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div></div>`; afterUser = false; }
-      else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>`;
+      else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div>${detailHTML(e.id)}</div>`; afterUser = false; }
+      else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>` + detailHTML(e.id, true);
       else if (e.k === 'shell') out += shellHTML(e);
       else if (e.k === 'ask') out += `<div class="ask"><h4>${ICO.ask}${esc(e.title || 'The agent needs an answer')}</h4>${e.message ? `<div class="msgtxt">${esc(e.message)}</div>` : ''}` + (e.res ? `<div class="res">${esc(e.res)}</div>`
         : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes${kb('Y', 0)}</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No${kb('N', 0)}</button></div>`
@@ -1223,6 +1232,7 @@ function chatHTML() {
     const thumbs = open ? '' : g.map(x => shots(x, true)).join('');
     out += `<div class="grp${open ? ' open' : ''}${busy ? ' busy' : ''}"><div class="gh" data-act="grp" data-k="${esc(key)}">${ICO.chev}${busy ? whimHTML(doing(g.findLast(x => x.run) || g[g.length - 1])) : `<span class="gt">${esc(summary(g))}</span>`}</div>`
       + (open ? `<div class="grpbody">${g.map(line).join('')}</div>` : '') + (thumbs ? `<div class="thumbs">${thumbs}</div>` : '') + `</div>`;
+    out += g.map(x => detailHTML(x.id, true)).join('');
     const fc = g.flatMap(x => cards.get(x.id) || []);
     if (fc.length) out += `<div class="fcards">${fc.map(cardHTML).join('')}</div>`;
     i = j;
@@ -1841,7 +1851,7 @@ function fuzzy(q, s) {
 }
 
 /* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
-const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, summaries: false, theme: 'system', panel: 'last'};
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last'};
 const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
 prefs.sound = Chime.resolve(prefs.sound); // true or false, from before there was a choice
 const ZF = () => (prefs.zoom || 100) / 100;
@@ -1904,6 +1914,9 @@ function drawPrefs(keep) {
     ])
     + grp('Chat info', [
       row('Show what a chat cost', 'From the usage pi records for each reply: next to the context meter, and when you hover a chat in the list.', chk('cost')),
+      row('Time on each reply', 'When pi finished, in one line below all it did for your message.', chk('replyTime')),
+      row('Tokens on each reply', 'Tokens in and out for the whole reply, tool calls included. Hover for how much came from the cache.', chk('replyTokens')),
+      row('Cost of each reply', 'In dollars, for the whole reply, tool calls included.', chk('replyCost')),
       row('Chat summaries', 'One or two lines under the title, rewritten every few messages by the title model. Each one is a small model call.', chk('summaries')),
     ])
     + grp(`Keeper on ${k?.name || 'this machine'}`, kset.err ? [`<p class="pnote">${/not found/i.test(kset.err) ? 'This machine runs an older keeper without settings. Update it to change these.' : esc(kset.err)}</p>`] : !kd ? ['<p class="pnote">Loading…</p>'] : [
