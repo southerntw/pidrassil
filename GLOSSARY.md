@@ -138,3 +138,9 @@ _Avoid_: dark mode, skin, color scheme
 **Chime**:
 The short sound the page plays when the open chat finishes, picked in the settings (or none). Synthesized in the page, no audio files. A stopped run gets no chime.
 _Avoid_: beep, ding, notification sound (a notification is the system's, not the page's)
+
+**Cat**:
+The pixel cat beside the line that says pi is working in a **Chat** during a **Run**. There are ten, each with a coat and a
+personality that decides what it does (Soot naps, Domino fishes); a chat always gets the same one, picked from its id.
+Its lines ("Fishing for answers") take turns with the tree's ("Watering the roots").
+_Avoid_: kitty, mascot, spinner, loader
