@@ -122,7 +122,8 @@ _Avoid_: preview, artifact viewer
 **Layout**:
 Which of the sidebar, the **Chat transcript** and the panel (Harness, Canvas, Files, **Terminal**) are on screen, and
 how, for the window's width: three columns on a computer, the chat with the sidebar sliding over it on a tablet, one
-at a time on a phone, where the back button goes from a chat to the chat list.
+at a time on a phone, where the back button goes from a chat to the chat list. On a touch screen a sideways swipe
+shows and hides the sidebar and the panel, as their buttons do.
 _Avoid_: responsive mode, view
 
 **Theme**:

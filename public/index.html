@@ -78,7 +78,7 @@ b,h1,h2,h3,h4,h5,h6,th{font-weight:600}
 #app[data-side=off]>.side,#app[data-panel=off]>.rp{display:none}
 #app[data-panel=full]>.rp{position:fixed;inset:0;z-index:60;border-left:0}
 #app[data-side=over]>.side{position:fixed;left:0;top:0;bottom:0;width:min(320px,86vw);z-index:70;box-shadow:var(--sh2)}
-#app[data-side=full]>.side{position:fixed;inset:0;z-index:70;border-right:0}
+#app[data-side=full]>.side{position:fixed;inset:0;z-index:70;border-right:0;box-shadow:var(--sh2)}
 #app[data-panel=over]>.rp{position:fixed;right:0;top:0;bottom:0;width:min(560px,92vw);z-index:65;box-shadow:var(--sh2)}
 #app:not([data-form=wide]) .rz{display:none}
 #scrim{display:none;position:fixed;inset:0;z-index:64;background:var(--scrim)}
@@ -570,6 +570,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="chat-status.js"></script>
 <script src="pending.js"></script>
 <script src="layout.js"></script>
+<script src="swipe.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -868,6 +869,69 @@ window.pidrassilBack = () => {
   if (cpop.open) { closeCpop(); return true; }
   return relayout(Layout.back(vw(), ui, !!st.id));
 };
+
+/* ---------- swipes on a touch screen: show and hide panes as the buttons do (public/swipe.js). The pane coming in or
+   going out follows the finger; let go, it goes the rest of the way or springs back ---------- */
+const sw = {on: false};
+function scrollsSideways(el, x) {
+  // the Harness lanes are dragged across to look back; their labels, left of the lanes, are not
+  const lanes = el.closest?.('#hxlanes');
+  if (lanes && hx.geom && (x - lanes.getBoundingClientRect().left) / ZF() >= hx.geom.x0) return true;
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.matches?.('textarea,input,select,.xterm,iframe')) return true;
+    const o = getComputedStyle(el).overflowX;
+    if ((o === 'auto' || o === 'scroll') && el.scrollWidth > el.clientWidth + 1) return true;
+  }
+  return false;
+}
+// the pane's transform for a finger dx px along: how far it is still out of view, on its own side
+function swipeAt(dx) {
+  const {pane, opening} = sw.go, w = sw.el.offsetWidth, along = Math.max(0, dx * (sw.dir === 'right' ? 1 : -1));
+  const out = opening ? Math.max(0, w - along) : Math.min(w, along);
+  return `translateX(${(pane === 'side' ? -1 : 1) * out}px)`;
+}
+$('#app').addEventListener('touchstart', e => {
+  sw.on = e.touches.length === 1 && lay.form !== 'wide' && !locked;
+  if (!sw.on) return;
+  const t = e.touches[0];
+  Object.assign(sw, {dir: null, go: null, x0: t.clientX, y0: t.clientY, side: scrollsSideways(e.target, t.clientX), pts: [[t.clientX, e.timeStamp]]});
+}, {passive: true});
+$('#app').addEventListener('touchmove', e => {
+  if (!sw.on) return;
+  const t = e.touches[0], z = ZF(), dx = (t.clientX - sw.x0) / z;
+  sw.pts.push([t.clientX, e.timeStamp]); if (sw.pts.length > 5) sw.pts.shift();
+  if (!sw.dir) {
+    const dir = Swipe.starts({x: sw.x0 / z, width: vw(), dx, dy: (t.clientY - sw.y0) / z, scrollsSideways: sw.side});
+    if (dir === null) return;
+    const go = dir && Swipe.next(vw(), ui, !!st.id, dir);
+    if (!go) { sw.on = false; return; }
+    Object.assign(sw, {dir, go, was: {...ui}});
+    if (go.opening) relayout(go.state); // on screen now, but moved out of view by the transform below
+    sw.el = $(go.pane === 'side' ? '#app>.side' : '#app>.rp');
+    sw.el.style.transition = 'none';
+  }
+  if (e.cancelable) e.preventDefault();
+  sw.el.style.transform = swipeAt(dx);
+}, {passive: false});
+function swipeEnd(e) {
+  if (!sw.on) return;
+  sw.on = false;
+  if (!sw.dir) return;
+  const z = ZF(), [x1, t1] = sw.pts[0], [xn, tn] = sw.pts.at(-1), {el, go, was} = sw;
+  const done = e.type === 'touchend' && Swipe.commits({dir: sw.dir, dx: (xn - sw.x0) / z, vx: (xn - x1) / z / Math.max(1, tn - t1), width: vw()});
+  const gone = `translateX(${(go.pane === 'side' ? -1 : 1) * el.offsetWidth}px)`;
+  el.style.transition = 'transform .18s ease-out';
+  el.style.transform = go.opening === done ? 'translateX(0)' : gone;
+  let left = false;
+  const settle = () => {
+    if (left) return; left = true;
+    el.style.transition = el.style.transform = '';
+    if (go.opening && !done) relayout(was); else if (!go.opening && done) relayout(go.state);
+  };
+  el.addEventListener('transitionend', settle, {once: true}); setTimeout(settle, 260);
+}
+$('#app').addEventListener('touchend', swipeEnd);
+$('#app').addEventListener('touchcancel', swipeEnd);
 document.addEventListener('pointerdown', e => {
   const h = e.target.closest('.rz'); if (!h || e.button !== 0) return;
   e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('resizing');
