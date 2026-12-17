@@ -1,0 +1,233 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not in PAGES, the keeper never serves it. Double-click to open.
+  Question: what if the working indicator (the kitty in public/index.html) were one of ten cats,
+  each with its own coat and personality, and the personality decides what it does while pi works?
+  Same constraints as the real one: a 20×14 pixel sprite sheet, shown at 30×21 next to the whimsy line.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · working cats</title>
+<style>
+:root{--bg:#f7f5ef;--surface:#fffdf8;--line:rgba(34,38,31,.09);--line2:rgba(34,38,31,.16);--ink:#22261f;--dim:#7a786e;--gold:#e0a72e;--forest:#2f6b3a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+.dark{--bg:#141813;--surface:#1b201a;--line:rgba(230,228,218,.08);--line2:rgba(230,228,218,.15);--ink:#e4e2d8;--dim:#9a988c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);transition:background .2s}
+header{padding:22px 28px 6px;max-width:1180px;margin:0 auto}
+h1{font-size:18px;margin:0 0 4px}
+.proto{display:inline-block;font:11px var(--mono);background:#d9483b;color:#fff;padding:2px 7px;border-radius:999px;margin-right:8px;vertical-align:2px}
+.sub{color:var(--dim);max-width:760px;margin:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.bar button{font:12px var(--mono);padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer}
+.bar button.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:16px 28px 40px;max-width:1180px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--line2);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.stage{height:118px;display:grid;place-items:center;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px;border-bottom:1px solid var(--line)}
+.spr{display:inline-block;flex:none;image-rendering:pixelated;background-repeat:no-repeat}
+.info{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.name{display:flex;align-items:center;gap:8px;font-weight:600}
+.sw{display:flex;gap:2px}.sw i{width:11px;height:11px;border-radius:3px;border:1px solid var(--line2)}
+.mood{font:11px var(--mono);color:var(--dim);margin-left:auto}
+.does{color:var(--dim);font-size:12.5px;margin:0}
+.live{display:flex;align-items:center;gap:8px;font-weight:500;border-top:1px dashed var(--line2);padding-top:8px;margin-top:auto;min-height:30px}
+.live .t{background:linear-gradient(90deg,var(--gold) 30%,#f3d58d 50%,var(--gold) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.8s linear infinite;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes shim{to{background-position:-200% 0}}
+.strip{display:none;padding:0 12px 12px;overflow-x:auto}
+.strips .strip{display:block}
+.strip .spr{border:1px solid var(--line)}
+.fr{font:10.5px var(--mono);color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="proto">PROTOTYPE</span>Ten working cats</h1>
+  <p class="sub">Each cat has a coat and a personality; the personality picks what it does while pi works. Every sprite is a
+    20×14 sheet like today's kitty. The big one is ×6, the line under it is the real size next to the whimsy text.</p>
+  <div class="bar">
+    <button id="theme">dark</button>
+    <button id="pause">pause</button>
+    <button id="strips">show frames</button>
+  </div>
+</header>
+<div class="grid" id="grid"></div>
+
+<script>
+const FW = 20, FH = 14, O = '#1b1512';
+// colours props use, shared by every cat
+const PROP = {K: O, W: '#fbf7ee', S: '#8b95a1', s: '#c9d0d8', L: '#9fd4ff', l: '#5aa8e6', G: '#e0a72e', g: '#ffd56b', R: '#d9483b', r: '#f07a6a',
+  P: '#f2a3c0', p: '#e0789f', N: '#8a5220', n: '#c08040', B: '#4f7fae', b: '#8fc1e8', Y: '#e8b04a', F: '#7fa7bb', V: '#b9a7e0', w: '#cdb98a'};
+
+/* ---------- poses: all face right. a coat, b stripes/patches, c chest/muzzle, e eye, h head and ears, t tail, z a closed eye ---------- */
+const SIT = ['.......h..h', '.......hhhh', '.......hheh', '......aaaac', '.....aaac..', '....abacc..', '...aabacc..', '...abaacc..', 't..aaaacc..', '.ttaaaaca..'];
+const SIT_T = ['.......h..h', '.......hhhh', '.......hheh', '......aaaac', '.....aaac..', '....abacc..', 't..aabacc..', 't..abaacc..', '.t.aaaacc..', '..taaaaca..'];
+const BAT = ['.......h..h..', '.......hhhh..', '.......hheh.c', '......aaaac.c', '.....aaac..c.', '....abaccc...', '...aabaca....', '...abaaca....', 't..aaaaca....', '.ttaaaaca....'];
+const REACH = ['.......h..h..', '.......hhhh..', '.......hheh..', '......aaaac..', '.....aaac....', '....abacccc..', '...aabaca....', '...abaaca....', 't..aaaaca....', '.ttaaaaca....'];
+const REACH2 = ['.......h..h..', '.......hhhh..', '.......hheh..', '......aaaac..', '.....aaac....', '....abaca....', '...aabacccc..', '...abaaca....', 't..aaaaca....', '.ttaaaaca....'];
+const KNEAD_A = ['.......h..h', '.......hhhh', '.......hheh', '......aaaac', '.....aaac..', '....abacc..', '...aabacc..', '...abaacc..', 't..aaaacc..', '.ttaaaacc..'];
+const KNEAD_B = ['.......h..h', '.......hhhh', '.......hheh', '......aaaac', '.....aaac..', '....abacc..', '...aabacc..', '...abaaccc.', 't..aaaac.c.', '.ttaaaac...'];
+const HUNCH = ['.....aa.h..h', '....abaahhhh', '...aabaahheh', '..aabaaaaaac', 't.abaaaacc..', 't.aaaaaacc..', '.taaaaaaca..'];
+const HUNCH_DN = ['.....aa.....', '....abaa....', '...aabaah..h', '..aabaaahhhh', 't.abaaaahheh', 't.aaaaaaaaac', '.taaaaaacc..'];
+const CROUCH = ['............', '.........h.h', '.........hhh', 't.......hheh', '.t.aaaaaaaac', '..aabaabaac.', '.aaaaaaacc..'];
+const CROUCH_W = ['............', '.........h.h', '.........hhh', '.t......hheh', 't..aaaaaaaac', '.aaabaabaac.', '.aaaaaaacc..'];
+const POUNCE = ['..........h.h', '..........hhh', '.........hheh', 't.....aaaaac.', '.t.aaabaacc.c', '..aabaabaa..c', '.aaa.....cc..'];
+const SLEEP = ['........h.h.', '........hhhh', '..aaaaaahhzh', '.abaabaaaaac', 'tababaaaaccc', 'ttaaaaaaaaa.'];
+const SLEEP_UP = ['........h.h.', '...aaa..hhhh', '..aaaaaahhzh', '.abaabaaaaac', 'tababaaaaccc', 'ttaaaaaaaaa.'];
+const SLEEP_EAR = ['........h..h', '...aaa..hhhh', '..aaaaaahhzh', '.abaabaaaaac', 'tababaaaaccc', 'ttaaaaaaaaa.'];
+
+const swap = (rows, from, to) => rows.map(r => r.split(from).join(to));
+const blink = rows => swap(rows, 'e', 'h');
+const eyeUp = rows => rows.map((r, i) => i === 1 && rows[2].includes('e') ? r.slice(0, 9) + 'e' + r.slice(10) : r.replace('e', 'h'));
+const eyeBack = rows => rows.map(r => r.includes('e') ? r.replace('he', 'eh') : r);
+
+/* ---------- props ---------- */
+const LEAF = ['.gg', 'gGg', 'gg.'];
+const LAPTOP = ['SSSSSS', 'SLLLLS', 'SLLLLS', 'SSSSSS', '.ssssss'];
+const MUG = ['RRR.', 'RRRR', 'RRR.'], MUG_TIP = ['.RR.', 'RRRR', 'RRR.'], MUG_DOWN = ['.R.', 'RRR', 'RRR', 'RRR'];
+const BOOK = ['WWW.WWW', 'WWWNWWW', 'NNNNNNN'];
+const BOWL = ['YnYnY', 'NNNNN', '.NNN.'], BOWL_HALF = ['..nY.', 'NNNNN', '.NNN.'];
+const YARN = ['RRR', 'RrR', 'RRR'];
+const BLANKET = ['PpPpPpPpPpPpPpPp'];
+const FISH = ['.F.F', 'FFF.', '.F.F'];
+
+// a frame is a list of ops: ['s', rows, x, y] stamps a shape with a 1px outline; ['p', colour, x, y, w, h] is raw pixels
+const ground = (rows, x = 0) => ['s', rows, x, FH - rows.length - 2];
+const px = (c, x, y, w = 1, h = 1) => ['p', c, x, y, w, h];
+const zz = (x, y, c = PROP.V) => [px(c, x, y, 4), px(c, x + 2, y + 1), px(c, x + 1, y + 2), px(c, x, y + 3, 4)]; // a 4×4 z
+
+const CATS = [
+  {name: 'Mochi', coat: 'ginger tabby', mood: 'playful', ms: 137, does: 'Bats at the golden leaf on a thread. Today\'s cat.',
+    pal: {a: '#e3974a', b: '#a8642a', c: '#f8e2b8'},
+    lines: ['Watering the roots', 'Asking the Norns', 'Counting rings'],
+    frames: [[SIT, 0, 4], [SIT, 0, 5], [BAT, 0, 5], [BAT, 1, 3], [SIT, 1, 3], [SIT_T, 0, 4], [SIT_T, 0, 5], [SIT, 0, 4]].map(([pose, dx, dy]) =>
+      [px(PROP.w, 15 + dx, 0, 1, dy), ['s', LEAF, 13 + dx, dy], ground(pose)])},
+
+  {name: 'Soot', coat: 'black', mood: 'sleepy', ms: 320, does: 'Naps in a loaf. Breathes, flicks an ear, lets the Zs drift up.',
+    pal: {a: '#3e3a44', b: '#2a272e', c: '#5d5764', z: '#77707f'},
+    lines: ['Sleeping on it', 'Dreaming in branches', 'Resting the roots'],
+    frames: [[SLEEP, []], [SLEEP_UP, zz(14, 6)], [SLEEP_UP, zz(15, 3)], [SLEEP, zz(15, 0)], [SLEEP, []], [SLEEP_UP, zz(14, 6)], [SLEEP_EAR, zz(15, 3)], [SLEEP, zz(15, 0)]]
+      .map(([pose, z]) => [ground(pose, 1), ...z])},
+
+  {name: 'Biscuit', coat: 'cream', mood: 'cozy', ms: 180, does: 'Kneads a pink blanket, eyes half shut, purring.',
+    pal: {a: '#f1d7a6', b: '#d6ae72', c: '#fff3dc'},
+    lines: ['Making biscuits', 'Purring at the problem', 'Getting comfy'],
+    frames: [[KNEAD_A, 0], [KNEAD_B, 1], [blink(KNEAD_A), 0], [KNEAD_B, 1], [KNEAD_A, 0], [blink(KNEAD_B), 1]].map(([pose, purr]) =>
+      [['p', PROP.P, 0, 13, 20, 1], ground(pose), ...(purr ? [px(PROP.g, 14, 2), px(PROP.g, 15, 1), px(PROP.g, 16, 2)] : [px(PROP.g, 15, 3), px(PROP.g, 16, 2)])])},
+
+  {name: 'Pixel', coat: 'grey tabby', mood: 'focused', ms: 110, does: 'Types on a tiny laptop. Code scrolls on the screen.',
+    pal: {a: '#9aa0a6', b: '#5f656b', c: '#e4e6e8'},
+    lines: ['Pushing to main', 'Reading the stack trace', 'Typing with both paws'],
+    frames: [0, 1, 2, 3, 4, 5].map(i => [ground(i % 2 ? REACH2 : REACH), ['s', LAPTOP, 12, 5],
+      px(PROP.l, 14, 7 + (i % 2), 1 + (i % 3)), px(PROP.l, 14, 8 - (i % 2), 3 - (i % 3)), ...(i === 5 ? [px(PROP.g, 16, 7)] : [])])},
+
+  {name: 'Marble', coat: 'calico', mood: 'chaotic', ms: 170, does: 'Stares at you, pushes the mug off the ledge, looks innocent.',
+    pal: {a: '#f4efe6', b: '#3a3330', c: '#ffffff', h: '#e08a3a', t: '#3a3330'},
+    lines: ['Knocking things over', 'Testing gravity', 'Making a mess, carefully'],
+    frames: [[SIT, MUG, 0], [SIT, MUG, 0], [eyeBack(SIT), MUG, 0], [REACH2, MUG, 0], [REACH2, MUG_TIP, 0], [SIT, MUG_DOWN, 1], [blink(SIT), MUG_DOWN, 1], [SIT_T, MUG_DOWN, 1]].map(([pose, mug, spilt]) =>
+      [ground(pose), ['s', mug, mug === MUG_DOWN ? 14 : 12, FH - mug.length - 2], ...(spilt ? [px(PROP.b, 17, 13, 3)] : [])])},
+
+  {name: 'Ghost', coat: 'white', mood: 'curious', ms: 150, does: 'Follows a butterfly with its eyes, swipes when it comes close.',
+    pal: {a: '#f3f1ec', b: '#d6d2ca', c: '#ffffff', e: '#4f8fd6'},
+    lines: ['Chasing an idea', 'Following a hunch', 'Watching closely'],
+    frames: [[SIT, 17, 3], [SIT, 15, 2], [eyeUp(SIT), 13, 0], [eyeUp(SIT_T), 15, 1], [SIT_T, 17, 4], [SIT, 14, 5], [BAT, 13, 1], [eyeUp(SIT), 16, 0]].map(([pose, bx, by], i) =>
+      [ground(pose), px(i % 2 ? PROP.p : PROP.P, bx - 1, by, 1, 1), px(i % 2 ? PROP.p : PROP.P, bx + 1, by, 1, 1), px(O, bx, by, 1, 2), ...(i % 2 ? [] : [px(PROP.P, bx - 1, by + 1), px(PROP.P, bx + 1, by + 1)])])},
+
+  {name: 'Smokey', coat: 'blue-grey', mood: 'studious', ms: 200, does: 'Reads a book, head bent over the pages, turns one now and then.',
+    pal: {a: '#7f8fa6', b: '#5d6b80', c: '#aab6c6', e: '#7dc36b'},
+    lines: ['Reading the docs', 'Consulting Mímir', 'Looking it up'],
+    frames: [[HUNCH, null], [HUNCH, null], [blink(HUNCH), null], [HUNCH, [13, 9, 2]], [HUNCH, [15, 8, 1]], [HUNCH, [16, 9, 2]], [HUNCH, null], [blink(HUNCH), null]].map(([pose, page]) =>
+      [ground(pose), ['s', BOOK, 12, FH - 5], ...(page ? [px(PROP.W, page[0], page[1], page[2], 1)] : [])])},
+
+  {name: 'Domino', coat: 'tuxedo', mood: 'patient', ms: 240, does: 'Fishes off the edge. The bobber bobs; sometimes a fish jumps.',
+    pal: {a: '#34343a', b: '#26262b', c: '#f5f5f0', e: '#e8c547'},
+    lines: ['Fishing for answers', 'Waiting for a bite', 'Casting a line'],
+    frames: [[0, 0], [1, 0], [0, 0], [1, 0], [0, 1], [1, 2], [0, 0], [1, 0]].map(([bob, fish]) => [
+      ['p', PROP.B, 12, 12, 8, 2], px(PROP.b, 13 + bob * 3, 12, 2), ground(BAT),
+      px(PROP.N, 13, 2), px(PROP.N, 14, 1), px(PROP.N, 15, 1), px(PROP.N, 16, 0), px(PROP.N, 17, 0),
+      px(PROP.s, 18, 0, 1, 9 + bob), px(PROP.R, 18, 9 + bob), px(PROP.W, 18, 10 + bob),
+      ...(fish === 1 ? [['s', FISH, 13, 8]] : fish === 2 ? [px(PROP.b, 14, 11), px(PROP.b, 16, 11)] : [])])},
+
+  {name: 'Pumpkin', coat: 'orange', mood: 'hungry', ms: 160, does: 'Eats from the bowl, looks up chewing, goes back for more.',
+    pal: {a: '#f08a2c', b: '#c46518', c: '#ffd9a8'},
+    lines: ['Chewing on it', 'Snacking on tokens', 'Having seconds'],
+    frames: [[HUNCH, BOWL], [HUNCH_DN, BOWL], [HUNCH_DN, BOWL_HALF], [HUNCH, BOWL_HALF], [blink(HUNCH), BOWL_HALF], [HUNCH_DN, BOWL_HALF], [HUNCH_DN, BOWL], [HUNCH, BOWL]].map(([pose, bowl], i) =>
+      [ground(pose), ['s', bowl, 13, FH - 5], ...(i === 3 ? [px(PROP.Y, 12, 6), px(PROP.n, 13, 5)] : [])])},
+
+  {name: 'Mei', coat: 'siamese', mood: 'hunter', ms: 130, does: 'Crouches, wiggles, pounces on the yarn and sends it rolling.',
+    pal: {a: '#efe3cc', b: '#d9c6a3', c: '#fbf5ea', h: '#5a3d30', t: '#5a3d30', e: '#5aa0e0'},
+    lines: ['Hunting the bug', 'Stalking the edge case', 'Pouncing'],
+    frames: [[SIT, 15], [CROUCH, 15], [CROUCH_W, 15], [CROUCH, 15], [CROUCH_W, 15], [POUNCE, 15], [SIT, 17], [SIT_T, 17], [SIT, 16]].map(([pose, yx], i) =>
+      [ground(pose, i === 5 ? 2 : 0), ['s', YARN, yx, FH - 5], ...(yx > 15 ? [px(PROP.R, 12, 13, yx - 12)] : [])])},
+];
+
+/* ---------- draw each cat's sprite sheet ---------- */
+function sheetOf(cat) {
+  const pal = {e: O, z: O, ...cat.pal, ...PROP};
+  pal.h = cat.pal.h || cat.pal.a; pal.t = cat.pal.t || cat.pal.a;
+  for (const k of 'abc') pal[k] = cat.pal[k];
+  if (cat.pal.e) pal.e = cat.pal.e;
+  if (cat.pal.z) pal.z = cat.pal.z; else pal.z = O;
+  const cv = Object.assign(document.createElement('canvas'), {width: FW * cat.frames.length, height: FH}), x = cv.getContext('2d');
+  const stamp = (rows, ox, oy) => {
+    const g = (yy, xx) => pal[rows[yy - 1]?.[xx - 1]];
+    const w = Math.max(...rows.map(r => r.length)) + 2;
+    for (let yy = 0; yy < rows.length + 2; yy++) for (let xx = 0; xx < w; xx++) {
+      const col = g(yy, xx) || ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g(yy + dy, xx + dx)) ? O : null);
+      if (col) { x.fillStyle = col; x.fillRect(ox + xx, oy + yy, 1, 1); }
+    }
+  };
+  x.save();
+  cat.frames.forEach((ops, i) => {
+    x.save(); x.beginPath(); x.rect(i * FW, 0, FW, FH); x.clip();
+    for (const op of ops) {
+      if (op[0] === 's') { const [, rows, ox, oy] = op; stamp(rows, i * FW + ox, oy); }
+      else { const [, c, px0, py, w, h] = op; x.fillStyle = c; x.fillRect(i * FW + px0, py, w, h); }
+    }
+    x.restore();
+  });
+  return cv;
+}
+
+const grid = document.getElementById('grid');
+CATS.forEach((cat, k) => {
+  // each sprite is a 20×14 canvas scaled up by CSS: one frame drawn at a time, no big scaled background image
+  // (the phone WebView dropped tiles of those and the cats blinked)
+  const n = cat.frames.length, dur = n * cat.ms; cat.sheet = sheetOf(cat);
+  const spr = (scale, anim = true, extra = '') => `<canvas class="spr" data-k="${k}"${anim ? ' data-anim' : ''} width="${FW * (anim ? 1 : n)}" height="${FH}" style="${extra}width:${FW * (anim ? 1 : n) * scale}px;height:${FH * scale}px"></canvas>`;
+  const swatch = ['a', 'b', 'c', 'h'].map(c => cat.pal[c]).filter((c, i, a) => c && a.indexOf(c) === i).map(c => `<i style="background:${c}"></i>`).join('');
+  grid.insertAdjacentHTML('beforeend', `<div class="card">
+    <div class="stage">${spr(6)}</div>
+    <div class="info">
+      <div class="name">${cat.name}<span class="sw">${swatch}</span><span class="mood">${cat.mood} · ${cat.coat}</span></div>
+      <p class="does">${cat.does}</p>
+      <p class="fr">${n} frames · ${cat.ms} ms each · ${(dur / 1000).toFixed(2)} s loop</p>
+      <div class="live">${spr(1.5, true, 'margin:-3px 0;')}<span class="t" data-k="${k}">${cat.lines[0]}…</span></div>
+    </div>
+    <div class="strip">${spr(3, false)}</div>
+  </div>`);
+});
+document.querySelectorAll('canvas.spr:not([data-anim])').forEach(c => c.getContext('2d').drawImage(CATS[c.dataset.k].sheet, 0, 0));
+const live = [...document.querySelectorAll('canvas.spr[data-anim]')].map(c => ({c, x: c.getContext('2d'), cat: CATS[c.dataset.k], f: -1}));
+let paused = false, t0 = performance.now(), pausedAt = 0;
+(function draw(now) {
+  if (!paused) for (const s of live) {
+    const f = Math.floor((now - t0) / s.cat.ms) % s.cat.frames.length;
+    if (f !== s.f) { s.f = f; s.x.clearRect(0, 0, FW, FH); s.x.drawImage(s.cat.sheet, f * FW, 0, FW, FH, 0, 0, FW, FH); }
+  }
+  requestAnimationFrame(draw);
+})(t0);
+
+// rotate each cat's own whimsy lines, the way whim() steps through WHIMSY
+let tick = 0;
+setInterval(() => { tick++; document.querySelectorAll('.t[data-k]').forEach(el => { const l = CATS[el.dataset.k].lines; el.textContent = l[tick % l.length] + '…'; }); }, 2600);
+
+const tog = (id, cls, on, off) => { const b = document.getElementById(id); b.onclick = () => { const v = document.documentElement.classList.toggle(cls); b.classList.toggle('on', v); b.textContent = v ? on : off; }; };
+tog('theme', 'dark', 'light', 'dark'); tog('pause', 'paused', 'play', 'pause');
+document.getElementById('pause').addEventListener('click', () => { const now = performance.now(); if ((paused = !paused)) pausedAt = now; else t0 += now - pausedAt; }); tog('strips', 'strips', 'hide frames', 'show frames');
+if (matchMedia('(prefers-color-scheme: dark)').matches || location.hash.includes('dark')) document.getElementById('theme').click();
+if (location.hash.includes('frames')) document.getElementById('strips').click();
+</script>
+</body>
+</html>
