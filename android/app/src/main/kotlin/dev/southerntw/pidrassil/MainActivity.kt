@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,12 +78,17 @@ class MainActivity : ComponentActivity() {
         }
         web = WebView(this)
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+        // a WebView draws under its own padding, so the padding goes on a frame around it: the page then ends at the
+        // bars and the keyboard, and shrinks when the keyboard opens
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
+        frame.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
-        setContentView(web)
+        setContentView(frame)
 
         web.settings.apply {
             javaScriptEnabled = true
