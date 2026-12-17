@@ -465,6 +465,24 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 .cvmd{flex:1;min-height:0;overflow:auto;padding:18px 22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--sh)}
 .cvimg{flex:1;min-height:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--sh);overflow:auto;padding:12px}
 .cvimg img{max-width:100%;max-height:100%}
+
+/* About: triple-click the name, or the command palette */
+#about{position:fixed;inset:0;z-index:99;background:var(--scrim);display:grid;place-items:center}#about[hidden]{display:none}
+.abox{width:min(520px,92vw);background:var(--surface);border-radius:16px;box-shadow:var(--sh2);overflow:hidden}
+.abox a{color:inherit;text-decoration:none}
+.abox .hero{background:var(--login-art);padding:34px 28px 26px;display:flex;align-items:flex-end;gap:18px;border-bottom:1px solid var(--line)}
+.abox .hero .mark{width:96px;height:96px;border-radius:22px;padding:6px;box-shadow:var(--sh)}
+.abox h3{margin:0;font:600 34px var(--serif);letter-spacing:-.02em}
+.abox .hero small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.abox .by{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.abox .by img{width:40px;height:40px;border-radius:50%;background:var(--side)}
+.abox .by b{display:block;font-weight:600}.abox .by small{color:var(--dim);font-size:12.5px}
+.abox ul{list-style:none;margin:0;padding:8px}
+.abox li a{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:10px}
+.abox li a:hover,.abox .by:hover{background:var(--side)}
+.abox li .t{flex:1}.abox li .t small{display:block;color:var(--faint);font:11.5px var(--mono)}
+.abox li .arr{color:var(--faint)}
+.abox .foot{padding:10px 24px 16px;color:var(--faint);font-size:12px;display:flex;justify-content:space-between}
 </style>
 </head>
 <body>
@@ -491,7 +509,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 </div>
 <div id="toast"></div><div id="lb"></div>
 <div id="pal" hidden><div class="pbox"><input id="pq" autocomplete="off" spellcheck="false"><div id="plist" class="scroll"></div><div class="pfoot" id="pfoot"></div></div></div>
-<div id="help" hidden></div><div id="prefs" hidden></div><div id="cyc" hidden></div>
+<div id="help" hidden></div><div id="prefs" hidden></div><div id="about" hidden></div><div id="cyc" hidden></div>
 <div id="dlg"><form><h4>Add a machine</h4>
   <p class="dim">Any machine you can <span class="mono">ssh</span> into from this one, such as <span class="mono">xcamp@aicenter</span>.</p>
   <input id="dest" placeholder="devbox, or user@devbox" autocomplete="off" spellcheck="false">
@@ -525,6 +543,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const dur = ms => ms == null ? '' : ms < 1000 ? Math.round(ms) + 'ms' : (ms / 1000).toFixed(1) + 's';
 const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 172800 ? 'yest.' : s < 1209600 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 604800) + 'w'; };
 const ICO = {
+  github: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>',
   plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   search: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   folder: '<svg class="fold" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
@@ -2408,6 +2427,24 @@ function hit(e, spec) {
   return e.code === (CODE[key] || (/^[A-Z]$/.test(key) ? 'Key' + key : /^\d$/.test(key) ? 'Digit' + key : key));
 }
 const has = () => !!st.id;
+/* ---------- About: who made pidrassil and where it lives. Opened by triple-clicking the name, or from the palette */
+const GITHUB = 'https://github.com/', AUTHOR = 'southerntw';
+const ABOUT_LINKS = [['Source code', 'southerntw/pidrassil'], ['Skills & extensions', 'southerntw/agent-stuffs'], ['pi, the coding agent', 'earendil-works/pi']];
+let version = '';
+function openAbout() {
+  $('#about').hidden = false; drawAbout();
+  if (!version) hub('/api/version').then(r => { version = r.version || ''; if (!$('#about').hidden) drawAbout(); }).catch(() => {});
+}
+function drawAbout() {
+  $('#about').innerHTML = `<div class="abox" role="dialog" aria-label="About pidrassil"><div class="hero">${markImg()}<div><h3>pidrassil</h3><small>${version ? `v${esc(version)} · ` : ''}A web UI for the pi coding agent, built for working on other machines.</small></div></div>`
+    + `<a class="by" href="${GITHUB + AUTHOR}" target="_blank" rel="noopener"><img src="${GITHUB + AUTHOR}.png?size=80" alt=""><div><small>Made by</small><b>${AUTHOR}</b></div></a>`
+    + `<ul>${ABOUT_LINKS.map(([t, repo]) => `<li><a href="${GITHUB + repo}" target="_blank" rel="noopener">${ICO.github}<span class="t">${t}<small>github.com/${repo}</small></span><span class="arr">↗</span></a></li>`).join('')}</ul>`
+    + `<div class="foot"><span>Alpha. It will still change under you.</span><span><kbd>Esc</kbd> closes</span></div></div>`;
+}
+function closeAbout() { $('#about').hidden = true; }
+$('#about').addEventListener('click', e => { if (e.target.id === 'about') closeAbout(); });
+document.addEventListener('click', e => { if (e.detail === 3 && e.target.closest('.brand') && !locked) { getSelection()?.removeAllRanges(); openAbout(); } });
+
 const CMDS = [
   {g: 'Chats', t: 'Go to chat…', k: 'Mod+P', run: () => openPal('chat')},
   {g: 'Chats', t: 'Previous chat (hold to go further back)', k: 'Mod+E', manual: true, run: () => { const c = chatByKey(mru.find(k => k !== chatKey() && chatByKey(k))); c ? openChat(c.m, c.id) : toast('No other recent chat yet.'); }},
@@ -2453,6 +2490,7 @@ const CMDS = [
   {g: 'App', t: 'Command palette', k: 'Mod+K', run: () => openPal('cmd')},
   {g: 'App', t: 'Keyboard shortcuts', k: '?', run: showHelp},
   {g: 'App', t: 'Settings', k: 'Mod+,', run: openPrefs},
+  {g: 'App', t: 'About pidrassil', run: openAbout},
   {g: 'App', t: 'Turn on notifications', when: () => canNotify() && Notification.permission === 'default', run: () => askNotify()},
   {g: 'App', t: 'Add a machine', run: () => openDialog()},
   {g: 'App', t: 'Sign out', run: () => { if (confirm('Sign out of this keeper on this device?')) signOut(); }},
@@ -2464,6 +2502,7 @@ document.addEventListener('keydown', e => {
   if (e.target.closest?.('.termwrap')) return; // every key belongs to the shell, Esc and Ctrl+K included
   if ($('#dlg').style.display === 'grid') { if (e.key === 'Escape') $('#dlg').style.display = 'none'; return; }
   if (!$('#help').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelp(); } return; }
+  if (!$('#about').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
   if (!$('#prefs').hidden) { if (e.key === 'Escape' || hit(e, 'Mod+,')) { e.preventDefault(); closePrefs(); } return; }
   if (pal.open) {
     if (e.key === 'Escape') { e.preventDefault(); closePal(); }
@@ -2643,6 +2682,7 @@ if (TOKEN) boot(); else showLogin();
 setInterval(pollAll, 4000);
 setInterval(pollCanvas, 2500);
 setInterval(() => !locked && st.id && drawSide(), 60000); // keeps "5m ago" labels fresh
+
 </script>
 </body>
 </html>

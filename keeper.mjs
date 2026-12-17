@@ -222,6 +222,8 @@ function proxy(req, res, r, rest) {
 
 // ---- http
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+// for the About dialog; an agent machine's keeper is shipped without package.json and has none
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version; } catch { return null; } })();
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
@@ -251,6 +253,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') { const b = await readBody(req); await (b.remove ? machines.remove(String(b.remove)) : machines.add(b)); }
       return json(res, 200, { machines: await machines.list() });
     }
+    if (p === '/api/version') return json(res, 200, { version: VERSION });
     if (p === '/api/tailnet') return json(res, 200, { peers: await tailnetPeers() });
     if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }

@@ -72,6 +72,11 @@ test('the page and its scripts load without a token; the API does not', async ()
   assert.equal((await fetch(base + '/keeper.mjs')).status, 404);
 });
 
+test('the keeper tells the page its version, from package.json', async () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.deepEqual((await call('/api/version')).body, { version: pkg.version });
+});
+
 test('the chat list is built from pi\'s session files', async () => {
   const { body } = await call('/api/tree');
   assert.deepEqual(body.projects.map(p => [p.cwd, p.chats.map(c => [c.id, c.title, c.cost])]), [[proj, [['seed-1', 'seeded question', 0.01]]]]);
