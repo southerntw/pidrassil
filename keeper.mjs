@@ -23,6 +23,7 @@ import { createWorkspaces } from './lib/workspaces.mjs';
 import { createProjectFolders, relOf, mimeOf } from './lib/project-folder.mjs';
 import { createMachines, keeperSource } from './lib/machines.mjs';
 import { withKit, monetDir, readHist, restorePage } from './lib/canvas.mjs';
+import { createNews } from './lib/news.mjs';
 import { bad } from './lib/util.mjs';
 
 const PORT = +(process.env.PIDRASSIL_PORT || 4747);
@@ -76,8 +77,13 @@ const workspaces = createWorkspaces({ ssh });
 const folders = createProjectFolders({ workspaces, ssh });
 const machines = createMachines({ ssh, workspaces, file: path.join(CONFIG, 'machines.json'), source: () => keeperSource(HERE) });
 const chats = new Map();
+// what a notification says about a chat: the machine as the page names it, the chat's title, the gist of pi's reply
+const news = createNews({ boot: BOOT, async describe(c) {
+  const m = c.file ? await sessionMeta(c.file).catch(() => null) : null, host = (await workspaces.read()).owner(c.cwd)?.host;
+  return { machine: host ? 'ws:' + host : '', title: c.name || m?.name || m?.title || c.firstText() || 'Untitled chat', gist: m?.gist || '' };
+} });
 const chatDeps = {
-  boot: BOOT, folders, settings, summaries,
+  boot: BOOT, folders, settings, summaries, news,
   pi: { start: o => startPi({ bin: PI, ...o }), oneShot: o => oneShot({ bin: PI, ...o }) },
   register: c => chats.set(c.id, c),
 };
@@ -219,6 +225,26 @@ function proxy(req, res, r, rest) {
   res.on('close', () => up.destroy());
   req.pipe(up);
 }
+// an agent machine's keeper decides its own news; this one follows it while it is online. One that cannot be
+// followed (gone, or a keeper from before news) is tried again a minute later.
+const following = new Map(); // key -> 'on', or when to try again
+function agentGet(key, rest) {
+  const r = machines.route(key);
+  if (r?.status !== 'online') return Promise.reject(new Error('not online'));
+  return new Promise((res, rej) => {
+    const q = http.get({ host: '127.0.0.1', port: r.port, path: rest, headers: { authorization: 'Bearer ' + r.token }, timeout: 60000 }, x => {
+      let b = ''; x.setEncoding('utf8').on('data', c => b += c).on('end', () => { try { if (x.statusCode !== 200) throw new Error(`${r.dest}: ${x.statusCode}`); res(JSON.parse(b)); } catch (e) { rej(e); } });
+    });
+    q.on('error', rej); q.on('timeout', () => q.destroy(new Error('timed out')));
+  });
+}
+setInterval(async () => {
+  for (const m of await machines.list()) {
+    if (m.kind !== 'agent' || m.status !== 'online' || following.get(m.key) === 'on' || following.get(m.key) > Date.now()) continue;
+    following.set(m.key, 'on');
+    news.follow(m.key, rest => agentGet(m.key, rest)).catch(() => following.set(m.key, Date.now() + 60000));
+  }
+}, 3000).unref();
 
 // ---- http
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
@@ -254,6 +280,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { machines: await machines.list() });
     }
     if (p === '/api/version') return json(res, 200, { version: VERSION });
+    // news after a cursor, waiting up to `wait` seconds for some (under the 100 s a proxy like Cloudflare allows)
+    if (p === '/api/news') return json(res, 200, await news.wait(url.searchParams.get('after') || '', Math.min(Math.max(+url.searchParams.get('wait') || 0, 0), 50) * 1000));
     if (p === '/api/tailnet') return json(res, 200, { peers: await tailnetPeers() });
     if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }

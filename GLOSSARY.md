@@ -96,6 +96,12 @@ An **Item** that exists only while the **Keeper** remembers it and is never in t
 What pi was given for a **Chat**: the sections of its system prompt, its tools and its skills, and when they changed.
 _Avoid_: context, config, setup
 
+**News**:
+A change in a **Chat status** worth telling you about: a chat that needs you, or a **Run** that ended by itself. The
+**Keeper** that sees the run decides it and keeps the latest, so an app that was away asks for what it missed. A
+notification is how an app shows news.
+_Avoid_: alert, event, update
+
 **Event stream**:
 The resumable feed of changes to one **Chat** that the page follows. A dropped link replays only what was missed.
 _Avoid_: socket, feed, subscription

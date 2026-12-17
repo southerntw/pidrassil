@@ -126,6 +126,16 @@ test('a new chat runs a turn; afterwards the live items and the session file agr
   assert.deepEqual([listed.title, listed.status, listed.ended, listed.guessed, listed.gist], ['A Fake Title', 'idle', 'done', undefined, 'You said: hi']);
 });
 
+test('news: a run that ends by itself is news, with the chat\'s title and the gist of pi\'s reply', async () => {
+  const { cursor } = (await call('/api/news')).body;
+  const { body: chat } = await call('/api/chats', { cwd: proj });
+  const waiting = call(`/api/news?after=${cursor}&wait=10`);
+  await call(`/api/chats/${chat.id}/prompt`, { message: 'any news?' });
+  const { body } = await waiting;
+  assert.deepEqual(body.news.map(n => [n.news, n.machine, n.chat, n.title, n.gist]), [['finished', '', chat.id, 'any news?', 'You said: any news?']]);
+  assert.deepEqual((await call(`/api/news?after=${body.cursor}`)).body.news, []);
+});
+
 test('a `!` command runs through pi, streams its output, and is saved in the chat', async () => {
   const { body: chat } = await call('/api/chats', { cwd: proj });
   const stream = events(`/api/chats/${chat.id}/events`, (e, all) => all.some(x => x.type === 'item' && x.data.id === 'b1' && x.data.run === false));
@@ -174,6 +184,16 @@ test('"pi there": the keeper ships itself over ssh, starts, and is reached throu
   assert.ok(far.body.projects[0].chats.some(c => c.id === 'seed-1'));
   const hist = await events(`${m.base}/api/chats/seed-1/events`, e => e.type === 'synced');
   assert.deepEqual(hist.filter(e => e.type === 'item').map(e => e.data.id), ['u1', 'a2:0', 'call-1']);
+  // its keeper decides its news, and this one passes it on under the machine's key. Following starts on its own
+  // time, and a run before that is not news, so keep making runs until one is
+  let { cursor } = (await call('/api/news')).body, heard = [];
+  const { body: farChat } = await call(`${m.base}/api/chats`, { cwd: proj });
+  for (const t = Date.now(); !heard.length && Date.now() - t < 20000;) {
+    await call(`${m.base}/api/chats/${farChat.id}/prompt`, { message: 'from far' });
+    const r = (await call(`/api/news?after=${cursor}&wait=2`)).body;
+    heard = r.news.filter(n => n.chat === farChat.id); cursor = r.cursor;
+  }
+  assert.deepEqual(heard.map(n => [n.news, n.machine, n.gist])[0], ['finished', 'far', 'You said: from far']);
   await call('/api/machines', { remove: 'far' });
   assert.equal((await call(m.treeUrl)).status, 404);
 });

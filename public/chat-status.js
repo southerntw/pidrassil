@@ -1,7 +1,8 @@
 // Chat status: what a chat's status means and which changes are news. Loaded by index.html as a plain script
-// (ChatStatus is a global there) and imported by test/chat-status.test.mjs. See GLOSSARY.md and docs/adr/0004.
-// The desktop app (desktop/src-tauri/src/main.rs, `news` and `watch`) cannot load this file and copies the rules
-// of `change` and `watcher`: change both together.
+// (ChatStatus is a global there), imported by test/chat-status.test.mjs, and used by the keeper to decide News
+// (lib/news.mjs, shipped to agent machines with it). See GLOSSARY.md and docs/adr/0004, 0006.
+// The desktop app (desktop/src-tauri/src/main.rs, `news` and `watch`) still copies the rules of `change` and
+// `watcher`: change both together, until it asks the keeper (GET /api/news) instead.
 //
 // A status is 'idle' | 'running' | 'needs-you'. A snapshot is { status, ended, guessed }, where the keeper sets
 // `ended` to how the last run finished: 'done', 'aborted' (the user stopped it) or 'exited' (its pi went away), and

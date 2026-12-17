@@ -91,10 +91,10 @@ test('load brings back what was added before', async () => {
   b.machines.close();
 });
 
-test('the shipped source is the keeper and everything in lib/', async () => {
+test('the shipped source is the keeper, everything in lib/ and the rule of what is news', async () => {
   const src = await keeperSource(ROOT);
   assert.ok(src['keeper.mjs'].includes('createMachines'));
   assert.deepEqual(Object.keys(src).filter(f => f.startsWith('lib/')).sort(), fs.readdirSync(path.join(ROOT, 'lib')).map(f => 'lib/' + f).sort());
   // every import in the keeper resolves inside what is shipped, so the far side can start
-  for (const [f, text] of Object.entries(src)) for (const m of text.matchAll(/from '(\.[^']+)'/g)) assert.ok(src[path.posix.join(path.posix.dirname(f), m[1])], `${f} imports ${m[1]}`);
+  for (const [f, text] of Object.entries(src)) for (const m of text.matchAll(/(?:from|import) '(\.[^']+)'/g)) assert.ok(src[path.posix.join(path.posix.dirname(f), m[1])], `${f} imports ${m[1]}`);
 });

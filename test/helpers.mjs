@@ -63,6 +63,7 @@ export function chatDeps(over = {}) {
     folders: { of: async cwd => ({ cwd, where: '', list: async () => ['a.txt'], read: async () => ({ size: 0, data: Buffer.alloc(0) }), shell: () => ({ file: 'sh', args: [], cwd, env: process.env }) }) },
     pi: { start(o) { const pi = fakePi({ get_state: () => state, ...(over.answers || {}) }); pi.opts = o; pis.push(pi); return pi; }, oneShot: async () => 'A Fake Title\n' },
     register: c => registered.push(c),
+    news: { saw() {} },
     ...over.deps,
   };
   return deps;
