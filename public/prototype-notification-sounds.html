@@ -1,0 +1,151 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throw away. Not in PAGES, not served by the keeper.
+  Question: which sounds should "Chime when a chat finishes" offer besides the current marimba?
+  Ten candidates, all synthesized with WebAudio like doneSound() in index.html (no audio files),
+  so a winner folds in as one small function. Open this file directly in a browser.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>PROTOTYPE · notification sounds</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.4 system-ui, sans-serif; background: #1a1d1a; color: #e8e8e4; }
+  body { background: #1a1d1a; color: #e8e8e4; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.2rem; margin: 0 0 .25rem; }
+  .note { opacity: .7; margin: 0 0 1.5rem; }
+  .bar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: 2rem 1fr auto auto; gap: .75rem; align-items: center;
+       padding: .6rem .75rem; border: 1px solid #8884; border-radius: 8px; margin-bottom: .4rem; }
+  li.ref { border-style: dashed; }
+  li.fav { border-color: #e0a800; background: #e0a80014; }
+  li.playing { outline: 2px solid #3b82f6; }
+  .k { font: 600 .85rem ui-monospace, monospace; opacity: .6; text-align: center; }
+  .name { font-weight: 600; }
+  .desc { font-size: .85rem; opacity: .7; }
+  button { font: inherit; padding: .3rem .7rem; border-radius: 6px; border: 1px solid #8886; background: #2a2e2a; color: #e8e8e4; cursor: pointer; }
+  button.star { font-size: 1.1rem; border: none; }
+  pre { background: #8881; padding: .75rem; border-radius: 8px; white-space: pre-wrap; }
+</style>
+
+<h1>Notification sound candidates</h1>
+<p class="note">PROTOTYPE. Click ▶ or press 1–9, 0 (and <b>`</b> for the current marimba). Star your favourites; the picks show at the bottom.</p>
+
+<div class="bar">
+  <label>Volume <input id="vol" type="range" min="0" max="1.5" step=".05" value="1"></label>
+  <button id="delayed" title="Plays the starred sounds (or all) in 4s, so you can switch to another tab/window and hear them as a real notification">Play favourites in 4s</button>
+</div>
+
+<ol id="list"></ol>
+<h2 style="font-size:1rem;margin-top:1.5rem">State</h2>
+<pre id="state"></pre>
+
+<script>
+let ctx, master;
+function ac() {
+  if (!ctx) { ctx = new AudioContext(); master = ctx.createGain(); master.connect(ctx.destination); }
+  master.gain.value = +vol.value;
+  ctx.resume();
+  return ctx;
+}
+
+// One enveloped oscillator. glide: frequency it slides to over the note.
+function tone(f, t, dur, v, {type = 'sine', attack = .004, glide, detune = 0, dest = master} = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
+  if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur * .6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
+}
+// Karplus–Strong plucked string, rendered into a buffer.
+function pluck(f, t, dur, v, damp = .996) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * dur), N = Math.round(sr / f);
+  const buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1;
+  for (let i = N; i < n; i++) d[i] = damp * .5 * (d[i - N] + d[i - N - 1]);
+  const s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.frequency.value = 4000; s.buffer = buf; g.gain.value = v;
+  s.connect(lp).connect(g).connect(master); s.start(t);
+}
+function noise(t, dur, v, freq, q = 8) {
+  const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.floor(sr * dur), sr), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+  bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q; s.buffer = buf;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(bp).connect(g).connect(master); s.start(t);
+}
+
+const SOUNDS = [
+  { key: '`', id: 'marimba', name: 'Marimba run (current)', ref: true, desc: 'C-E-G-C, what ships today.',
+    play(t) { [523, 659, 784, 1047].forEach((f, i) => { const s = t + i * .075; tone(f, s, .45, .16); tone(f * 4, s, .08, .04); }); } },
+
+  { key: '1', id: 'glass', name: 'Glass ping', desc: 'One bright, bell-like strike with a long tail. Minimal.',
+    play(t) { tone(1568, t, 1.4, .14); tone(1568 * 2.76, t, .5, .04); tone(1568 * 5.4, t, .15, .015); } },
+
+  { key: '2', id: 'doorbell', name: 'Ding-dong', desc: 'Two soft falling notes, E→C. Classic “someone’s here”.',
+    play(t) { [[659, 0], [523, .32]].forEach(([f, d]) => { tone(f, t + d, 1.1, .16, {type: 'triangle'}); tone(f * 2, t + d, .4, .03); }); } },
+
+  { key: '3', id: 'pop', name: 'Bubble pop', desc: 'Two quick upward blips. Playful, very short.',
+    play(t) { tone(420, t, .12, .22, {glide: 900}); tone(560, t + .09, .14, .2, {glide: 1300}); } },
+
+  { key: '4', id: 'kalimba', name: 'Kalimba', desc: 'Thumb piano, G→D→G. Warm and woody.',
+    play(t) { [784, 1175, 1568].forEach((f, i) => { const s = t + i * .11; tone(f, s, .7, .14); tone(f * 3.1, s, .1, .05); tone(f * 5.6, s, .04, .03); }); } },
+
+  { key: '5', id: 'sparkle', name: 'Sparkle', desc: 'Rising fifth with a high shimmer. “Done!” but airy.',
+    play(t) { tone(784, t, .5, .12, {type: 'triangle'}); tone(1175, t + .1, .8, .12, {type: 'triangle'});
+      [2349, 2794, 3136, 3520].forEach((f, i) => tone(f, t + .15 + i * .04, .25, .025)); } },
+
+  { key: '6', id: 'chime', name: 'Wind chime', desc: 'Three inharmonic tubular bells, slow and long ring.',
+    play(t) { [880, 1109, 1319].forEach((f, i) => { const s = t + i * .18; [1, 2.76, 5.4].forEach((p, j) => tone(f * p, s, 2 - j * .6, [.09, .035, .015][j])); }); } },
+
+  { key: '7', id: 'coin', name: '8-bit coin', desc: 'Square-wave B→E, the retro pickup sound.',
+    play(t) { tone(988, t, .08, .07, {type: 'square', attack: .001}); tone(1319, t + .08, .45, .07, {type: 'square', attack: .001}); } },
+
+  { key: '8', id: 'woodblock', name: 'Wood block', desc: 'Tok-tok. Percussive, no pitch to speak of, unobtrusive.',
+    play(t) { [0, .13].forEach((d, i) => { tone(i ? 1000 : 800, t + d, .09, .25, {glide: i ? 760 : 600, attack: .001}); noise(t + d, .04, .3, 2500, 3); }); } },
+
+  { key: '9', id: 'harp', name: 'Plucked strings', desc: 'Guitar-ish arpeggio C-G-C-E, real plucked-string synthesis.',
+    play(t) { [262, 392, 523, 659].forEach((f, i) => pluck(f, t + i * .07, 1.6, .35)); } },
+
+  { key: '0', id: 'pad', name: 'Soft swell', desc: 'A gentle Cmaj7 chord that fades in and out. Calm, ~1s.',
+    play(t) {
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      lp.frequency.setValueAtTime(600, t); lp.frequency.linearRampToValueAtTime(2200, t + .35);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .25); g.gain.exponentialRampToValueAtTime(.0001, t + 1.3);
+      lp.connect(g).connect(master);
+      [262, 330, 392, 494].forEach(f => [-7, 7].forEach(dt => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + 1.4); }));
+    } },
+];
+
+const favs = new Set(), plays = {};
+let last = null;
+function play(s) {
+  ac(); s.play(ctx.currentTime + .02);
+  last = s.id; plays[s.id] = (plays[s.id] || 0) + 1;
+  render();
+  const li = document.querySelector(`[data-id=${s.id}]`); li.classList.add('playing'); setTimeout(() => li.classList.remove('playing'), 500);
+}
+function render() {
+  list.innerHTML = '';
+  for (const s of SOUNDS) {
+    const li = document.createElement('li'); li.dataset.id = s.id;
+    li.className = (s.ref ? 'ref ' : '') + (favs.has(s.id) ? 'fav' : '');
+    li.innerHTML = `<span class="k">${s.key}</span><div><div class="name"></div><div class="desc"></div></div><button class="star"></button><button>▶</button>`;
+    li.querySelector('.name').textContent = s.name; li.querySelector('.desc').textContent = s.desc;
+    const star = li.querySelector('.star'); star.textContent = favs.has(s.id) ? '★' : '☆';
+    star.onclick = () => { favs.has(s.id) ? favs.delete(s.id) : favs.add(s.id); render(); };
+    li.lastChild.onclick = () => play(s);
+    list.append(li);
+  }
+  state.textContent = JSON.stringify({ favourites: [...favs], count: `${favs.size}/5`, lastPlayed: last, plays, volume: +vol.value }, null, 2);
+}
+addEventListener('keydown', e => { const s = SOUNDS.find(s => s.key === e.key); if (s && !e.target.closest('input')) play(s); });
+vol.oninput = () => { if (master) master.gain.value = +vol.value; render(); };
+delayed.onclick = () => {
+  ac(); const pick = favs.size ? SOUNDS.filter(s => favs.has(s.id)) : SOUNDS;
+  delayed.textContent = 'Switch away now…';
+  setTimeout(() => { pick.forEach((s, i) => setTimeout(() => play(s), i * 2200)); delayed.textContent = 'Play favourites in 4s'; }, 4000);
+};
+render();
+</script>
