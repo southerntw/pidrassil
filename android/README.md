@@ -24,7 +24,7 @@ Watcher when the screen is off. Some phones (Xiaomi, Huawei, some Samsungs) also
 background in their own battery settings.
 
 The keeper has to be reachable from the phone as it is: over a Cloudflare Tunnel or `tailscale serve` (https), or
-plain http to a tailnet address. A login page in front of the keeper (Cloudflare Access) stops the app.
+plain http to a tailnet address (the app allows http for that). A login page in front of the keeper (Cloudflare Access) stops the app.
 
 ## Build
 
