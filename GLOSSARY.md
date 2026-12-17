@@ -132,8 +132,14 @@ A shell in a **Chat**'s **Project folder**, shown in the panel beside Files and 
 _Avoid_: console, pty, shell tab
 
 **Canvas**:
-The panel that shows pages and images the agent made in the **Project folder**.
+The panel that shows pages and images the agent made in the **Project folder**, and the **Figma designs** you put there.
 _Avoid_: preview, artifact viewer
+
+**Figma design**:
+A Figma file, or one frame of it, shown in the **Canvas** from a link you pasted: the design alone, without Figma's
+own bars and lists, to look at while you write. It belongs to the **Chat** and is kept in the browser you pasted it
+in; the **Keeper** and pi know nothing of it. Closing its tab forgets it.
+_Avoid_: Figma extension, embed, Figma tab, mockup
 
 **Layout**:
 Which of the sidebar, the **Chat transcript** and the panel (Harness, Canvas, Files, **Terminal**) are on screen, and

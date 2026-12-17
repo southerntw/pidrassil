@@ -322,7 +322,10 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .cvpop .cvrow{display:flex;gap:4px;align-items:center}.cvpop .sp{flex:1}
 .cvpop .cvrow button:not(.btn){font-size:12px;color:var(--dim);padding:3px 8px;border-radius:6px}.cvpop .cvrow button:not(.btn):hover{background:var(--side);color:var(--ink)}
 .cvpop .cvrow button:disabled{opacity:.4;cursor:default}.cvpop .btn{padding:4px 12px;font-size:12.5px}
-#cvframe{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:12px;display:block;background:#fff;box-shadow:var(--sh)}
+.figadd{display:flex;gap:8px;align-items:center;padding:0 12px 10px;background:var(--bg);flex:none}
+.figadd input{flex:1;min-width:0;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);outline:0;font-size:13px}.figadd input:focus{border-color:var(--forest)}
+.figadd .btn{padding:5px 12px}.figadd:first-child{padding-top:10px}
+#cvframe,.figframe{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:12px;display:block;background:#fff;box-shadow:var(--sh)}
 
 /* overlays */
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--onink);padding:9px 16px;border-radius:10px;z-index:100;display:none;box-shadow:var(--sh2);font-size:13px;max-width:80vw}
@@ -593,6 +596,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="unread.js"></script>
 <script src="chime.js"></script>
 <script src="canvas-files.js"></script>
+<script src="figma.js"></script>
 <script src="cats.js"></script>
 <script src="reply-details.js"></script>
 <script>
@@ -1712,6 +1716,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
   else if (a === 'cvfile') { st.cv.file = d.f; drawPanel(); }
   else if (a === 'cvclose') cvCloseTab(d.f);
+  else if (a === 'figadd') figOpen(st.cv.adding == null);
+  else if (a === 'figcancel') figOpen(false);
   else if (a === 'fcard') cvShow(d.f);
   else if (a === 'cvann') cvMode(!cvt.ann);
   else if (a === 'cverrs') cvErrors();
@@ -1976,7 +1982,8 @@ function cvList() {
     for (const [p, ver] of [...seen].reverse()) out.push({key: 'proj:' + p.slice(root.length), label: p.slice(root.length), kind: 'proj', ver});
   }
   for (const rel of st.cv.extra) if (!out.some(x => x.key === 'proj:' + rel)) out.push({key: 'proj:' + rel, label: rel, kind: 'proj', ver: 0});
-  return window.CanvasFiles ? CanvasFiles.shown(out, cvClosed()[chatKey()]) : out;
+  const shown = window.CanvasFiles ? CanvasFiles.shown(out, cvClosed()[chatKey()]) : out;
+  return [...shown, ...figList().map(d => ({key: Figma.keyOf(d), label: Figma.label(d), kind: 'figma', ver: 0, d}))];
 }
 // canvas tabs you closed, per chat: chat key -> {canvas key: the version it had}. They come back when the page changes.
 const cvClosed = () => LS.get('cvClosed', {});
@@ -1989,7 +1996,7 @@ function cvSetClosed(key, ver) {
 function cvCloseTab(key) {
   const list = cvList(), i = list.findIndex(x => x.key === key);
   if (i < 0) return;
-  cvSetClosed(key, list[i].ver);
+  if (list[i].kind === 'figma') figSave(Figma.remove(figList(), key)); else cvSetClosed(key, list[i].ver); // a Figma design is not a file that can change: closed, it is gone until you paste its link again
   if (key.startsWith('proj:')) st.cv.extra = st.cv.extra.filter(r => 'proj:' + r !== key);
   if (st.cv.file === key) st.cv.file = (list[i + 1] || list[i - 1])?.key || null;
   st.cv.sig = null; cvCheck(true); drawTabs(); drawPanel();
@@ -2023,15 +2030,38 @@ async function previewBase() {
   try { const r = await chatApi('/preview'); if (id === st.id) st.cv.base = r.base; } catch { if (id === st.id) st.cv.base = false; }
   return st.cv.base;
 }
+
+/* ---------- Figma designs in the canvas (public/figma.js): links you pasted, kept per chat in this browser. A keeper
+   started before figma.js existed does not serve it: then there is no Figma here until that keeper restarts ---------- */
+const figAll = () => LS.get('figma', {});
+const figList = () => window.Figma && st.id ? figAll()[chatKey()] || [] : [];
+function figSave(list) { const all = figAll(); if (list.length) all[chatKey()] = list; else delete all[chatKey()]; LS.set('figma', all); }
+// the box to paste a link into, above the canvas. st.cv.adding is what is typed in it, or null when it is closed
+const figForm = () => st.cv.adding == null ? '' : `<form class="figadd" id="figadd"><input id="figurl" value="${esc(st.cv.adding)}" placeholder="Paste a link to a Figma file or frame" autocomplete="off" spellcheck="false"><button class="btn go">Show</button><button type="button" class="btn" data-act="figcancel">Cancel</button></form>`;
+function figOpen(on) {
+  if (on && !st.id) return toast('Pick a chat first.', true);
+  st.cv.adding = on ? '' : null; showTab('canvas'); drawPanel(); $('#figurl')?.focus();
+}
+function figAdd(link) {
+  const d = Figma.parse(link);
+  if (!d) { toast('That is not a link to a Figma file. Copy it from the address bar in Figma.', true); return $('#figurl')?.focus(); }
+  figSave(Figma.add(figList(), d));
+  st.cv.adding = null; st.cv.file = Figma.keyOf(d); st.cv.sig = null; drawPanel();
+}
+$('#panel').addEventListener('submit', e => { if (e.target.id === 'figadd') { e.preventDefault(); figAdd($('#figurl').value); } });
+$('#panel').addEventListener('input', e => { if (e.target.id === 'figurl') st.cv.adding = e.target.value; });
+$('#panel').addEventListener('keydown', e => { if (e.target.id === 'figurl' && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); figOpen(false); } });
 const previewURL = rel => st.cv.base ? cur().base + st.cv.base + rel.split('/').map(encodeURIComponent).join('/') : null;
 const NOPREVIEW = '<div class="empty"><div>This machine runs an older keeper that cannot preview files. Update it first.</div></div>';
 function drawCanvas() {
   const list = st.id ? cvList() : [];
-  if (!list.length) { $('#panel').innerHTML = `<div class="empty"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span></div></div>`; return; }
+  if (!list.length) { $('#panel').innerHTML = figForm() + `<div class="empty" style="flex:1;min-height:0;height:auto"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span>${window.Figma && st.id && st.cv.adding == null ? '<br><button class="btn" data-act="figadd" style="margin-top:14px">Show a Figma design</button>' : ''}</div></div>`; return; }
   if (!list.some(x => x.key === st.cv.file)) st.cv.file = list[0].key;
   const it = list.find(x => x.key === st.cv.file), rel = it.label;
-  const bar = `<div class="cvbar">${list.map(x => `<span class="cvtab${x.key === st.cv.file ? ' on' : ''}"><button data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.label)}">${esc(x.label.split('/').pop())}</button><button class="cvx" data-act="cvclose" data-f="${esc(x.key)}" title="Close (it comes back if the agent changes it)" aria-label="Close ${esc(x.label)}">×</button></span>`).join('')}<span style="flex:1"></span>`
-    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>`;
+  const bar = `<div class="cvbar">${list.map(x => `<span class="cvtab${x.key === st.cv.file ? ' on' : ''}"><button data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.kind === 'figma' ? 'Figma ' + x.d.kind : x.label)}">${esc(x.label.split('/').pop())}</button><button class="cvx" data-act="cvclose" data-f="${esc(x.key)}" title="${x.kind === 'figma' ? 'Close' : 'Close (it comes back if the agent changes it)'}" aria-label="Close ${esc(x.label)}">×</button></span>`).join('')}<span style="flex:1"></span>`
+    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + (window.Figma ? `<button class="${st.cv.adding == null ? '' : 'on'}" data-act="figadd" title="Show a Figma design here: paste its link">+ Figma</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>` + figForm();
+  // a Figma design: Figma's own frame, with nothing of Figma's around the design. Not #cvframe: the canvas tools are for pages the keeper serves
+  if (it.kind === 'figma') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe class="figframe" src="${esc(Figma.embedUrl(it.d, {theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}))}" title="${esc(it.label)}" allowfullscreen></iframe></div>`; return; }
   if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
   if (/\.(md|markdown)$/i.test(rel)) {
     $('#panel').innerHTML = bar + `<div class="cvwrap"><div class="cvmd"><div class="m say" id="cvmd"><span class="dim">Loading…</span></div></div></div>`;
@@ -2048,7 +2078,7 @@ function drawCanvas() {
    script to every page it shows (errors, element picking); this side shows them and talks to the agent. ---------- */
 const cvt = {ann: false, errs: [], pick: null};
 const cvItem = () => st.id ? cvList().find(x => x.key === st.cv.file) : null;
-const cvIsPage = it => !!it && (it.kind === 'monet' || /\.html?$/i.test(it.label));
+const cvIsPage = it => !!it && (it.kind === 'monet' || (it.kind === 'proj' && /\.html?$/i.test(it.label)));
 const cvPath = it => it.kind === 'monet' ? `.pi/monet/${st.id}/${it.label}` : it.label;
 const cvPost = m => $('#cvframe')?.contentWindow?.postMessage(Object.assign({pd: 1}, m), '*');
 function drawCvTools() {
@@ -2680,6 +2710,7 @@ const CMDS = [
   {g: 'Layout', t: 'Canvas: undo the last change to this page', when: () => cvItem()?.kind === 'monet', run: cvUndo},
   {g: 'Layout', t: 'Canvas: versions of this page…', when: () => cvItem()?.kind === 'monet', run: cvHistory},
   {g: 'Layout', t: 'Canvas: send this page\'s errors to pi', when: () => cvt.errs.length > 0, run: cvErrors},
+  {g: 'Layout', t: 'Canvas: show a Figma design…', when: () => !!window.Figma && has(), run: () => figOpen(true)},
   {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
   {g: 'Layout', t: 'Show Terminal', k: 'Mod+4', run: () => showTab('terminal')},
   {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},

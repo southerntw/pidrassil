@@ -62,7 +62,7 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails']]) {
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails']]) {
     const js = await fetch(base + '/' + file);
     assert.ok(html.includes(`<script src="${file}"></script>`), file);
     assert.match(js.headers.get('content-type'), /javascript/);

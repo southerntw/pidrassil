@@ -59,6 +59,9 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
   and switches to a new one as soon as it is written (the setting can make that a quiet listing, or turn it off).
   Pages are served from the chat's folder at `/p/<key>/...`, so their CSS, scripts and images load by relative path;
   the key is per chat and per keeper run, and every response carries a sandbox CSP, so a page cannot reach the keeper.
+- Figma designs in the canvas: "+ Figma" takes a link to a Figma file or frame and shows the design alone (Figma's
+  embed, without its footer and page list). Kept per chat in the browser; a private file asks you to log in to Figma
+  inside the frame. Looking only: the agent does not see it.
 - Files tab (Ctrl+3, or Ctrl+O to search): the chat's folder as a tree (arrows to move and fold, `/` to filter).
   Markdown is rendered, code shown with line numbers, images displayed; `@` mentions the file in your message and
   Canvas opens a page there. Reading is limited to the chat's folder (symlinks out of it are refused).
