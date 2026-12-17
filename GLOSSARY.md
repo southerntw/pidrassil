@@ -114,6 +114,12 @@ _Avoid_: console, pty, shell tab
 The panel that shows pages and images the agent made in the **Project folder**.
 _Avoid_: preview, artifact viewer
 
+**Layout**:
+Which of the sidebar, the **Chat transcript** and the panel (Harness, Canvas, Files, **Terminal**) are on screen, and
+how, for the window's width: three columns on a computer, the chat with the sidebar sliding over it on a tablet, one
+at a time on a phone, where the back button goes from a chat to the chat list.
+_Avoid_: responsive mode, view
+
 **Theme**:
 The page's palette: Light, Dark, or Match system, which follows the operating system. A setting saved in the browser; shell items, code blocks and the **Terminal** stay dark in both.
 _Avoid_: dark mode, skin, color scheme

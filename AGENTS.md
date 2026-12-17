@@ -30,6 +30,7 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - What a chat status means and which changes are news: `public/chat-status.js`. The page loads it, and the keeper
   uses it through `lib/news.mjs`, which keeps the news an app asks for (`GET /api/news`).
 - When a message you sent stops being pending, in the page: `public/pending.js`.
+- Which panes are on screen for the window's width, and what back does: `public/layout.js`.
 - `keeper.mjs` is wiring: configuration, the chat list, the trash, and http routes that each call one method.
   A route that grows logic has found a module that wants it.
 

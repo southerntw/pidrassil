@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>pidrassil</title>
 <link rel="icon" href="data:,">
 <script src="theme.js"></script>
@@ -70,12 +70,20 @@ b,h1,h2,h3,h4,h5,h6,th{font-weight:600}
 .empty{display:grid;place-items:center;height:100%;color:var(--dim);text-align:center;padding:30px}
 .empty .mark{width:44px;height:44px;border-radius:12px;margin:0 auto 14px}
 
-/* layout: both side panels can be hidden and resized; the right one can also fill the window */
+/* layout (public/layout.js sets data-form, data-side and data-panel): on a computer both side panels can be hidden and
+   resized and the right one can fill the window; on a tablet the sidebar slides over the chat; on a phone one pane at a time */
 #app{--lw:272px;--rw:max(320px,34vw);height:100%;display:grid;grid-template-columns:var(--lw) minmax(0,1fr) min(var(--rw),max(280px,calc(100vw - var(--lw) - 360px)))}
 #app>*{min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
 #app>.side{grid-column:1}#app>main{grid-column:2}#app>.rp{grid-column:3}
-#app.noleft>.side{display:none}#app.noright>.rp{display:none}
-#app.rfull>.rp{position:fixed;inset:0;z-index:60;border-left:0}#app.rfull .rz{display:none}
+#app[data-side=off]>.side,#app[data-panel=off]>.rp{display:none}
+#app[data-panel=full]>.rp{position:fixed;inset:0;z-index:60;border-left:0}
+#app[data-side=over]>.side{position:fixed;left:0;top:0;bottom:0;width:min(320px,86vw);z-index:70;box-shadow:var(--sh2)}
+#app[data-side=full]>.side{position:fixed;inset:0;z-index:70;border-right:0}
+#app[data-panel=over]>.rp{position:fixed;right:0;top:0;bottom:0;width:min(560px,92vw);z-index:65;box-shadow:var(--sh2)}
+#app:not([data-form=wide]) .rz{display:none}
+#scrim{display:none;position:fixed;inset:0;z-index:64;background:var(--scrim)}
+#app[data-side=over] #scrim,#app[data-panel=over] #scrim{display:block}
+#app[data-side=over] #scrim{z-index:69}
 .rz{position:absolute;top:0;bottom:0;width:9px;z-index:6;cursor:col-resize;touch-action:none}
 .side>.rz{right:-5px}.rp>.rz{left:-5px}
 .rz::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:3px;border-radius:3px;transition:background .15s}
@@ -423,6 +431,27 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 @keyframes sp{to{transform:rotate(360deg)}}
 .shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @media (max-width:900px){#login{grid-template-columns:1fr}.login-art{display:none}}
+/* a phone: tighter margins, and the head keeps only what fits */
+#app[data-form=narrow] .head{padding:8px 10px;gap:6px;min-height:50px}
+#app[data-form=narrow] .head .chip:not(.bchip),#app[data-form=narrow] .head [data-act=gentitle]{display:none}
+#app[data-form=narrow] .chat{padding:16px 14px 12px}
+#app[data-form=narrow] .m.user{max-width:88%}
+#app[data-form=narrow] .composer{padding:0 8px 8px}
+#app[data-form=narrow] .hint,#app[data-form=narrow] .sumline{display:none}
+#app:not([data-form=wide]) .tabs{padding:8px 8px;gap:2px;overflow-x:auto}#app[data-form=narrow] .tabs{min-height:50px}
+#app:not([data-form=wide]) .tabs button{padding:6px 8px}
+#app:not([data-form=wide]) #stepcount{display:none}
+#app[data-form=narrow] .cbox textarea{font-size:16px}
+#app[data-form=narrow] .mbtn .mn{max-width:110px;overflow:hidden;text-overflow:ellipsis}
+/* touch: no hover, so what hover shows is always there, and targets are bigger */
+@media (hover:none){
+  .rm,.prow .add{visibility:visible}
+  .icon-btn{width:38px;height:38px}
+  .srow{padding-top:10px;padding-bottom:10px}.prow,.hostrow{padding-top:9px;padding-bottom:9px}
+  .fxrow{padding-top:8px;padding-bottom:8px}
+}
+#palbtn{display:none}@media (hover:none){#palbtn{display:grid}#pal kbd,#pfoot{display:none}}
+@media (max-width:560px){.pset{flex-wrap:wrap;gap:8px}}
 /* settings */
 #prefs{padding-top:7vh}
 #prefs .hbox{width:min(640px,94vw);max-height:84vh}
@@ -488,7 +517,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <body>
 <div id="app">
   <aside class="side"><div class="rz" data-rz="l" title="Drag to resize · double-click to reset"></div>
-    <div class="sb-top" data-drag><div class="brand"><img class="mark px" alt=""><b>pidrassil</b></div><div class="sb-acts"><button class="icon-btn" data-act="addmachine" title="Add machine" id="addm"></button><button class="icon-btn" data-act="left" title="Hide sidebar (Ctrl+B)" id="hideleft"></button></div></div>
+    <div class="sb-top" data-drag><div class="brand"><img class="mark px" alt=""><b>pidrassil</b></div><div class="sb-acts"><button class="icon-btn" data-act="pal" title="Commands" id="palbtn"></button><button class="icon-btn" data-act="addmachine" title="Add machine" id="addm"></button><button class="icon-btn" data-act="left" title="Hide sidebar (Ctrl+B)" id="hideleft"></button></div></div>
     <button class="newchat" data-act="newhere" id="newchat"></button>
     <div class="search" id="search"><input id="q" placeholder="Search chats" autocomplete="off" spellcheck="false"></div>
     <div id="side" class="scroll" style="flex:1;padding-bottom:10px" aria-label="Chats"></div>
@@ -505,6 +534,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
       <textarea id="msg" placeholder="Pick a chat first" disabled></textarea>
       <div class="cbar" id="cbar"></div>
     </div><input type="file" id="file" accept="image/*" multiple hidden><div class="hint" id="hint"></div></form></main>
+  <div id="scrim" data-act="scrim"></div>
   <section class="rp"><div class="rz" data-rz="r" title="Drag to resize · double-click to reset"></div><div id="tabs" class="tabs" data-drag></div><div id="panel" tabindex="-1" style="outline:0"></div></section>
 </div>
 <div id="toast"></div><div id="lb"></div>
@@ -537,6 +567,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 </div>
 <script src="chat-status.js"></script>
 <script src="pending.js"></script>
+<script src="layout.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -723,7 +754,7 @@ const MARK = (() => { const c = document.createElement('canvas'); c.width = c.he
 document.querySelectorAll('img.mark').forEach(i => i.src = MARK);
 document.querySelector('link[rel=icon]').href = MARK;
 const markImg = cls => `<img class="mark px ${cls || ''}" src="${MARK}" alt="">`;
-$('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#prefsbtn').innerHTML = ICO.gear; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
+$('#palbtn').innerHTML = ICO.search; $('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#prefsbtn').innerHTML = ICO.gear; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
 $('#search').insertAdjacentHTML('afterbegin', ICO.search); $('#kaddr').textContent = location.host;
 
 /* ---------- machines: this keeper, plus every machine it reaches over ssh ---------- */
@@ -806,22 +837,35 @@ const cur = () => machines.find(m => m.key === st.m);
 const titleOf = () => st.meta?.name || cur()?.tree?.flatMap(p => p.chats).find(c => c.id === st.id)?.title || 'New chat';
 const short = (p, m) => m?.home && p.startsWith(m.home) ? '~' + p.slice(m.home.length) : p;
 
-/* ---------- layout: hide or resize the sidebar and the Harness/Canvas panel, or let the panel fill the window ---------- */
-const ui = Object.assign({left: true, right: true, lw: null, rw: null}, JSON.parse(localStorage.getItem('pidrassil.ui') || '{}'), {full: false});
+/* ---------- layout: which panes are on screen (public/layout.js). On a computer the sidebar and the Harness/Canvas
+   panel can be hidden and resized, and the panel can fill the window; a smaller screen brings one up over the chat ---------- */
+const ui = Object.assign({left: true, right: true, lw: null, rw: null}, JSON.parse(localStorage.getItem('pidrassil.ui') || '{}'), {full: false, sheet: null});
+const TOUCH = matchMedia('(hover:none)').matches; // a phone or tablet: no keyboard shortcuts to mention
+const vw = () => { try { return innerWidth / ZF(); } catch { return innerWidth; } }; // in zoomed pixels; ZF is defined further down
+let lay = Layout.of(vw(), ui, false);
 function layout(save = true) {
-  const app = $('#app');
-  app.classList.toggle('noleft', !ui.left); app.classList.toggle('noright', !ui.right && !ui.full); app.classList.toggle('rfull', ui.full);
-  app.style.setProperty('--lw', ui.left ? (ui.lw || 272) + 'px' : '0px');
-  if (!ui.right && !ui.full) app.style.setProperty('--rw', '0px');
-  else if (ui.rw) app.style.setProperty('--rw', ui.rw + 'px'); else app.style.removeProperty('--rw');
-  if (save) { const {full, ...keep} = ui; localStorage.setItem('pidrassil.ui', JSON.stringify(keep)); }
+  const app = $('#app'), wide = (lay = Layout.of(vw(), ui, !!st.id)).form === 'wide';
+  Object.assign(app.dataset, {form: lay.form, side: lay.side, panel: lay.panel});
+  app.classList.toggle('noright', lay.panel !== 'col');
+  app.style.setProperty('--lw', lay.side === 'col' ? ((wide && ui.lw) || 272) + 'px' : '0px');
+  if (lay.panel !== 'col') app.style.setProperty('--rw', '0px');
+  else if (wide && ui.rw) app.style.setProperty('--rw', ui.rw + 'px'); else app.style.removeProperty('--rw');
+  if (save) { const {full, sheet, ...keep} = ui; localStorage.setItem('pidrassil.ui', JSON.stringify(keep)); }
 }
-function toggle(what) {
-  if (what === 'left') ui.left = !ui.left;
-  else if (what === 'right') { if (ui.full) ui.full = false; else ui.right = !ui.right; }
-  else if (what === 'full') { ui.full = !ui.full; ui.right = true; }
-  layout(); drawHead(); drawTabs();
-}
+// take a state from Layout; false when there is none (nothing to close)
+function relayout(next) { if (!next) return false; Object.assign(ui, next); layout(); drawHead(); drawTabs(); return true; }
+function toggle(what) { relayout(Layout.toggle(vw(), ui, what)); }
+function showPane(pane, o) { relayout(Layout.show(vw(), ui, pane, o)); }
+addEventListener('resize', () => { const was = lay.form; layout(false); if (lay.form !== was) { drawHead(); drawTabs(); } });
+// the phone app's back button: closes the innermost thing, then what Layout says. false: nothing to close, so the app leaves
+window.pidrassilBack = () => {
+  if ($('#dlg').style.display === 'grid') { $('#dlg').style.display = 'none'; return true; }
+  if ($('#lb').style.display === 'grid') { $('#lb').style.display = 'none'; return true; }
+  for (const [id, close] of [['#pal', closePal], ['#help', closeHelp], ['#about', closeAbout], ['#prefs', closePrefs]]) if (!$(id).hidden) { close(); return true; }
+  if (mp.open) { closeModels(); return true; }
+  if (cpop.open) { closeCpop(); return true; }
+  return relayout(Layout.back(vw(), ui, !!st.id));
+};
 document.addEventListener('pointerdown', e => {
   const h = e.target.closest('.rz'); if (!h || e.button !== 0) return;
   e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('resizing');
@@ -1263,8 +1307,8 @@ function inspHTML() {
 function drawHead() {
   const m = cur(), s = st.meta, running = s?.status === 'running';
   const dot = st.conn === 'online' ? (s?.status === 'idle' || !s?.status ? 'online' : s.status) : st.conn;
-  const lbtn = ui.left ? '' : `<button class="icon-btn" data-act="left" title="Show sidebar (Ctrl+B)">${ICO.sideL}</button>`;
-  const rbtn = `<button class="icon-btn${ui.right ? ' on' : ''}" data-act="right" title="${ui.right ? 'Hide' : 'Show'} the Harness and Canvas panel (Ctrl+Alt+B)">${ICO.sideR}</button>`;
+  const lbtn = lay.side === 'col' ? '' : `<button class="icon-btn" data-act="left" title="${lay.form === 'wide' ? 'Show sidebar (Ctrl+B)' : 'Chats'}">${ICO.sideL}</button>`;
+  const ron = lay.panel !== 'off', rbtn = `<button class="icon-btn${ron ? ' on' : ''}" data-act="right" title="${ron ? 'Hide' : 'Show'} the Harness and Canvas panel (Ctrl+Alt+B)">${ICO.sideR}</button>`;
   const rnOpen = st.renaming && document.activeElement?.id === 'rn';
   if (!rnOpen) $('#head').innerHTML = lbtn + (!st.id ? `<h2>pidrassil</h2><span class="sp"></span>`
     : (st.renaming ? `<input id="rn" class="rn" value="${esc(titleOf())}" spellcheck="false" aria-label="Chat name">` : `<h2 class="rnable" data-act="rename" title="${esc(titleOf())} · click or F2 to rename">${esc(titleOf())}</h2>`)
@@ -1277,7 +1321,7 @@ function drawHead() {
   $('#msg').disabled = !st.id;
   const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
   drawBranchBar();
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
+  $('#msg').placeholder = !st.id ? 'Pick a chat first' : TOUCH ? (s?.viewing ? 'Reply to continue this branch' : running ? 'Queue a message for when pi is done' : `Message pi on ${m.name}…`) : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
   drawSum(); shellMode();
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
   const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
@@ -1348,8 +1392,9 @@ function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
   $('#tabs').innerHTML = ['harness', 'canvas', 'files', 'terminal'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
     + `<span class="sp"></span>${st.id && n ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
-    + (ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
-      : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button><button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>`);
+    + (lay.form === 'narrow' || lay.panel === 'over' ? `<button class="icon-btn" data-act="right" title="Close">${ICO.x}</button>`
+      : ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
+      : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button>` + (lay.form === 'wide' ? `<button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>` : '')); // a tablet hides it from the head
 }
 function drawPanel() {
   drawTabs();
@@ -1400,6 +1445,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   closeModels(); closeCpop();
   st.es?.close();
   Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
+  Object.assign(ui, Layout.show(vw(), ui, 'chat')); layout(false);
   if (tm.key !== chatKey()) termClose();
   fx.reset();
   Object.assign(hx, {data: null, of: '', sel: null, cur: null, open: {}});
@@ -1415,7 +1461,7 @@ function openChat(mi, id, {keepFocus} = {}) {
 function closeChat() {
   st.es?.close(); closeModels(); closeCpop(); termClose();
   Object.assign(st, {m: null, id: null, items: new Map(), meta: null, sel: null, renaming: false});
-  att = []; $('#msg').value = ''; drawAtts();
+  att = []; $('#msg').value = ''; drawAtts(); layout(false);
   history.replaceState(null, '', location.pathname); drawAll();
 }
 function connect() {
@@ -1547,13 +1593,15 @@ document.addEventListener('click', async ev => {
   else if (a === 'dlgclose') $('#dlg').style.display = 'none';
   else if (a === 'rm') { ev.stopPropagation(); if (confirm(d.m.startsWith('ws:') ? `Remove ${d.m.slice(3)} from the sidebar? Its folders and chats are kept.` : `Remove ${d.m}? Its keeper and chats stay on that machine.`)) { if (st.m === d.m) { st.es?.close(); st.m = st.id = null; drawHead(); drawChat(); drawPanel(); } hub('/api/machines', {remove: d.m}).then(pollAll, e => toast(e.message, true)); } }
   else if (a === 'grp') { if (!d.k) return; st.open[d.k] = !t.parentElement.classList.contains('open'); st.sel = null; draw(); }
-  else if (a === 'node') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; if (!ui.right) toggle('right'); if (st.tab !== 'harness') { st.tab = 'harness'; drawPanel(); } draw(); }
+  else if (a === 'node') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; showPane('panel', {auto: true}); if (st.tab !== 'harness') { st.tab = 'harness'; drawPanel(); } draw(); }
   else if (a === 'hxn') { hx.sel = hx.lane || hx.sel !== d.id ? d.id : null; hx.lane = false; st.sel = null; draw(); } // a click on the dots selects; on the name it toggles
   else if (a === 'hxstep') { st.sel = d.id; const i = [...st.items.values()].filter(e => e.k !== 'note').findIndex(e => e.id === d.id); hx.cur = i < 0 ? null : i; draw(); }
   else if (a === 'hxback') { st.sel = null; draw(); }
   else if (a === 'hxmore') { hx.open[d.id] = !hx.open[d.id]; drawHarness(); }
   else if (a === 'hxlive') { hx.cur = null; drawHarness(); }
   else if (a === 'left' || a === 'right' || a === 'full') toggle(a);
+  else if (a === 'scrim') relayout(Layout.back(vw(), ui, !!st.id));
+  else if (a === 'pal') openPal('cmd');
   else if (a === 'models') mp.open ? closeModels() : openModels();
   else if (a === 'pickmodel') { const m = mp.data?.models.find(x => x.provider === d.p && x.id === d.id); closeModels(); setModel({provider: d.p, modelId: d.id}, `Model: ${m?.name || d.id}. Takes effect from the next message.`); }
   else if (a === 'think') setModel({thinking: d.l});
@@ -1813,7 +1861,7 @@ function cvCheck(quiet) {
   st.cv.sig = sig;
   const fresh = st.cv.ready && !quiet && old && list.find(x => !old.has(x.key));
   if (fresh && prefs.autoCanvas === 'open') {
-    st.cv.file = fresh.key; if (!ui.right) toggle('right');
+    st.cv.file = fresh.key; showPane('panel', {auto: true});
     st.tab = 'canvas'; drawPanel(); return true;
   }
   drawTabs();
@@ -1989,7 +2037,7 @@ function drawFiles() {
 }
 function fxOpen(p, dir) {
   if (dir) { fx.open.has(p) ? fx.open.delete(p) : fx.open.add(p); fx.focus = p; return fxDrawList(); }
-  if (st.tab !== 'files') { st.tab = 'files'; if (!ui.right) toggle('right'); }
+  if (st.tab !== 'files') { st.tab = 'files'; showPane('panel'); }
   fx.view = {p, data: null, err: '', raw: false};
   drawPanel();
   chatApi('/file?path=' + encodeURIComponent(p)).then(r => { if (fx.view?.p === p) { fx.view.data = r; drawFxView(); } }, e => { if (fx.view?.p === p) { fx.view.err = e.message; drawFxView(); } });
@@ -2196,7 +2244,7 @@ function pickFolder() {
   openPal('list', {title: 'New chat in which folder?', items});
 }
 function showTab(t) {
-  if (!ui.right) toggle('right');
+  showPane('panel');
   if (st.tab !== t) { st.tab = t; drawPanel(); }
   if (t === 'terminal') return tm.xt?.focus();
   (t === 'files' && ($('#fxview') || $('#fxlist .fxrow') || $('#fxq')) || $('#panel')).focus();
@@ -2275,7 +2323,7 @@ function nextAttention() {
   openChat(next.m, next.id);
 }
 function focusSide() {
-  if (!ui.left) toggle('left');
+  showPane('side');
   const el = $('#side .srow.on') || $('#side [data-nav]'); if (el) { el.focus(); el.scrollIntoView({block: 'nearest'}); }
 }
 $('#side').addEventListener('keydown', e => {
@@ -2529,7 +2577,7 @@ function onEsc() {
   if (cvt.ann || cvt.pick) return cvStop();
   if (mp.open) { closeModels(); return $('#msg').focus(); }
   if ($('#lb').style.display === 'grid') { $('#lb').style.display = 'none'; return; }
-  if (ui.full) return toggle('full');
+  if (ui.full || ui.sheet) return relayout(Layout.back(vw(), ui, !!st.id));
   if (document.activeElement?.closest?.('#side,#panel,.ask')) return focusMsg();
   if (busy()) {
     if (Date.now() - escAt < 1500) { escAt = 0; return stopAgent(); }
