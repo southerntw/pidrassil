@@ -24,6 +24,12 @@
       if (w >= BESIDE) return { form, side, panel: s.right ? 'col' : 'off' };
       return { form, side, panel: s.sheet === 'panel' ? 'over' : 'off' };
     },
+    // the state the page opens with, from what was saved and the Panel setting: 'last' (as you left it, the
+    // default), 'shown' or 'hidden'. The first time, the panel is hidden: the chat is what you came for
+    opening(saved, panel) {
+      const s = { left: true, right: false, ...saved, full: false, sheet: null };
+      return panel === 'shown' || panel === 'hidden' ? { ...s, right: panel === 'shown' } : s;
+    },
     // the sidebar button ('left'), the panel button ('right') and the full-view button ('full'): the next state
     toggle(w, s, what) {
       const form = Layout.form(w), sheet = p => ({ ...s, sheet: s.sheet === p ? null : p });

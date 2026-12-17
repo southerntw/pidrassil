@@ -2,13 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/layout.js';
 
-const { form, of, toggle, show, back } = globalThis.Layout;
+const { form, of, toggle, show, back, opening } = globalThis.Layout;
 const PHONE = 390, TABLET = 800, TABLET_WIDE = 1024, COMPUTER = 1440;
 const saved = (over = {}) => ({ left: true, right: true, full: false, sheet: null, ...over });
 const panes = (w, s, chat = true) => { const l = of(w, s, chat); return [l.side, l.panel]; };
 
 test('the form follows the width: a phone, a tablet, a computer', () => {
   assert.deepEqual([PHONE, 699, 700, TABLET, TABLET_WIDE, 1099, 1100, COMPUTER].map(form), ['narrow', 'narrow', 'mid', 'mid', 'mid', 'mid', 'wide', 'wide']);
+});
+
+test('the page opens with the panel as you left it, unless the Panel setting says shown or hidden; the first time, hidden', () => {
+  const first = opening({}, 'last');
+  assert.deepEqual([first.left, first.right, first.full, first.sheet], [true, false, false, null]);
+  assert.equal(opening({ right: true, lw: 300 }, 'last').right, true);
+  assert.equal(opening({ right: true }, 'hidden').right, false);
+  assert.equal(opening({ right: false }, 'shown').right, true);
+  assert.equal(opening({ lw: 300 }, 'hidden').lw, 300); // widths are kept
+  assert.deepEqual(opening({ sheet: 'side', full: true }, 'last').sheet, null); // never saved, but never trusted
 });
 
 test('on a computer: three columns, each hidden as saved, and the panel can fill the window', () => {

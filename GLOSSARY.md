@@ -77,6 +77,11 @@ _Avoid_: history, messages, log
 The start of pi's last reply in a **Chat**, on one line without markdown marks: what a notification about the chat says.
 _Avoid_: preview, snippet, excerpt
 
+**Unread**:
+What arrived in a **Chat** since you last had it on screen on this device. The sidebar marks such a chat, and
+the chat shows a line, "New since you last looked", above its first unread **Item**.
+_Avoid_: unseen, new messages
+
 **Item**:
 One thing in a **Chat transcript**: a message of yours, a passage of pi's reply, a tool call, a note, or a question.
 _Avoid_: message, entry, event, row
@@ -129,3 +134,7 @@ _Avoid_: responsive mode, view
 **Theme**:
 The page's palette: Light, Dark, or Match system, which follows the operating system. A setting saved in the browser; shell items, code blocks and the **Terminal** stay dark in both.
 _Avoid_: dark mode, skin, color scheme
+
+**Chime**:
+The short sound the page plays when the open chat finishes, picked in the settings (or none). Synthesized in the page, no audio files. A stopped run gets no chime.
+_Avoid_: beep, ding, notification sound (a notification is the system's, not the page's)

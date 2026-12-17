@@ -189,6 +189,9 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .ask .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ask input{display:block;margin-top:10px;width:min(420px,100%);padding:8px 11px;border:1px solid var(--goldline);border-radius:8px;background:var(--surface);outline:0}
 .ask .res{margin-top:6px;font-size:13px;color:var(--dim)}
+/* above what arrived since you last had the chat on screen (public/unread.js) */
+.unreadline{display:flex;align-items:center;gap:10px;color:var(--bad);font-size:11.5px;font-weight:600;letter-spacing:.04em;margin:4px 0}
+.unreadline::before,.unreadline::after{content:"";flex:1;height:1px;background:var(--bad);opacity:.45}
 .note{align-self:center;color:var(--goldink);background:var(--goldbg);border:1px solid var(--goldline);padding:6px 12px;border-radius:999px;font-size:12.5px;max-width:90%;overflow-wrap:anywhere;text-align:center}
 .note.bad{color:var(--bad);background:var(--badbg);border-color:var(--badline)}
 .whim{display:flex;align-items:center;gap:8px;font-weight:500;min-width:0}
@@ -571,6 +574,8 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="pending.js"></script>
 <script src="layout.js"></script>
 <script src="swipe.js"></script>
+<script src="unread.js"></script>
+<script src="chime.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -842,7 +847,8 @@ const short = (p, m) => m?.home && p.startsWith(m.home) ? '~' + p.slice(m.home.l
 
 /* ---------- layout: which panes are on screen (public/layout.js). On a computer the sidebar and the Harness/Canvas
    panel can be hidden and resized, and the panel can fill the window; a smaller screen brings one up over the chat ---------- */
-const ui = Object.assign({left: true, right: true, lw: null, rw: null}, JSON.parse(localStorage.getItem('pidrassil.ui') || '{}'), {full: false, sheet: null});
+// the Panel setting is read here, before prefs is set up further down (its default is 'last')
+const ui = Layout.opening({lw: null, rw: null, ...JSON.parse(localStorage.getItem('pidrassil.ui') || '{}')}, (() => { try { return JSON.parse(localStorage.getItem('pidrassil.prefs')).panel; } catch {} })());
 const TOUCH = matchMedia('(hover:none)').matches; // a phone or tablet: no keyboard shortcuts to mention
 const vw = () => { try { return innerWidth / ZF(); } catch { return innerWidth; } }; // in zoomed pixels; ZF is defined further down
 let lay = Layout.of(vw(), ui, false);
@@ -1175,8 +1181,10 @@ function chatHTML() {
     + (e.img ? `<div class="thumbs">${shots(e)}</div>` : '');
   let out = '', i = 0, afterUser = true, nUser = 0;
   const kb = (k, n) => n < 9 ? `<kbd>${k}</kbd>` : '';
+  const unreadLine = '<div class="unreadline">New since you last looked</div>';
   while (i < items.length) {
     const e = items[i];
+    if (e.id === st.unread && !isTool(e)) out += unreadLine;
     if (!isTool(e)) {
       if (e.k === 'user') {
         const acts = `<div class="macts"><button type="button" data-act="fork" data-id="${esc(e.id)}" data-n="${nUser}" title="Start a new chat from here, with this message ready to edit">Fork from here</button><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div>`;
@@ -1193,6 +1201,7 @@ function chatHTML() {
     }
     let j = i; while (j < items.length && isTool(items[j])) j++;
     const g = items.slice(i, j), key = st.id + ':' + e.id, busy = live && j === items.length, open = st.open[key] || g.some(x => x.id === st.sel);
+    if (g.some(x => x.id === st.unread)) out += unreadLine;
     const thumbs = open ? '' : g.map(x => shots(x, true)).join('');
     out += `<div class="grp${open ? ' open' : ''}${busy ? ' busy' : ''}"><div class="gh" data-act="grp" data-k="${esc(key)}">${ICO.chev}${busy ? whimHTML(doing(g.findLast(x => x.run) || g[g.length - 1])) : `<span class="gt">${esc(summary(g))}</span>`}</div>`
       + (open ? `<div class="grpbody">${g.map(line).join('')}</div>` : '') + (thumbs ? `<div class="thumbs">${thumbs}</div>` : '') + `</div>`;
@@ -1480,19 +1489,12 @@ function drawChat() {
 const drawAll = () => { drawSide(); drawHead(); drawPanel(); drawChat(); };
 let queued = false;
 const draw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawChat(); drawHarness(); cvCheck(); }); };
-// A short marimba run (C-E-G-C) when the open chat finishes. Synthesized, no audio file. Browsers keep audio
-// locked until the first click or key press, so the context is resumed then; after that it plays in background tabs too.
+// The chime (public/chime.js) when the open chat finishes. Browsers keep audio locked until the first click or key
+// press, so the context is resumed then; after that it plays in background tabs too.
 let audio;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => (audio ||= new AudioContext()).resume(), {once: true, capture: true});
 function doneSound() {
-  if (!prefs.sound || !audio || audio.state !== 'running') return;
-  const t0 = audio.currentTime + .02;
-  [523, 659, 784, 1047].forEach((f, i) => { const t = t0 + i * .075; note(f, t, .45, .16); note(f * 4, t, .08, .04); });
-  function note(f, t, dur, vol) {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + .05);
-  }
+  if (audio?.state === 'running') Chime.play(audio, prefs.sound);
 }
 // act: {label, run} adds a button (Undo, …); Ctrl+Z runs it while the toast is up
 function toast(t, bad, act) {
@@ -1510,7 +1512,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
   Object.assign(ui, Layout.show(vw(), ui, 'chat')); layout(false);
   if (tm.key !== chatKey()) termClose();
   fx.reset();
@@ -1536,7 +1538,7 @@ function connect() {
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
   on('reset', () => { st.items.clear(); draw(); });
   on('meta', d => { if (st.meta?.id === d.id && ChatStatus.change(st.meta, d) === 'finished') doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
-  on('item', d => { st.items.set(d.id, d); if (d.k === 'user') settlePending(); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
+  on('item', d => { st.items.set(d.id, d); markRead(); if (d.k === 'user') settlePending(); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
     it.txt += d.d;
@@ -1549,8 +1551,10 @@ function connect() {
   on('canvas', () => pollCanvas());
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
-    st.conn = 'online'; settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
-    if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { $('#chat').scrollTop = 1e9; }));
+    if (!d.resumed) st.unread = Unread.since([...st.items.values()], readTo[chatKey()]);
+    st.conn = 'online'; markRead(); settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
+    // opened: start at what is new, or at the end
+    if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.unreadline'); if (l) l.scrollIntoView({block: 'center'}); else $('#chat').scrollTop = 1e9; }));
   });
   es.onerror = () => {
     if (my !== st.gen) return;
@@ -1597,6 +1601,7 @@ async function send(mode = 'followUp') {
   if (!imgs.length && text.startsWith('!')) return runShell(text);
   if (imgs.length && st.meta?.vision === false) return toast(`${st.meta.model} cannot read images. Pick another model first.`, true);
   el.value = ''; att = []; drawAtts(); grow(); closeCpop(); hist.i = -1; saveDrafts();
+  st.unread = null; // you are writing in it: you have caught up
   if (text) { const sent = [text, ...LS.get('sent', []).filter(x => x !== text)].slice(0, 100); LS.set('sent', sent); }
   askNotify(true);
   // shown as pending at once: on another machine the keeper may take seconds to answer, and longer to show it back
@@ -1776,6 +1781,23 @@ function markSeen() {
   seen[chatKey()] = Date.now();
   clearTimeout(seenT); seenT = setTimeout(() => LS.set('seen', Object.fromEntries(Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 500))), 800);
 }
+// what of each chat you have had on screen, for the line above what is new (public/unread.js): chat key -> item id
+const readTo = LS.get('readTo', {});
+let readT = 0;
+function markRead() {
+  if (!st.id || document.hidden || st.conn !== 'online') return;
+  const k = chatKey(), to = Unread.mark([...st.items.values()]);
+  if (!to || readTo[k] === to) return;
+  readTo[k] = to;
+  clearTimeout(readT); readT = setTimeout(() => { const keep = new Set(mru); LS.set('readTo', Object.fromEntries(Object.entries(readTo).filter(([x]) => keep.has(x)))); }, 800);
+}
+// back on the page after it was hidden (another tab, the app in the background): a line above what came meanwhile
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !st.id || st.conn !== 'online') return;
+  const from = Unread.since([...st.items.values()], readTo[chatKey()]);
+  if (from) { st.unread = from; draw(); }
+  markRead();
+});
 const isUnread = (key, c) => c.status === 'idle' && c.mtime > Math.max(seen[key] || 0, SEEN0) + 1500;
 function togglePin(key) { pins.has(key) ? pins.delete(key) : pins.add(key); LS.set('pins', [...pins]); drawSide(); toast(pins.has(key) ? 'Pinned to the top of the list.' : 'Unpinned.'); }
 // every chat on every machine, flat
@@ -1797,8 +1819,9 @@ function fuzzy(q, s) {
 }
 
 /* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
-const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: true, notify: true, tabCount: true, autoCanvas: 'open', cost: true, summaries: false, theme: 'system'};
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, summaries: false, theme: 'system', panel: 'last'};
 const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
+prefs.sound = Chime.resolve(prefs.sound); // true or false, from before there was a choice
 const ZF = () => (prefs.zoom || 100) / 100;
 function applyPrefs() {
   document.documentElement.style.zoom = prefs.zoom === 100 ? '' : String(prefs.zoom / 100);
@@ -1812,6 +1835,7 @@ function setPref(k, v) {
   if (k === 'autoCanvas' && st.tab === 'canvas') { st.cv.sig = null; drawPanel(); }
   if (k === 'summaries' && v) maybeSummarize();
   if (k === 'notify' && v) askNotify();
+  if (k === 'panel' && v !== 'last') relayout(Layout.opening(ui, v)); // and now, not only next time
 }
 const kset = {m: null, data: null, err: ''};
 async function loadKset() {
@@ -1841,6 +1865,7 @@ function drawPrefs(keep) {
     + grp('Appearance', [
       `<div class="pset"><span>Theme<small>Match system follows your OS and changes with it.</small></span><div class="seg" role="radiogroup" aria-label="Theme">${[['light', '☀ Light'], ['dark', '☾ Dark'], ['system', '◐ Match system']].map(([v, t]) => `<label><input type="radio" name="theme" data-pref="theme" value="${v}"${prefs.theme === v ? ' checked' : ''}>${t}</label>`).join('')}</div></div>`,
       row('Interface size', 'Everything, including the sidebar and panels.', sel('zoom', [80, 90, 100, 110, 120, 135, 150].map(z => [z, z + '%']))),
+      row('Harness panel when pidrassil opens', 'On a computer or a wide tablet. The panel button shows and hides it any time.', sel('panel', [['last', 'As you left it'], ['shown', 'Shown'], ['hidden', 'Hidden']])),
       row('Chat text size', 'The messages in the chat.', sel('chatSize', [13, 14, 15, 16, 17, 18, 20].map(s => [s, s + ' px' + (s === 15 ? ' (default)' : '')]))),
     ])
     + grp('Message box', [
@@ -1851,7 +1876,7 @@ function drawPrefs(keep) {
       row('Pages, Markdown and images the agent writes', 'pi-monet pages always show up in the canvas.', sel('autoCanvas', [['open', 'Open them in the canvas'], ['list', 'Just list them'], ['off', 'Leave them out']])),
     ])
     + grp('Alerts', [
-      row('Chime when a chat finishes', '', chk('sound')),
+      row('Chime when a chat finishes', 'Plays when you pick one.', sel('sound', [...Chime.CHOICES, ['', 'None']])),
       row('Notifications', perm, chk('notify')),
       row('Count of chats that need you in the tab title', '', chk('tabCount')),
     ])
@@ -1869,6 +1894,7 @@ function drawPrefs(keep) {
 $('#prefs').addEventListener('change', e => {
   const el = e.target, k = el.dataset.pref;
   if (k) setPref(k, el.type === 'checkbox' ? el.checked : typeof PREFS0[k] === 'number' ? +el.value : el.value);
+  if (k === 'sound') { (audio ||= new AudioContext()).resume(); Chime.play(audio, prefs.sound); } // hear what you picked
   else if (el.dataset.kset) saveKset(el.dataset.kset, el.type === 'checkbox' ? el.checked : el.value);
 });
 $('#prefs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.kset === 'titleModel') { e.preventDefault(); e.target.blur(); } });
