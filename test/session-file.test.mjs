@@ -69,3 +69,13 @@ test('sessionMeta: id, folder, title, name and cost, refreshed when the file cha
   m = await sessionMeta(file);
   assert.equal(m.name, 'Named');
 });
+
+test('sessionMeta: the gist of the last reply with text, on one line and cut at a word', async () => {
+  const { b, file } = forked();
+  assert.equal((await sessionMeta(file)).gist, 'new answer');
+  b.user('go on'); b.say([{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: '## Done\n\nI **fixed** the `parser`\nand  ran the tests.' }]);
+  b.say([{ type: 'toolCall', id: 't1', name: 'bash', arguments: {} }]); // no text: the reply before stands
+  assert.equal((await sessionMeta(b.write(file))).gist, 'Done I fixed the parser and ran the tests.');
+  b.say('word '.repeat(60)); const long = (await sessionMeta(b.write(file))).gist;
+  assert.ok(long.length <= 141 && long.endsWith('word…'), long);
+});

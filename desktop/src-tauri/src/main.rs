@@ -197,6 +197,8 @@ struct Seen {
     guessed: bool,
     title: String,
     machine: String,
+    /// the gist of pi's last reply, cut short by the keeper; empty before the first
+    gist: String,
     /// the machine's key and the chat's id, as the keeper's page names the chat
     chat: (String, String),
 }
@@ -229,6 +231,7 @@ async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, Seen>, St
                         guessed: c["guessed"].as_bool().unwrap_or(false),
                         title: c["title"].as_str().unwrap_or("A chat").to_string(),
                         machine: name.clone(),
+                        gist: s("gist"),
                         chat: (key.to_string(), s("id")),
                     },
                 );
@@ -288,7 +291,8 @@ fn watch(app: AppHandle) {
                         for (id, c) in &now {
                             if let Some(head) = news(prev.get(id), c) {
                                 let chat = ChatRef { machine: c.chat.0.clone(), id: c.chat.1.clone() };
-                                notify(&app, head, &format!("{} · {}", c.title, c.machine), Some(chat));
+                                let body = if c.gist.is_empty() { &c.machine } else { &c.gist };
+                                notify(&app, &format!("{head} · {}", c.title), body, Some(chat));
                             }
                         }
                     }

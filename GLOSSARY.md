@@ -73,6 +73,10 @@ _Avoid_: state
 The **Items** of a **Chat**'s **Branch** in order: what is on screen. The same whether it was read from the **Session file** or watched during a **Run**.
 _Avoid_: history, messages, log
 
+**Gist**:
+The start of pi's last reply in a **Chat**, on one line without markdown marks: what a notification about the chat says.
+_Avoid_: preview, snippet, excerpt
+
 **Item**:
 One thing in a **Chat transcript**: a message of yours, a passage of pi's reply, a tool call, a note, or a question.
 _Avoid_: message, entry, event, row

@@ -102,7 +102,7 @@ async function allChats() {
     const live = chats.get(m.id);
     // no pi process of ours: guess. The file just changed, so a pi running in a terminal is writing it
     const guessed = !live?.live, status = !guessed ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
-    out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, ended: live?.ended || undefined, guessed: guessed || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
+    out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, ended: live?.ended || undefined, guessed: guessed || undefined, gist: m.gist || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
   }
   for (const c of chats.values()) if (!fileById.has(c.id)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
   return out;

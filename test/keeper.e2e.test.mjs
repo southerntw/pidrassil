@@ -123,7 +123,7 @@ test('a new chat runs a turn; afterwards the live items and the session file agr
   assert.deepEqual([...saved.items.values()].map(i => [i.id, i.txt]), [['u1', 'hi'], ['a2:0', 'You said: hi']]);
   assert.equal(saved.set.name, 'A Fake Title');
   const listed = (await call('/api/tree')).body.projects[0].chats.find(c => c.id === chat.id);
-  assert.deepEqual([listed.title, listed.status, listed.ended, listed.guessed], ['A Fake Title', 'idle', 'done', undefined]);
+  assert.deepEqual([listed.title, listed.status, listed.ended, listed.guessed, listed.gist], ['A Fake Title', 'idle', 'done', undefined, 'You said: hi']);
 });
 
 test('a `!` command runs through pi, streams its output, and is saved in the chat', async () => {

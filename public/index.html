@@ -2071,7 +2071,7 @@ function watchChats() {
 }
 function notifyChat(c, head, away) {
   if (!away || !prefs.notify || !canNotify() || Notification.permission !== 'granted') return;
-  const n = new Notification(head, {body: `${c.title} · ${c.mname}`, tag: c.key, icon: MARK});
+  const n = new Notification(`${head} · ${c.title}`, {body: c.gist || c.mname, tag: c.key, icon: MARK}); // gist: of pi's last reply
   n.onclick = () => { window.focus(); openChat(c.m, c.id); n.close(); };
 }
 
