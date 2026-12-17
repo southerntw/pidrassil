@@ -2673,9 +2673,15 @@ $('#msg').addEventListener('keydown', e => {
 $('#msg').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateCpop(); });
 addEventListener('beforeunload', saveDrafts);
 
+// #<machine>/<chat> opens that chat: at boot, and when something else sets the hash (the desktop app does, for a clicked notification)
+function openFromHash() {
+  const h = location.hash.slice(1), i = h.lastIndexOf('/'), mi = decodeURIComponent(h.slice(0, Math.max(i, 0))), id = decodeURIComponent(h.slice(i + 1));
+  if (i >= 0 && id && machines.some(m => m.key === mi) && ckey(mi, id) !== chatKey()) openChat(mi, id);
+}
+addEventListener('hashchange', openFromHash);
 function boot() {
   drawAll();
-  pollAll().then(() => { const h = location.hash.slice(1), i = h.lastIndexOf('/'), mi = decodeURIComponent(h.slice(0, Math.max(i, 0))); if (!st.id && i >= 0 && h.slice(i + 1) && machines.some(m => m.key === mi)) openChat(mi, decodeURIComponent(h.slice(i + 1))); });
+  pollAll().then(() => { if (!st.id) openFromHash(); });
 }
 drawAll();
 if (TOKEN) boot(); else showLogin();

@@ -3,7 +3,8 @@
 **Prototype.** A Tauri 2 shell around the keeper's web UI: a native window that opens your keeper's page, plus
 
 - a tray icon (Open, Reconnect, Change keeper…, Quit); closing the window keeps it in the tray,
-- Windows notifications when a chat needs you or finishes, unless the window is already in front,
+- Windows notifications when a chat needs you or finishes, unless the window is already in front; clicking one
+  while it is on screen opens that chat (not once it has moved to the Action Center),
 - a first-run screen that asks for the keeper URL with its token and checks it before saving,
 - no Windows title bar: the app draws its own minimize, maximize and close buttons (`src-tauri/src/winctl.js`,
   injected into every page) and the page headers marked `data-drag` move the window. Double-click one to maximize.

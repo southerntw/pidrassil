@@ -134,8 +134,38 @@ fn show(app: &AppHandle) {
     }
 }
 
-fn notify(app: &AppHandle, title: &str, body: &str) {
-    let _ = app.notification().builder().title(title).body(body).show();
+/// The chat a notification is about, carried in the notification so a click on it opens that chat.
+#[derive(Serialize, Deserialize)]
+struct ChatRef {
+    machine: String,
+    id: String,
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str, chat: Option<ChatRef>) {
+    let mut n = app.notification().builder().title(title).body(body);
+    if let Some(chat) = chat {
+        n = n.extra("chat", chat);
+    }
+    let _ = n.show();
+}
+
+/// A click on a notification: bring the window forward and, when it is about a chat, open that chat.
+/// The keeper's page opens the chat in its URL hash (#<machine>/<chat>) when the hash changes.
+fn open_chat(app: &AppHandle, chat: Option<ChatRef>) {
+    show(app);
+    let (Some(chat), Some(w)) = (chat, app.get_webview_window("main")) else { return };
+    let url = app.state::<AppState>().cfg.lock().unwrap().url.clone();
+    let Ok((origin, _)) = parse(&url) else { return };
+    // as encodeURIComponent, which the page decodes with
+    let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>().replace('+', "%20");
+    let hash = format!("{}/{}", enc(&chat.machine), enc(&chat.id));
+    if w.url().is_ok_and(|u| u.origin().ascii_serialization() == origin) {
+        let _ = w.eval(&format!("location.hash = {}", serde_json::json!(hash)));
+    } else if let Ok(mut u) = Url::parse(&url) {
+        // the setup page is showing: load the keeper's page on that chat
+        u.set_fragment(Some(&hash));
+        let _ = w.navigate(u);
+    }
 }
 
 #[tauri::command]
@@ -167,6 +197,8 @@ struct Seen {
     guessed: bool,
     title: String,
     machine: String,
+    /// the machine's key and the chat's id, as the keeper's page names the chat
+    chat: (String, String),
 }
 
 /// Every chat on every machine the keeper knows, keyed "machine|chat". A machine whose chats could not be
@@ -197,6 +229,7 @@ async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, Seen>, St
                         guessed: c["guessed"].as_bool().unwrap_or(false),
                         title: c["title"].as_str().unwrap_or("A chat").to_string(),
                         machine: name.clone(),
+                        chat: (key.to_string(), s("id")),
                     },
                 );
             }
@@ -254,7 +287,8 @@ fn watch(app: AppHandle) {
                     if let (Some((prev, _)), false) = (prev, in_front) {
                         for (id, c) in &now {
                             if let Some(head) = news(prev.get(id), c) {
-                                notify(&app, head, &format!("{} · {}", c.title, c.machine));
+                                let chat = ChatRef { machine: c.chat.0.clone(), id: c.chat.1.clone() };
+                                notify(&app, head, &format!("{} · {}", c.title, c.machine), Some(chat));
                             }
                         }
                     }
@@ -276,6 +310,14 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             *app.state::<AppState>().cfg.lock().unwrap() = load_cfg(&handle);
+            // a click on a notification (on Windows, only while its toast is on screen) opens its chat
+            let clicked = handle.clone();
+            app.notification().on_action(move |a| {
+                if a.action_id() == "tap" {
+                    let chat = a.notification().and_then(|n| n.extra().get("chat")).and_then(|v| serde_json::from_value(v.clone()).ok());
+                    open_chat(&clicked, chat);
+                }
+            })?;
 
             // HTML drag and drop stays with the page (images dropped on the chat get attached)
             let mut win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -331,7 +373,7 @@ fn main() {
                 let state = app.state::<AppState>();
                 let first_time = !std::mem::replace(&mut *state.told_about_tray.lock().unwrap(), true);
                 if first_time {
-                    notify(app, "pidrassil is still running", "It stays in the tray and tells you when a chat needs you. Quit from the tray icon.");
+                    notify(app, "pidrassil is still running", "It stays in the tray and tells you when a chat needs you. Quit from the tray icon.", None);
                 }
             }
         })
