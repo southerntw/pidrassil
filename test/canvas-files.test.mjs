@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/canvas-files.js';
+
+const { cards, keyOf, shown } = globalThis.CanvasFiles;
+const at = {cwd: '/w/proj', chatId: 'c1'};
+const user = id => ({id, k: 'user'});
+const say = id => ({id, k: 'say'});
+const tool = (id, name, path, more = {}) => ({id, k: 'tool', tool: name, paths: [path], done: true, ...more});
+const flat = m => [...m].map(([id, cs]) => [id, cs.map(c => `${c.key} ${c.made}`)]);
+
+test('a page the agent creates gets a card below its group once the run is done', () => {
+  const items = [user('u1'), tool('t1', 'write', '/w/proj/site/index.html', {args: '{"content": "<html><title>Cat &amp; timer</title>"}'}), say('a2')];
+  assert.deepEqual(flat(cards(items, {...at, live: true})), []); // still running
+  const done = cards(items, {...at, live: false});
+  assert.deepEqual(flat(done), [['t1', ['proj:site/index.html created']]]);
+  assert.equal(done.get('t1')[0].title, 'Cat & timer');
+  assert.equal(done.get('t1')[0].label, 'site/index.html');
+});
+
+test('only new pages count: not edits to files that were there, not code, not failed calls', () => {
+  const items = [user('u1'), tool('t1', 'edit', '/w/proj/old.html'), tool('t2', 'write', '/w/proj/app.js'), tool('t3', 'write', '/w/proj/x.svg', {err: true}),
+    tool('t4', 'write', '/elsewhere/a.html'), tool('t5', 'write', '/w/proj/.pi/notes.html'), tool('t6', 'write', '/w/proj/b.html', {done: false})];
+  assert.deepEqual(flat(cards(items, {...at, live: false})), []);
+});
+
+test('each run that changes the page shows it once, below the last group that touched it', () => {
+  const items = [user('u1'), tool('t1', 'write', '/w/proj/a.html'), tool('t2', 'edit', '/w/proj/a.html'), say('s1'), tool('t3', 'edit', '/w/proj/a.html'),
+    user('u2'), say('s2'), user('u3'), tool('t4', 'edit', '/w/proj/a.html')];
+  assert.deepEqual(flat(cards(items, {...at, live: false})), [['t3', ['proj:a.html created']], ['t4', ['proj:a.html edited']]]);
+  assert.deepEqual(flat(cards(items, {...at, live: true})), [['t3', ['proj:a.html created']]]); // the last run is not done
+});
+
+test('pi-monet pages open as canvas pages; calls inside another tool count too', () => {
+  const items = [user('u1'), {id: 't1', k: 'tool', tool: 'codemode', done: true, nested: [{tool: 'write', paths: ['/w/proj/.pi/monet/c1/board.html']}]}];
+  assert.deepEqual(flat(cards(items, {...at, live: false})), [['t1', ['monet:board.html created']]]);
+  assert.equal(keyOf('/w/proj/.pi/monet/other/board.html', at), null);
+});
+
+test('a closed canvas tab stays closed until the page changes', () => {
+  const list = [{key: 'proj:a.html', ver: 't1'}, {key: 'monet:b.html', ver: 5}];
+  assert.deepEqual(shown(list, {}).length, 2);
+  assert.deepEqual(shown(list, {'proj:a.html': 't1', 'monet:b.html': '5'}), []);
+  assert.deepEqual(shown(list, {'proj:a.html': 't0'}).map(x => x.key), ['proj:a.html', 'monet:b.html']);
+});

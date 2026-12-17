@@ -177,6 +177,17 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .tl.err b{color:var(--bad)}
 .tl.sub{margin-left:26px}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;padding:0 6px 6px}
+/* a File card: a page the agent made, below the tool group that made it (public/canvas-files.js) */
+.fcards{display:flex;flex-direction:column;gap:8px;align-self:stretch}
+.fcard{display:flex;align-items:center;gap:14px;width:100%;max-width:560px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--sh);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.fcard:hover{border-color:var(--line2)}
+.fcard .fi{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--goldbg);color:var(--goldink);border:1px solid var(--goldline)}
+.fcard .ft{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fcard .ft b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard .ft span{font-size:12.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard .fgo{flex:none;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.fcard:hover .fgo{color:var(--ink)}
+@media (max-width:520px){.fcard{gap:10px;padding:10px 12px}.fcard .fgo{font-size:0}.fcard .fgo::after{content:'›';font-size:18px}}
 .shot{width:300px;max-width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:var(--sh);cursor:zoom-in}
 .shot.mini{width:180px}
 .shot.live{border-color:var(--gold)}
@@ -292,6 +303,12 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .cvbar{display:flex;align-items:center;gap:6px;padding:10px 12px;flex:none;overflow:auto;background:var(--bg)}
 .cvbar button{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--side);white-space:nowrap;font:11.5px var(--mono);color:var(--dim)}
 .cvbar button.on{background:var(--surface);color:var(--ink);border-color:var(--line2);box-shadow:var(--sh)}
+.cvbar .cvtab{display:flex;align-items:center;flex:none;border-radius:999px;border:1px solid var(--line);background:var(--side)}
+.cvbar .cvtab.on{background:var(--surface);border-color:var(--line2);box-shadow:var(--sh)}
+.cvbar .cvtab button,.cvbar .cvtab button.on{border:0;background:none;box-shadow:none}
+.cvbar .cvtab.on>button{color:var(--ink)}
+.cvbar .cvtab .cvx{padding:3px 8px 3px 0;color:var(--faint);font-size:13px;line-height:1}
+.cvbar .cvtab .cvx:hover{color:var(--bad)}
 .termwrap{flex:1;min-height:0;background:var(--term);padding:8px 4px 4px 10px;display:flex}.termwrap>div{flex:1;min-width:0}
 .cvwrap{flex:1;min-height:0;padding:0 12px 12px;background:var(--bg);display:flex;position:relative}
 .cvtools{display:flex;gap:6px;align-items:center}
@@ -574,6 +591,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="swipe.js"></script>
 <script src="unread.js"></script>
 <script src="chime.js"></script>
+<script src="canvas-files.js"></script>
 <script src="cats.js"></script>
 <script>
 const $ = q => document.querySelector(q);
@@ -581,6 +599,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const dur = ms => ms == null ? '' : ms < 1000 ? Math.round(ms) + 'ms' : (ms / 1000).toFixed(1) + 's';
 const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 172800 ? 'yest.' : s < 1209600 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 604800) + 'w'; };
 const ICO = {
+  page: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18M6 6.3h.01M8.5 6.3h.01M7 12.5l-2 2 2 2M17 12.5l2 2-2 2M13.5 11.5l-3 6"/></svg>',
   github: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>',
   plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   search: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -1174,6 +1193,10 @@ function chatHTML() {
   const line = e => `<div class="tl${e.err ? ' err' : ''}${st.sel === e.id ? ' sel' : ''}" data-act="node" data-id="${esc(e.id)}">${badge(e)}<b>${esc(e.tool)}</b><span class="mono">${esc(e.arg)}</span><em>${dur(e.ms)}</em></div>`
     + (e.nested || []).map(c => `<div class="tl sub${c.err ? ' err' : ''}" data-act="node" data-id="${esc(e.id)}">${badge({k: 'tool', tool: c.tool, err: c.err})}<b>${esc(c.tool)}</b><span class="mono">${esc(c.arg)}</span><em>${dur(c.ms)}</em></div>`).join('')
     + (e.img ? `<div class="thumbs">${shots(e)}</div>` : '');
+  // a keeper started before canvas-files.js existed does not serve it: no cards until it restarts
+  const cards = window.CanvasFiles ? CanvasFiles.cards(items, {cwd: st.meta?.cwd, chatId: st.id, live}) : new Map();
+  const cardHTML = c => `<button type="button" class="fcard" data-act="fcard" data-f="${esc(c.key)}" title="Show ${esc(c.label)} in the canvas"><span class="fi">${ICO.page}</span>`
+    + `<span class="ft"><b>${esc(c.title || c.label.split('/').pop())}</b><span>${c.kind === 'monet' ? 'Canvas page' : /\.svg$/i.test(c.label) ? 'Drawing' : 'Page'} · ${c.made} · ${esc(c.label)}</span></span><span class="fgo">Show in canvas ›</span></button>`;
   let out = '', i = 0, afterUser = true, nUser = 0;
   const kb = (k, n) => n < 9 ? `<kbd>${k}</kbd>` : '';
   const unreadLine = '<div class="unreadline">New since you last looked</div>';
@@ -1200,6 +1223,8 @@ function chatHTML() {
     const thumbs = open ? '' : g.map(x => shots(x, true)).join('');
     out += `<div class="grp${open ? ' open' : ''}${busy ? ' busy' : ''}"><div class="gh" data-act="grp" data-k="${esc(key)}">${ICO.chev}${busy ? whimHTML(doing(g.findLast(x => x.run) || g[g.length - 1])) : `<span class="gt">${esc(summary(g))}</span>`}</div>`
       + (open ? `<div class="grpbody">${g.map(line).join('')}</div>` : '') + (thumbs ? `<div class="thumbs">${thumbs}</div>` : '') + `</div>`;
+    const fc = g.flatMap(x => cards.get(x.id) || []);
+    if (fc.length) out += `<div class="fcards">${fc.map(cardHTML).join('')}</div>`;
     i = j;
   }
   for (const p of pend[chatKey()] || []) if (p.into === 'chat') out += pendingHTML(p);
@@ -1676,6 +1701,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'img') { $('#lb').innerHTML = `<img src="${esc(d.src)}">`; $('#lb').style.display = 'grid'; }
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
   else if (a === 'cvfile') { st.cv.file = d.f; drawPanel(); }
+  else if (a === 'cvclose') cvCloseTab(d.f);
+  else if (a === 'fcard') cvShow(d.f);
   else if (a === 'cvann') cvMode(!cvt.ann);
   else if (a === 'cverrs') cvErrors();
   else if (a === 'cvundo') cvUndo();
@@ -1936,7 +1963,29 @@ function cvList() {
     for (const [p, ver] of [...seen].reverse()) out.push({key: 'proj:' + p.slice(root.length), label: p.slice(root.length), kind: 'proj', ver});
   }
   for (const rel of st.cv.extra) if (!out.some(x => x.key === 'proj:' + rel)) out.push({key: 'proj:' + rel, label: rel, kind: 'proj', ver: 0});
-  return out;
+  return window.CanvasFiles ? CanvasFiles.shown(out, cvClosed()[chatKey()]) : out;
+}
+// canvas tabs you closed, per chat: chat key -> {canvas key: the version it had}. They come back when the page changes.
+const cvClosed = () => LS.get('cvClosed', {});
+function cvSetClosed(key, ver) {
+  const all = cvClosed(), mine = all[chatKey()] ||= {};
+  if (ver === undefined) delete mine[key]; else mine[key] = String(ver);
+  if (!Object.keys(mine).length) delete all[chatKey()];
+  LS.set('cvClosed', all);
+}
+function cvCloseTab(key) {
+  const list = cvList(), i = list.findIndex(x => x.key === key);
+  if (i < 0) return;
+  cvSetClosed(key, list[i].ver);
+  if (key.startsWith('proj:')) st.cv.extra = st.cv.extra.filter(r => 'proj:' + r !== key);
+  if (st.cv.file === key) st.cv.file = (list[i + 1] || list[i - 1])?.key || null;
+  st.cv.sig = null; cvCheck(true); drawTabs(); drawPanel();
+}
+// open a page in the canvas, from a File card or the Files tab, even if its tab was closed
+function cvShow(key) {
+  cvSetClosed(key);
+  if (key.startsWith('proj:') && !st.cv.extra.includes(key.slice(5))) st.cv.extra.push(key.slice(5));
+  st.cv.file = key; st.cv.sig = null; showTab('canvas'); drawPanel();
 }
 // called after every redraw: notices new or rewritten files. A new one opens in the canvas if the setting says so;
 // what was already there when the chat opened does not.
@@ -1968,7 +2017,7 @@ function drawCanvas() {
   if (!list.length) { $('#panel').innerHTML = `<div class="empty"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span></div></div>`; return; }
   if (!list.some(x => x.key === st.cv.file)) st.cv.file = list[0].key;
   const it = list.find(x => x.key === st.cv.file), rel = it.label;
-  const bar = `<div class="cvbar">${list.map(x => `<button class="${x.key === st.cv.file ? 'on' : ''}" data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.label)}">${esc(x.label.split('/').pop())}</button>`).join('')}<span style="flex:1"></span>`
+  const bar = `<div class="cvbar">${list.map(x => `<span class="cvtab${x.key === st.cv.file ? ' on' : ''}"><button data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.label)}">${esc(x.label.split('/').pop())}</button><button class="cvx" data-act="cvclose" data-f="${esc(x.key)}" title="Close (it comes back if the agent changes it)" aria-label="Close ${esc(x.label)}">×</button></span>`).join('')}<span style="flex:1"></span>`
     + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>`;
   if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
   if (/\.(md|markdown)$/i.test(rel)) {
@@ -2156,7 +2205,7 @@ function fxMention(p) {
   const add = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + p + ' ';
   el.value = pre + add + el.value.slice(at); grow(); saveDrafts(); el.focus(); el.setSelectionRange(at + add.length, at + add.length);
 }
-function fxCanvas(p) { if (!st.cv.extra.includes(p)) st.cv.extra.push(p); st.cv.file = 'proj:' + p; st.cv.sig = null; showTab('canvas'); }
+const fxCanvas = p => cvShow('proj:' + p);
 $('#panel').addEventListener('input', e => { if (e.target.id === 'fxq') { fx.q = e.target.value; fxDrawList(); $('#fxlist').scrollTop = 0; } });
 $('#panel').addEventListener('keydown', e => {
   if (st.tab !== 'files' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;

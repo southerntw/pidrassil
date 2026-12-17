@@ -77,6 +77,11 @@ _Avoid_: history, messages, log
 The start of pi's last reply in a **Chat**, on one line without markdown marks: what a notification about the chat says.
 _Avoid_: preview, snippet, excerpt
 
+**File card**:
+A box in a **Chat** for a page the agent created there (an .html or .svg file, or a pi-monet page), below the tool
+group of the **Run** that made or changed it, shown once that run is done. It opens the page in the canvas.
+_Avoid_: artifact card, attachment
+
 **Unread**:
 What arrived in a **Chat** since you last had it on screen on this device. The sidebar marks such a chat, and
 the chat shows a line, "New since you last looked", above its first unread **Item**.
