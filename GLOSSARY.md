@@ -65,9 +65,14 @@ _Avoid_: turn, task, job
 **Background job**:
 A command pi started in a **Chat** and left running after its **Run** ended, such as a long test run. It belongs to
 the **pi process** that started it and stops with it. When it ends, pi starts a new **Run** by itself to say how it went.
-pi can do this when the pi-background extension is installed. The chat lists the jobs of its pi process in a strip on
-the composer, where you can read what one printed and stop it; one that is over stays there until your next message.
+pi can do this when the pi-background extension is installed. The chat lists the jobs that run in a strip on the
+composer, where you can read what one printed and stop it; one that is over is a **Job card**.
 _Avoid_: task, background task, process
+
+**Job card**:
+A box in a **Chat** for a **Background job** that is over, where pi reported it: what the job was, how it ended and the
+last line it printed. A click opens everything it printed, while the machine still keeps that.
+_Avoid_: job note, job result
 
 **Chat status**:
 What a **Chat** is doing now: idle, running (a **Run** is under way), or needs you (pi is waiting for an answer).

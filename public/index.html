@@ -187,6 +187,15 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .fcard .ft span{font-size:12.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcard .fgo{flex:none;font-size:12.5px;color:var(--dim);white-space:nowrap}
 .fcard:hover .fgo{color:var(--ink)}
+/* a Job card: a Background job that is over (public/jobs.js), opened to what it printed */
+.jcard{display:flex;flex-direction:column;align-self:stretch;max-width:560px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--sh);overflow:hidden}
+.jcard .fcard{border:0;box-shadow:none;border-radius:0;max-width:none}
+.jcard .fi.done{background:var(--leafbg);color:var(--forest);border-color:var(--leafline)}
+.jcard .fi.failed{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.jcard .fi.stopped{background:var(--side);color:var(--dim);border-color:var(--line2)}
+.jcard .ft span.bad{color:var(--bad)}
+.jcard pre{margin:0;background:var(--term);color:var(--termink);font:12px/1.55 var(--mono);padding:10px 14px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.jcard .jgone{padding:10px 14px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line)}
 @media (max-width:520px){.fcard{gap:10px;padding:10px 12px}.fcard .fgo{font-size:0}.fcard .fgo::after{content:'›';font-size:18px}}
 .shot{width:300px;max-width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:var(--sh);cursor:zoom-in}
 .shot.mini{width:180px}
@@ -514,7 +523,6 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 .jbid{font:500 11.5px var(--mono);color:var(--dim);flex:none}
 .jbnm{font-weight:500;flex:0 1 auto;min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jbtm{font:11.5px var(--mono);color:var(--dim);flex:none}
-.jbst{font:500 11px var(--mono);flex:none;color:var(--faint)}.jbst.done{color:var(--leaf)}.jbst.failed{color:var(--bad)}
 .jblast{flex:1;min-width:0;font:11.5px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jbx{flex:none;width:22px;height:22px;border-radius:6px;color:var(--faint);font-size:15px;line-height:1;display:grid;place-items:center}
 .jbx:hover{background:var(--badbg);color:var(--bad)}
@@ -656,6 +664,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const dur = ms => ms == null ? '' : ms < 1000 ? Math.round(ms) + 'ms' : (ms / 1000).toFixed(1) + 's';
 const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 172800 ? 'yest.' : s < 1209600 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 604800) + 'w'; };
 const ICO = {
+  job: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></svg>',
   page: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18M6 6.3h.01M8.5 6.3h.01M7 12.5l-2 2 2 2M17 12.5l2 2-2 2M13.5 11.5l-3 6"/></svg>',
   github: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>',
   plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -1252,6 +1261,14 @@ function chatHTML() {
     + (e.img ? `<div class="thumbs">${shots(e)}</div>` : '');
   // a keeper started before canvas-files.js existed does not serve it: no cards until it restarts
   const cards = window.CanvasFiles ? CanvasFiles.cards(items, {cwd: st.meta?.cwd, chatId: st.id, live, pages: st.cv.files}) : new Map();
+  // a Job card (public/jobs.js): a click opens what the job printed, which the keeper reads from its log
+  const jobCardHTML = e => {
+    const c = Jobs.card(e), open = jb.cards.get(st.id + ':' + e.id), h = open?.text != null ? open : null;
+    return `<div class="jcard"><button type="button" class="fcard" data-act="jobcard" data-id="${esc(e.id)}" aria-expanded="${!!open}" title="${esc(e.cmd)}"><span class="fi ${c.kind}">${ICO.job}</span>`
+      + `<span class="ft"><b>${esc(c.title)}</b><span class="${c.kind === 'failed' ? 'bad' : ''}">${esc(c.sub)}</span></span><span class="fgo">${open ? 'Hide output ▴' : 'Output ›'}</span></button>`
+      + (!open ? '' : !h ? `<div class="jgone">Reading what it printed…</div>` : h.gone ? `<div class="jgone">What it printed is gone: pi-background keeps it in the temp folder, which the machine has cleared since.</div>`
+        : `<pre class="scroll">${esc(h.text || 'It printed nothing.')}</pre>`) + `</div>`;
+  };
   const cardHTML = c => `<button type="button" class="fcard" data-act="fcard" data-f="${esc(c.key)}" title="Show ${esc(c.label)} in the canvas"><span class="fi">${ICO.page}</span>`
     + `<span class="ft"><b>${esc(c.title || c.label.split('/').pop())}</b><span>${c.kind === 'monet' ? 'Canvas page' : /\.svg$/i.test(c.label) ? 'Drawing' : 'Page'} · ${c.made} · ${esc(c.label)}</span></span><span class="fgo">Show in canvas ›</span></button>`;
   // Reply details, for what the settings ask for. A keeper started before reply-details.js existed does not serve it
@@ -1275,6 +1292,7 @@ function chatHTML() {
       else if (e.k === 'say') { out += `<div class="m say">${afterUser ? `<div class="who">${markImg()}<span>pi</span></div>` : ''}<div class="macts"><button type="button" data-act="copy" data-id="${esc(e.id)}">Copy</button></div><div data-say="${esc(e.id)}">${md(e.txt)}</div>${detailHTML(e.id)}</div>`; afterUser = false; }
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>` + detailHTML(e.id, true);
       else if (e.k === 'shell') out += shellHTML(e);
+      else if (e.k === 'job' && window.Jobs) out += jobCardHTML(e);
       else if (e.k === 'ask') out += `<div class="ask"><h4>${ICO.ask}${esc(e.title || 'The agent needs an answer')}</h4>${e.message ? `<div class="msgtxt">${esc(e.message)}</div>` : ''}` + (e.res ? `<div class="res">${esc(e.res)}</div>`
         : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes${kb('Y', 0)}</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No${kb('N', 0)}</button></div>`
         : e.method === 'select' ? `<div class="btns">${(e.options || []).map((o, k) => `<button class="btn${k ? '' : ' go'}" data-act="ans" data-rid="${esc(e.rid)}" data-v="${esc(o)}">${esc(o)}${kb(k + 1, k)}</button>`).join('')}<button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`
@@ -1565,10 +1583,9 @@ function drawPanel() {
   else if (st.tab === 'terminal') drawTerminal();
   else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
 }
-// the jobs strip: the Background jobs of the chat's pi process, on the composer (public/jobs.js). A click on a job
-// opens what it printed; folded, the strip is one line. A keeper started before jobs existed sends none
-const jb = {key: '', open: null, last: {}, text: '', sig: '', busy: false, again: false, folded: null};
-const JDOT = {running: 'running', done: 'online', failed: 'needs-you', stopped: ''};
+// the jobs strip: the Background jobs of the chat's pi process that run, on the composer (public/jobs.js). A click on
+// a job opens what it printed; folded, the strip is one line. A job that is over is a Job card in the chat. A keeper started before jobs existed sends none
+const jb = {key: '', open: null, last: {}, text: '', sig: '', busy: false, again: false, folded: null, cards: new Map()}; // cards: chat:item -> what a Job card you opened shows
 function drawJobs() {
   jb.folded ??= LS.get('jobsFolded', false);
   if (jb.key !== chatKey()) Object.assign(jb, {key: chatKey(), open: null, last: {}, text: '', sig: ''});
@@ -1576,36 +1593,44 @@ function drawJobs() {
   const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, tall = el.offsetHeight;
   const settle = () => { if (stick && el.offsetHeight !== tall) c.scrollTop = c.scrollHeight; }; // the strip takes room from the chat: keep its end in view
   if (!s) { el.hidden = true; return settle(); }
-  const sig = s.rows.map(r => r.id + (r.end || '')).join(); // a job started or ended: read what they printed now
+  const sig = s.rows.map(r => r.id).join(); // a job started: read what they printed now
   if (sig !== jb.sig) { jb.sig = sig; pollJobs(true); }
   const set = (q, html) => { const e = $(q); if (e.innerHTML !== html) e.innerHTML = html; };
-  const dot = r => `<i class="dot ${JDOT[r.kind]}"></i>`, o = jb.folded ? null : s.open;
+  const dot = '<i class="dot running"></i>', o = jb.folded ? null : s.open;
   jb.open = s.open?.id || null;
   $('#jbout').hidden = !o; $('#jbrows').hidden = jb.folded;
   if (o) {
-    set('#jbhead', `<code title="${esc(o.cmd)}">$ ${esc(o.cmd.split('\n')[0])}</code>${o.kind === 'running' ? `<button type="button" class="stop" data-act="jobstop" data-id="${esc(o.id)}">Stop</button>` : ''}<button type="button" data-act="job" data-id="${esc(o.id)}">Close</button>`);
-    const log = $('#jblog'), text = jb.text || (o.kind === 'running' ? 'Nothing printed yet.' : 'It printed nothing.'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+    set('#jbhead', `<code title="${esc(o.cmd)}">$ ${esc(o.cmd.split('\n')[0])}</code><button type="button" class="stop" data-act="jobstop" data-id="${esc(o.id)}">Stop</button><button type="button" data-act="job" data-id="${esc(o.id)}">Close</button>`);
+    const log = $('#jblog'), text = jb.text || 'Nothing printed yet.', end = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
     if (log.textContent !== text) { log.textContent = text; if (end) log.scrollTop = log.scrollHeight; } // stays where you scrolled to
   }
-  set('#jbrows', s.rows.map(r => `<div class="jb${o?.id === r.id ? ' sel' : ''}" data-act="job" data-id="${esc(r.id)}" role="button" tabindex="0" title="${esc(r.cmd)}">${dot(r)}<span class="jbid">${esc(r.id)}</span><span class="jbnm">${esc(r.title)}</span><span class="jbtm">${r.time}</span>`
-    + (r.label ? `<span class="jbst ${r.kind}">${esc(r.label)}</span>` : '') + `<span class="jblast">${esc(r.last)}</span>`
-    + (r.kind === 'running' ? `<button type="button" class="jbx" data-act="jobstop" data-id="${esc(r.id)}" title="Stop ${esc(r.id)}">×</button>` : '') + `</div>`).join(''));
-  set('#jbfold', jb.folded ? `${dot(s.lead)}<b>${esc(s.head)}</b><span class="jblast">${esc(s.lead.id)} ${esc(s.lead.title)} · ${s.lead.time}${s.lead.label ? ' · ' + esc(s.lead.label) : ''}${s.lead.last ? ' · ' + esc(s.lead.last) : ''}</span><span>▴</span>`
+  set('#jbrows', s.rows.map(r => `<div class="jb${o?.id === r.id ? ' sel' : ''}" data-act="job" data-id="${esc(r.id)}" role="button" tabindex="0" title="${esc(r.cmd)}">${dot}<span class="jbid">${esc(r.id)}</span><span class="jbnm">${esc(r.title)}</span><span class="jbtm">${r.time}</span><span class="jblast">${esc(r.last)}</span>`
+    + `<button type="button" class="jbx" data-act="jobstop" data-id="${esc(r.id)}" title="Stop ${esc(r.id)}">×</button></div>`).join(''));
+  set('#jbfold', jb.folded ? `${dot}<b>${esc(s.head)}</b><span class="jblast">${esc(s.lead.id)} ${esc(s.lead.title)} · ${s.lead.time}${s.lead.last ? ' · ' + esc(s.lead.last) : ''}</span><span>▴</span>`
     : `<span class="cap">Background jobs</span><span class="sp"></span><span>▾ Fold</span>`);
   $('#jbfold').title = jb.folded ? 'Show every job' : 'Fold to one line';
   el.hidden = false; settle();
 }
-// what the jobs printed: asked while one runs and this tab is looked at, and once more when one starts or ends
+// what the jobs printed: asked while one runs and this tab is looked at, and at once when one starts
 async function pollJobs(force) {
   const jobs = st.meta?.jobs || [], key = chatKey();
   if (!st.id || !jobs.length || st.conn !== 'online') return;
-  if (!force && (document.hidden || !jobs.some(j => !j.end))) return;
+  if (!force && document.hidden) return;
   if (jb.busy) { jb.again ||= !!force; return; }
   jb.busy = true;
   try {
     const r = await chatApi('/jobs' + (jb.open ? '?open=' + encodeURIComponent(jb.open) : ''));
     if (key === chatKey()) { jb.last = r.last || {}; jb.text = r.text || ''; drawJobs(); }
   } catch {} finally { jb.busy = false; if (jb.again) { jb.again = false; pollJobs(true); } }
+}
+// a Job card opened or closed. What the job printed is read when it is opened, and kept while the page is
+function openJobCard(id) {
+  const k = st.id + ':' + id;
+  if (jb.cards.has(k)) { jb.cards.delete(k); return drawChat(); }
+  jb.cards.set(k, {});
+  drawChat();
+  chatApi('/jobs?card=' + encodeURIComponent(id)).catch(() => ({text: '', gone: true}))
+    .then(r => { if (!jb.cards.has(k)) return; jb.cards.set(k, r); if (k.startsWith(st.id + ':')) drawChat(); });
 }
 function stopJob(id) {
   const j = (st.meta?.jobs || []).find(x => x.id === id);
@@ -1801,6 +1826,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'plan') { planOpen = !planOpen; LS.set('planOpen', planOpen); drawPlan(); }
   else if (a === 'job') { jb.open = jb.open === d.id ? null : d.id; jb.text = ''; drawJobs(); pollJobs(true); }
   else if (a === 'jobstop') stopJob(d.id);
+  else if (a === 'jobcard') openJobCard(d.id);
   else if (a === 'jobfold') { jb.folded = !jb.folded; LS.set('jobsFolded', jb.folded); drawJobs(); }
   else if (a === 'projdlg') { ev.stopPropagation(); projOpen(d.m, d.cwd); }
   else if (a === 'projclose') projClose();

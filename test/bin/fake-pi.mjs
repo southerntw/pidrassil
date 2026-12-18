@@ -42,10 +42,11 @@ else {
         const bg = /^bg (.+)$/.exec(c.message), kill = /^\/bg kill (bg\d+)$/.exec(c.message);
         if (kill) {
           ok({ disposition: 'handled' });
-          return out({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display: true, content: 'Background job finished', details: { headline: `${kill[1]} killed · 1s` } } });
+          const log = path.join(dir, 'pi-bg', `${id}-${kill[1]}.log`);
+          return out({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display: true, content: `Background job finished: ${kill[1]} [killed, 1s] make all\n  log: ${log}\nLast lines:\nmake all`, details: { headline: `${kill[1]} killed · 1s` } } });
         }
         if (bg) {
-          const log = path.join(dir, `${id}-bg1.log`); fs.writeFileSync(log, bg[1] + '\n');
+          const log = path.join(dir, 'pi-bg', `${id}-bg1.log`); fs.mkdirSync(path.dirname(log), { recursive: true }); fs.writeFileSync(log, bg[1] + '\n');
           ok({ disposition: 'started' });
           out({ type: 'agent_start' });
           out({ type: 'tool_execution_start', toolCallId: 'call-bg1', toolName: 'bg_run', args: { command: bg[1], name: 'a job' } });

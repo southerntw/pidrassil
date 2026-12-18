@@ -357,7 +357,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') return json(res, 200, await chat.harness());
     if (m[2] === 'skills') return json(res, 200, { skills: await chat.skills() });
-    if (m[2] === 'jobs') return json(res, 200, await chat.jobsOutput(url.searchParams.get('open') || ''));
+    if (m[2] === 'jobs') return json(res, 200, url.searchParams.has('card') ? await chat.jobHistory(url.searchParams.get('card')) : await chat.jobsOutput(url.searchParams.get('open') || ''));
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
     if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
     if (m[2] === 'download') { // a file of the chat's folder, as an attachment, for the Files tab's Download

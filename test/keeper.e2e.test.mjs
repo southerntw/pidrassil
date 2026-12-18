@@ -185,11 +185,14 @@ test('a background job: listed with the chat, its output read, and stopped', asy
   const [job] = jobsOf(await started);
   assert.deepEqual([job.id, job.name, job.cmd, job.end, job.log], ['bg1', 'a job', 'make all', undefined, undefined]);
   assert.deepEqual((await call(`/api/chats/${chat.id}/jobs?open=bg1`)).body, { last: { bg1: 'make all' }, text: 'make all\n' });
-  const stopped = events(`/api/chats/${chat.id}/events`, (e, all) => jobsOf(all)[0]?.how === 'killed');
+  const stopped = events(`/api/chats/${chat.id}/events`, (e, all) => all.some(x => x.type === 'item' && x.data.k === 'job'));
   await new Promise(r => setTimeout(r, 100));
   assert.equal((await call(`/api/chats/${chat.id}/stopjob`, { id: 'bg1' })).status, 200);
-  await stopped;
+  const seen = await stopped;
   assert.equal((await call(`/api/chats/${chat.id}/stopjob`, { id: 'bg1' })).status, 400);
+  const card = seen.findLast(e => e.type === 'item' && e.data.k === 'job').data;
+  assert.deepEqual([card.job, card.how], ['bg1', 'killed']);
+  assert.deepEqual((await call(`/api/chats/${chat.id}/jobs?card=${card.id}`)).body, { text: 'make all\n', gone: false });
 });
 
 test('a chat\'s terminal: opened, typed in and watched over http, and it says when the shell is gone', async t => {

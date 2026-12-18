@@ -11,7 +11,7 @@ the extension's own records: a job starts in a `bg_run` result (`details.id`), o
 command "moved to the background as bg3"; it is over when a `background-job` message's `details.headline` reads
 "bg3 exited 0", "killed" or "failed". The Chat keeps the ids of the jobs running, and is not retired while it has any.
 
-The strip on the composer is built on the same records. A job's name and command are the arguments of the call it
+The strip on the composer, and the **Job card** a job that is over becomes, are built on the same records. A job's name and command are the arguments of the call it
 started in, and what it printed is read from the log file the extension names (`details.log`, or the "log:" line of a
 moved `bash`): the extension writes it beside pi, so the keeper reads it as a plain file even when the chat's tools run
 on another machine. Stopping a job sends pi the prompt `/bg kill bg3`, the extension's own command, which pi takes

@@ -178,8 +178,7 @@ test('background jobs: a live run says when one starts and when it is over', () 
   assert.deepEqual(jobs(t.apply(BG.moved('bg2'))), [['bg2', true]]); // a bash command that took too long
   assert.deepEqual(jobs(t.apply({ type: 'tool_execution_end', toolCallId: 'x', toolName: 'bash', result: { content: [{ type: 'text', text: 'ok' }] } })), []);
   // one that exits while others from the same request still run is reported without being shown
-  const quiet = t.apply(BG.report('bg1 exited 0 · 4s', false));
-  assert.deepEqual([jobs(quiet), quiet.filter(op => op.put).length], [[['bg1', false]], 0]);
+  assert.deepEqual(jobs(t.apply(BG.report('bg1 exited 0 · 4s', false))), [['bg1', false]]);
   assert.deepEqual(jobs(t.apply(BG.report('bg2 exited 1 · 12s', true, [{ headline: 'bg1 exited 0 · 4s' }]))), [['bg2', false]]);
   assert.deepEqual(jobs(t.apply(BG.report('bg3 killed · 1s'))), [['bg3', false]]);
   // pi is woken about a job that is still running: it has not ended
@@ -187,26 +186,46 @@ test('background jobs: a live run says when one starts and when it is over', () 
   assert.deepEqual(jobs(t.apply(BG.report('bg4 matched'))), []);
 });
 
-test('background jobs: a start says what runs and where its output goes, an end says how it went', () => {
+test('background jobs: a start says what runs and where its output goes', () => {
   const t = fresh(), job = ops => ops.find(op => op.job);
   t.apply({ type: 'tool_execution_start', toolCallId: 'call-bg1', toolName: 'bg_run', args: { command: 'npm test\n# all of them', name: 'unit tests' } });
   assert.deepEqual(job(t.apply(BG.started('bg1'))), { job: 'bg1', on: true, name: 'unit tests', cmd: 'npm test\n# all of them', log: '/tmp/pi-bg/41-bg1.log' });
   t.apply({ type: 'tool_execution_start', toolCallId: 'call-bg2', toolName: 'bash', args: { command: 'make all' } });
   assert.deepEqual(job(t.apply(BG.moved('bg2'))), { job: 'bg2', on: true, name: '', cmd: 'make all', log: '/tmp/pi-bg/41-bg2.log' });
-  assert.deepEqual(job(t.apply(BG.report('bg1 exited 0 · 4s'))), { job: 'bg1', on: false, how: 'exited', code: 0 });
-  assert.deepEqual(job(t.apply(BG.report('bg2 exited 137 · 4s'))), { job: 'bg2', on: false, how: 'exited', code: 137 });
-  assert.deepEqual(job(t.apply(BG.report('bg3 killed · 1s'))), { job: 'bg3', on: false, how: 'killed', code: undefined });
-  assert.deepEqual(job(t.apply(BG.report('bg4 failed · 1s'))), { job: 'bg4', on: false, how: 'failed', code: undefined });
+  for (const [headline, id] of [['bg1 exited 0 · 4s', 'bg1'], ['bg2 exited 137 · 4s', 'bg2'], ['bg3 killed · 1s', 'bg3'], ['bg4 failed · 1s', 'bg4']]) assert.deepEqual(job(t.apply(BG.report(headline))), { job: id, on: false });
 });
 
-test('a background job\'s report is one short note, the same live and saved, red when the job went wrong', () => {
-  const reports = [BG.report('bg1 exited 0 · 4s'), BG.report('bg2 exited 1 · 12s'), BG.report('bg3 killed · 1s'), BG.report('bg4 silent for 10 minutes')].map(r => r.message);
+// a report as pi-background writes it, in a live run (a message) and in the session file (a custom_message entry)
+const finished = (id, how, cmd, { display = true, name, last = '', log = `/tmp/pi-bg/41-${id}.log` } = {}) => ({ role: 'custom', customType: 'background-job', display,
+  content: `Background job finished: ${id} [${how.replace(' · ', ', ')}] ${cmd}\n  log: ${log}\nLast lines:\n${last}`, details: { headline: `${id} ${how}`, last, error: !how.startsWith('exited 0'), name: name ?? cmd } });
+const saveAs = (b, m) => { const { role, ...rest } = m; b.e('custom_message', rest); };
+
+test('a background job that is over becomes a Job card, the same live and saved, shown or not', () => {
+  const reports = [
+    finished('bg1', 'exited 0 · 4s', 'npm test', { display: false, name: 'unit tests', last: 'tests 6 done' }), // ended while bg2 still ran
+    finished('bg2', 'exited 1 · 1m 12s', 'make all\n  && make check', { last: 'BUILD FAILED' }),
+    finished('bg3', 'killed · 3s', 'sleep-ish', { last: '[bg] killed' }),
+  ];
+  const still = { role: 'custom', customType: 'background-job', display: true, content: 'Background job bg4 is still running but has printed nothing', details: { headline: 'bg4 silent for 10 minutes', last: '' } };
+  const memo = { role: 'custom', customType: 'memo', display: true, content: 'hello' };
+  const all = [...reports, still, memo];
   const live = fresh(), items = new Map();
-  for (const m of reports) collect(items, live.apply({ type: 'message_start', message: m }));
-  const b = sessionBuilder(); for (const m of reports) b.e('message', { message: m });
-  const want = [['Background job bg1 exited 0 · 4s', undefined], ['Background job bg2 exited 1 · 12s', true], ['Background job bg3 killed · 1s', undefined], ['Background job bg4 silent for 10 minutes', undefined]];
-  assert.deepEqual([...items.values()].map(it => [it.txt, it.bad]), want);
-  assert.deepEqual([...fresh().replay(b.entries()).items.values()].map(it => [it.txt, it.bad]), want);
-  // any other extension's message is shown as before
-  assert.equal(fresh().apply({ type: 'message_start', message: { role: 'custom', customType: 'memo', display: true, content: 'hello' } })[0].patch.txt, 'memo: hello');
+  for (const m of all) collect(items, live.apply({ type: 'message_start', message: m }));
+  const b = sessionBuilder(); for (const m of all) saveAs(b, m);
+  const saved = fresh().replay(b.entries()).items;
+  const want = [
+    { id: 'j1', k: 'job', job: 'bg1', name: 'unit tests', cmd: 'npm test', how: 'exited', code: 0, time: '4s', last: 'tests 6 done', log: '/tmp/pi-bg/41-bg1.log' },
+    { id: 'j2', k: 'job', job: 'bg2', name: 'make all\n  && make check', cmd: 'make all\n  && make check', how: 'exited', code: 1, time: '1m 12s', last: 'BUILD FAILED', log: '/tmp/pi-bg/41-bg2.log' },
+    { id: 'j3', k: 'job', job: 'bg3', name: 'sleep-ish', cmd: 'sleep-ish', how: 'killed', code: undefined, time: '3s', last: '[bg] killed', log: '/tmp/pi-bg/41-bg3.log' },
+    { id: 'c1', k: 'note', txt: 'Background job bg4 silent for 10 minutes' }, // about a job still running: a note, as before
+    { id: 'c2', k: 'note', txt: 'memo: hello' },
+  ];
+  const plain = m => [...m.values()].map(it => JSON.parse(JSON.stringify(it, (k, v) => k === 'seq' ? undefined : v)));
+  assert.deepEqual(plain(items), JSON.parse(JSON.stringify(want)));
+  assert.deepEqual(plain(saved), JSON.parse(JSON.stringify(want)));
+});
+
+test('a message an extension showed is in the chat when it is read back from the session file too', () => {
+  const b = sessionBuilder(); b.user('hi'); saveAs(b, { role: 'custom', customType: 'memo', display: true, content: 'remember this' }); saveAs(b, { role: 'custom', customType: 'memo', display: false, content: 'hidden' });
+  assert.deepEqual([...fresh().replay(b.entries()).items.values()].map(it => it.txt), ['hi', 'memo: remember this']);
 });
