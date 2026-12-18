@@ -148,6 +148,7 @@ async function newChat(cwd) {
 
 // ---- canvas previews are served at /p/<key>/<path>: the key stands in for the token (pages can read their own
 // URL), and every response carries a sandbox CSP, so a page the agent wrote runs with no access to the keeper or this origin
+const DOWNLOAD_CAP = 200e6; // a download is read whole, here or over ssh, so it has a ceiling
 const previewKeys = new Map(), previewOf = new Map(); // key -> cwd, chat id -> key
 function previewKey(chat) {
   let k = previewOf.get(chat.id);
@@ -289,7 +290,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -339,6 +340,14 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'harness') return json(res, 200, await chat.harness());
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
     if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
+    if (m[2] === 'download') { // a file of the chat's folder, as an attachment, for the Files tab's Download
+      const rel = relOf(url.searchParams.get('path')), { size, data } = await (await folders.of(chat.cwd)).read(rel, DOWNLOAD_CAP);
+      if (size > data.length) return json(res, 413, { error: `Too big to download from here (over ${DOWNLOAD_CAP / 1e6} MB)` });
+      const name = path.posix.basename(rel);
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+        'content-disposition': `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`, ...CORS });
+      return res.end(data);
+    }
     if (m[2] === 'file') { // text for the Files tab; binary files only get their size and type
       const rel = relOf(url.searchParams.get('path')), { size, data } = await (await folders.of(chat.cwd)).read(rel, 1.5e6), head = data.subarray(0, 8000);
       const binary = head.includes(0) || (/^(image|font|audio|video)\/|wasm|pdf|octet/.test(mimeOf(rel)) && !rel.endsWith('.svg'));

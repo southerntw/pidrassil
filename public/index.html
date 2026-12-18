@@ -2239,10 +2239,12 @@ function drawFxView() {
   $('#panel').innerHTML = `<div class="fxwrap"><div class="fxbar"><button class="btn" data-act="fxback" title="Back to the list (Esc)">← Files</button><span class="fxp" title="${esc(v.p)}">\u200e${esc(v.p)}</span>`
     + (canRaw ? `<button class="btn" data-act="fxraw">${v.raw ? 'Rendered' : 'Source'}</button>` : '')
     + `<button class="btn" data-act="fxmention" data-p="${esc(v.p)}" title="Mention it in your message (@)">@ Mention</button>`
+    + `<a class="btn" href="${esc(fxDownloadURL(v.p))}" download="${esc(v.p.split('/').pop())}" title="Download it to this device" style="text-decoration:none">Download</a>`
     + (PREVIEW.test(v.p) ? `<button class="btn" data-act="fxcanvas" data-p="${esc(v.p)}" title="Open it in the canvas">Canvas</button>` : '')
     + `</div><div class="fxview" id="fxview" tabindex="0">${body}</div></div>`;
   if (document.activeElement === document.body || document.activeElement?.closest?.('#panel')) $('#fxview').focus();
 }
+const fxDownloadURL = p => `${cur().base}/api/chats/${encodeURIComponent(st.id)}/download?path=${encodeURIComponent(p)}&token=${TOKEN}`;
 function fxBack() { fx.focus = fx.view?.p; fx.view = null; drawPanel(); if (!$('#fxlist .fxrow:focus')) ($('#fxlist .fxrow') || $('#fxq'))?.focus(); }
 function fxMention(p) {
   if (!st.id) return;

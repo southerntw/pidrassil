@@ -99,6 +99,11 @@ test('harness, files and previews of a chat', async () => {
   assert.deepEqual((await call('/api/chats/seed-1/files')).body.files.sort(), ['a.txt', 'page.html']);
   assert.equal((await call('/api/chats/seed-1/file?path=a.txt')).body.text, 'hello file');
   assert.equal((await call('/api/chats/seed-1/file?path=../sessions/seed-1.jsonl')).status, 400);
+  const dl = await call('/api/chats/seed-1/download?path=a.txt');
+  assert.deepEqual([dl.status, dl.body, dl.headers.get('content-type')], [200, 'hello file', 'application/octet-stream']);
+  assert.match(dl.headers.get('content-disposition'), /^attachment; filename="a\.txt"/);
+  assert.equal((await call('/api/chats/seed-1/download?path=../sessions/seed-1.jsonl')).status, 400);
+  assert.equal((await call('/api/chats/seed-1/download?path=nope.txt')).status, 404);
   const { base: pv } = (await call('/api/chats/seed-1/preview')).body, page = await fetch(base + pv + 'page.html');
   assert.match(page.headers.get('content-security-policy'), /^sandbox/);
   assert.match(await page.text(), /__pidrassil/);
