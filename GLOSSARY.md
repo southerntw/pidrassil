@@ -55,12 +55,18 @@ _Avoid_: active branch, main branch, head
 A new **Chat** that starts with another chat's messages up to a chosen one. Unlike a **Branch**, it has a **Session file** of its own.
 
 **pi process**:
-A running pi that a **Keeper** started for one **Chat** and talks to. A chat has at most one, started when needed and retired when idle.
+A running pi that a **Keeper** started for one **Chat** and talks to. A chat has at most one, started when needed and retired when idle and no **Background job** of its runs.
 _Avoid_: agent, worker, proc, session
 
 **Run**:
 One stretch of pi working on a **Chat**, from a message until pi will do nothing more by itself. It ends done, stopped by the user, or because its **pi process** went away.
 _Avoid_: turn, task, job
+
+**Background job**:
+A command pi started in a **Chat** and left running after its **Run** ended, such as a long test run. It belongs to
+the **pi process** that started it and stops with it. When it ends, pi starts a new **Run** by itself to say how it went.
+pi can do this when the pi-background extension is installed.
+_Avoid_: task, background task, process
 
 **Chat status**:
 What a **Chat** is doing now: idle, running (a **Run** is under way), or needs you (pi is waiting for an answer).

@@ -163,3 +163,26 @@ test('a `!` command that prints without end shows only so much while it runs', (
   for (let i = 0; i < 100; i++) collect(live, t.apply({ type: 'bash_execution_update', delta: 'y\n'.repeat(100) }));
   assert.equal(live.get('b1').txt.length, 6000);
 });
+
+// what pi-background (0.4.19) sent over rpc for these, cut down to the fields that are read (docs/adr/0008)
+const BG = {
+  started: id => ({ type: 'tool_execution_end', toolCallId: 'call-' + id, toolName: 'bg_run', result: { content: [{ type: 'text', text: `Started ${id}; log: /tmp/pi-bg/41-${id}.log. You will be notified when it exits.` }], details: { id, log: `/tmp/pi-bg/41-${id}.log` } } }),
+  moved: id => ({ type: 'tool_execution_end', toolCallId: 'call-' + id, toolName: 'bash', result: { content: [{ type: 'text', text: `Still running after 2m, so it moved to the background as ${id}. You will be notified when it exits; check it with bg_status.\nOutput so far:\nok 1/6\nlog: /tmp/pi-bg/41-${id}.log` }] } }),
+  report: (headline, display = true, earlier) => ({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display, content: `Background job finished: ${headline}`, details: { headline, last: 'tests 6 done', error: false, ...(earlier ? { earlier } : {}) } } }),
+};
+const jobs = ops => ops.filter(op => op.job).map(op => [op.job, op.on]);
+
+test('background jobs: a live run says when one starts and when it is over', () => {
+  const t = fresh();
+  assert.deepEqual(jobs(t.apply(BG.started('bg1'))), [['bg1', true]]);
+  assert.deepEqual(jobs(t.apply(BG.moved('bg2'))), [['bg2', true]]); // a bash command that took too long
+  assert.deepEqual(jobs(t.apply({ type: 'tool_execution_end', toolCallId: 'x', toolName: 'bash', result: { content: [{ type: 'text', text: 'ok' }] } })), []);
+  // one that exits while others from the same request still run is reported without being shown
+  const quiet = t.apply(BG.report('bg1 exited 0 · 4s', false));
+  assert.deepEqual([jobs(quiet), quiet.filter(op => op.put).length], [[['bg1', false]], 0]);
+  assert.deepEqual(jobs(t.apply(BG.report('bg2 exited 1 · 12s', true, [{ headline: 'bg1 exited 0 · 4s' }]))), [['bg2', false]]);
+  assert.deepEqual(jobs(t.apply(BG.report('bg3 killed · 1s'))), [['bg3', false]]);
+  // pi is woken about a job that is still running: it has not ended
+  assert.deepEqual(jobs(t.apply(BG.report('bg4 silent for 10 minutes'))), []);
+  assert.deepEqual(jobs(t.apply(BG.report('bg4 matched'))), []);
+});

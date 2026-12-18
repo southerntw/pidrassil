@@ -255,6 +255,31 @@ test('a `!` command pi could not run ends stopped, with a note saying why', asyn
   assert.match([...chat.items.values()].at(-1).txt, /The command failed: no shell/);
 });
 
+test('a pi process with a background job running is not retired for being idle', async () => {
+  const { chat } = saved();
+  await chat.prompt('run the tests overnight');
+  const pi = chat.pi, soon = -1; // idle for longer than this already
+  pi.emit({ type: 'agent_start' });
+  pi.emit({ type: 'tool_execution_end', toolCallId: 'call-1', toolName: 'bg_run', result: { content: [{ type: 'text', text: 'Started bg1' }], details: { id: 'bg1', log: '/tmp/pi-bg/41-bg1.log' } } });
+  pi.emit({ type: 'agent_settled' });
+  assert.equal(chat.status, 'idle');
+  assert.equal(chat.retirable(soon), false); // retiring pi would stop the job, and nothing would report it
+  pi.emit({ type: 'agent_start' });
+  pi.emit({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display: true, content: 'Background job finished: bg1', details: { headline: 'bg1 exited 0 · 7h 2m' } } });
+  assert.equal(chat.retirable(soon), false); // pi is telling you about it
+  pi.emit({ type: 'agent_settled' });
+  assert.equal(chat.retirable(soon), true);
+});
+
+test('background jobs go with their pi process: the next one starts with none', async () => {
+  const { chat } = saved();
+  await chat.prompt('run the tests');
+  chat.pi.emit({ type: 'tool_execution_end', toolCallId: 'call-1', toolName: 'bg_run', result: { content: [], details: { id: 'bg1', log: '/tmp/x.log' } } });
+  chat.pi.exit(1);
+  await chat.prompt('again');
+  assert.equal(chat.retirable(-1), true);
+});
+
 test('a chat\'s terminal: started in its folder when first opened, resized after, gone with the chat', async t => {
   if (spawnSync('python3', ['-c', '']).status !== 0) return t.skip('needs python3');
   const dir = tmp(), deps = chatDeps();
