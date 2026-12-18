@@ -2931,21 +2931,33 @@ function loadFiles() {
   chatApi('/files').then(r => { if (key === chatKey()) Object.assign(files, {key, at: Date.now(), list: r.files}); }, () => { if (key === chatKey()) Object.assign(files, {key, at: Date.now(), list: []}); })
     .finally(() => { files.loading = false; if (cpop.open && cpop.mode === 'at') updateCpop(); });
 }
+// the skills / offers come from pi, not the harness: the system prompt leaves out the ones only you can call
+const sk = {key: '', at: 0, list: null, loading: false};
+function callableSkills() {
+  const key = chatKey();
+  if ((sk.key !== key || Date.now() - sk.at > 60000) && !sk.loading) {
+    sk.loading = true;
+    chatApi('/skills').then(r => { if (key === chatKey()) Object.assign(sk, {key, at: Date.now(), list: r.skills}); }, () => { if (key === chatKey()) Object.assign(sk, {key, at: Date.now(), list: null}); })
+      .finally(() => { sk.loading = false; if (cpop.open && cpop.mode === 'slash') updateCpop(); });
+  }
+  if (sk.key === key && sk.list) return sk.list;
+  if (!hx.data) loadHarness(true); // until pi answers, the skills the agent was given
+  return hx.data?.skills || [];
+}
 function updateCpop() {
   const el = $('#msg'), v = el.value, at = el.selectionStart;
   if (!st.id || el.selectionEnd !== at) return closeCpop();
   const before = v.slice(0, at);
   let m, items;
   if ((m = before.match(/^\/([\w:-]*)$/))) {
-    if (!hx.data) loadHarness(true); // skills come with the harness; the list redraws when it arrives
-    const q = m[1], skills = (hx.data?.skills || []).map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true}));
+    const q = m[1], skills = callableSkills().map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true}));
     items = [...SLASH, ...skills].map(c => ({...c, s: c.n.startsWith(q) ? 2000 - c.n.length : fuzzy(q, c.n)})).filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30)
       .map(c => ({label: '/' + c.n, hint: (c.a ? c.a + '  ' : '') + (c.d || ''), cmd: c}));
     Object.assign(cpop, {mode: 'slash', start: 0, end: at + (v.slice(at).match(/^[\w:-]*/)[0].length)});
   } else if ((m = before.match(/\s\/([\w:-]*)$/))) {
     // mid-message: only skills make sense here (our commands and pi's need to open the message)
     const q = m[1].replace(/^skill:?/, '');
-    items = (hx.data?.skills || []).map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true, s: s.name.startsWith(q) ? 2000 - s.name.length : fuzzy(q, s.name)}))
+    items = callableSkills().map(s => ({n: 'skill:' + s.name, d: s.desc, skill: true, s: s.name.startsWith(q) ? 2000 - s.name.length : fuzzy(q, s.name)}))
       .filter(c => c.s >= 0).sort((a, b) => q ? b.s - a.s : 0).slice(0, 30).map(c => ({label: '/' + c.n, hint: c.d || '', cmd: c}));
     if (!items.length) return closeCpop(); // probably a path like /tmp
     Object.assign(cpop, {mode: 'slash', start: at - m[1].length - 1, end: at + (v.slice(at).match(/^[\w:-]*/)[0].length)});

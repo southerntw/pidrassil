@@ -117,6 +117,7 @@ test('removing a project folder puts its chats in the trash, and undo brings the
 test('harness, files and previews of a chat', async () => {
   const h = (await call('/api/chats/seed-1/harness')).body;
   assert.deepEqual([h.tools.map(t => t.name), h.sections, h.cwd], [['bash'], [{ name: 'base', len: 11 }], proj]);
+  assert.deepEqual((await call('/api/chats/seed-1/skills')).body.skills, [{ name: 'demo', desc: 'A demo skill', dir: '/skills/demo' }]);
   assert.deepEqual((await call('/api/chats/seed-1/files')).body.files.sort(), ['a.txt', 'page.html']);
   assert.equal((await call('/api/chats/seed-1/file?path=a.txt')).body.text, 'hello file');
   assert.equal((await call('/api/chats/seed-1/file?path=../sessions/seed-1.jsonl')).status, 400);

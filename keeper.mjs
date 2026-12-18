@@ -308,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|skills|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -356,6 +356,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') return json(res, 200, await chat.harness());
+    if (m[2] === 'skills') return json(res, 200, { skills: await chat.skills() });
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
     if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
     if (m[2] === 'download') { // a file of the chat's folder, as an attachment, for the Files tab's Download

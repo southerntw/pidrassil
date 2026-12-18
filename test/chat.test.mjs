@@ -202,6 +202,18 @@ test('harness: a new chat has no file yet, so its skills come from pi', async ()
   assert.equal(h.cwd, '/work');
 });
 
+test('skills: a saved chat asks a short-lived pi, so skills only you can call are listed too', async () => {
+  const commands = [{ name: 'skill:statechart', source: 'skill', description: 'Draw it', sourceInfo: { path: '/s/statechart/SKILL.md' } }, { name: 'model', source: 'builtin' }];
+  const { chat, deps } = saved(chatDeps({ answers: { get_commands: { commands } } }));
+  assert.deepEqual(await chat.skills(), [{ name: 'statechart', desc: 'Draw it', dir: '/s/statechart' }]);
+  assert.equal(deps.pis.length, 1);
+  assert.deepEqual([deps.pis[0].opts.sessionFile, deps.pis[0].alive, chat.live], [null, false, false]); // not the chat's pi, and gone
+  await chat.prompt('go'); // a chat with its own pi asks that one
+  await chat.skills();
+  assert.equal(deps.pis.length, 2);
+  assert.ok(chat.pi.sent.some(c => c.type === 'get_commands'));
+});
+
 test('dispose stops pi quietly and hangs up on clients', async () => {
   const { chat } = saved();
   await chat.prompt('go'); chat.pi.emit({ type: 'agent_start' });
