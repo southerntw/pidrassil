@@ -1200,7 +1200,7 @@ function chatHTML() {
     + (e.nested || []).map(c => `<div class="tl sub${c.err ? ' err' : ''}" data-act="node" data-id="${esc(e.id)}">${badge({k: 'tool', tool: c.tool, err: c.err})}<b>${esc(c.tool)}</b><span class="mono">${esc(c.arg)}</span><em>${dur(c.ms)}</em></div>`).join('')
     + (e.img ? `<div class="thumbs">${shots(e)}</div>` : '');
   // a keeper started before canvas-files.js existed does not serve it: no cards until it restarts
-  const cards = window.CanvasFiles ? CanvasFiles.cards(items, {cwd: st.meta?.cwd, chatId: st.id, live}) : new Map();
+  const cards = window.CanvasFiles ? CanvasFiles.cards(items, {cwd: st.meta?.cwd, chatId: st.id, live, pages: st.cv.files}) : new Map();
   const cardHTML = c => `<button type="button" class="fcard" data-act="fcard" data-f="${esc(c.key)}" title="Show ${esc(c.label)} in the canvas"><span class="fi">${ICO.page}</span>`
     + `<span class="ft"><b>${esc(c.title || c.label.split('/').pop())}</b><span>${c.kind === 'monet' ? 'Canvas page' : /\.svg$/i.test(c.label) ? 'Drawing' : 'Page'} · ${c.made} · ${esc(c.label)}</span></span><span class="fgo">Show in canvas ›</span></button>`;
   // Reply details, for what the settings ask for. A keeper started before reply-details.js existed does not serve it
@@ -1611,7 +1611,9 @@ async function pollCanvas() {
     if (id !== st.id) return;
     const first = !st.cv.polled; st.cv.polled = true;
     const changed = files.map(f => f.file).join() !== st.cv.files.map(f => f.file).join();
+    const resaved = files.map(f => f.file + (f.saves || []).join()).join() !== st.cv.files.map(f => f.file + (f.saves || []).join()).join(); // File cards follow the saves
     st.cv.files = files;
+    if (resaved) draw();
     if (changed && cvCheck(first)) return;
     if (changed) { drawTabs(); if (st.tab === 'canvas') return drawPanel(); }
     const f = st.cv.file?.startsWith('monet:') && files.find(x => 'monet:' + x.file === st.cv.file), frame = $('#cvframe');

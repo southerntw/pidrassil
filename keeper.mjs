@@ -22,7 +22,7 @@ import { createSsh } from './lib/ssh.mjs';
 import { createWorkspaces } from './lib/workspaces.mjs';
 import { createProjectFolders, relOf, mimeOf } from './lib/project-folder.mjs';
 import { createMachines, keeperSource } from './lib/machines.mjs';
-import { withKit, monetDir, readHist, restorePage } from './lib/canvas.mjs';
+import { withKit, monetDir, readHist, restorePage, listPages } from './lib/canvas.mjs';
 import { createNews } from './lib/news.mjs';
 import { bad } from './lib/util.mjs';
 
@@ -333,9 +333,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') { const b = await readBody(req); return json(res, 200, await restorePage(dir, String(b.restore || ''), +b.id)); }
       if (want) return json(res, 200, { html: withKit(await fsp.readFile(path.join(dir, path.basename(want)), 'utf8')) });
       if (hist) { const h = await readHist(dir, path.basename(hist)); return json(res, 200, { current: h.current, versions: h.versions.map((v, i) => ({ id: i + 1, ts: v.ts, size: v.size, note: v.note || '', hash: v.hash })) }); }
-      const files = [];
-      for (const f of await fsp.readdir(dir).catch(() => [])) if (f.endsWith('.html')) files.push({ file: f, mtime: (await fsp.stat(path.join(dir, f))).mtimeMs });
-      return json(res, 200, { files: files.sort((a, b) => b.mtime - a.mtime) });
+      return json(res, 200, { files: await listPages(dir) });
     }
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') return json(res, 200, await chat.harness());

@@ -43,3 +43,20 @@ test('a closed canvas tab stays closed until the page changes', () => {
   assert.deepEqual(shown(list, {'proj:a.html': 't1', 'monet:b.html': '5'}), []);
   assert.deepEqual(shown(list, {'proj:a.html': 't0'}).map(x => x.key), ['proj:a.html', 'monet:b.html']);
 });
+
+test('a pi-monet page saved by a script gets a card below the call pi made before the save', () => {
+  const call = (id, at, more) => ({id, k: 'tool', tool: 'bash', done: true, at, ...more});
+  const items = [user('u1'), call('t1', 100), call('t2', 200, {err: true}), say('s1'), user('u2'), call('t3', 300), user('u3'), call('t4', 400)];
+  const pages = [{file: 'board.html', title: 'Racing Wrapped', saves: [150, 250, 350]}, {file: 'old.html', title: '', saves: [50]}];
+  const got = cards(items, {...at, live: false, pages});
+  assert.deepEqual(flat(got), [['t2', ['monet:board.html created']], ['t3', ['monet:board.html edited']]]); // a call that failed after saving still counts; old.html came before any call
+  assert.equal(got.get('t2')[0].title, 'Racing Wrapped');
+  assert.equal(got.get('t2')[0].kind, 'monet');
+  assert.deepEqual(flat(cards(items, {...at, live: true, pages: [{file: 'board.html', saves: [450]}]})), []); // the run under way shows none yet
+});
+
+test('a pi-monet page written with write and saved again by a script shows one card per run', () => {
+  const items = [user('u1'), tool('t1', 'write', '/w/proj/.pi/monet/c1/b.html', {at: 100}), {id: 't2', k: 'tool', tool: 'bash', done: true, at: 200}];
+  const pages = [{file: 'b.html', title: 'B', saves: [150, 250]}];
+  assert.deepEqual(flat(cards(items, {...at, live: false, pages})), [['t2', ['monet:b.html created']]]);
+});

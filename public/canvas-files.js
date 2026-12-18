@@ -5,6 +5,9 @@
 // A File card stands for a page the agent created in this chat (with `write`, as the first thing that touched the
 // path): an .html or .svg file in the Project folder, or a pi-monet page. A Run that wrote or edited it shows one
 // card, below the last tool group of that Run that touched it. The Run still under way shows none yet.
+// pi-monet pages are often written by a script or a shell command, not by `write`, so the keeper also says when each
+// was saved (pages: [{file, title, saves}], from GET /api/chats/:id/canvas). A save belongs to the last tool call pi
+// made before it (items carry `at`, when pi wrote the message that made the call).
 (function (root) {
   const WORTH = /\.(html?|svg)$/i;
   const titleOf = args => {
@@ -21,8 +24,9 @@
       return rel.includes('/.pi/') || rel.startsWith('.pi/') ? null : 'proj:' + rel;
     },
     // item id of a tool group's item -> the cards to show below the group that item is in
-    cards(items, {cwd, chatId, live}) {
+    cards(items, {cwd, chatId, live, pages}) {
       const out = new Map(), made = new Map(); // path -> {title}
+      const saved = CanvasFiles.saves(items, {cwd, chatId, pages}); // item id -> pages saved while it ran
       let run = [], seen = new Set();
       const close = () => {
         const last = new Map(); // key -> card, in the order of their last touch
@@ -35,6 +39,11 @@
       };
       for (const e of items) {
         if (e.k === 'user') { close(); continue; }
+        for (const x of saved.get(e.id) || []) {
+          const first = !seen.has(x.path); seen.add(x.path);
+          made.set(x.path, {title: x.title || made.get(x.path)?.title || ''});
+          run.push({path: x.path, key: x.key, at: e.id, created: first && x.first});
+        }
         if (e.k !== 'tool' || !e.done || e.err) continue;
         for (const c of [e, ...(e.nested || [])]) {
           if ((c.tool !== 'write' && c.tool !== 'edit') || c.err) continue;
@@ -50,6 +59,21 @@
         }
       }
       if (!live) close();
+      return out;
+    },
+    // item id of a tool call -> the pi-monet pages saved after pi made that call and before its next one
+    saves(items, {cwd, chatId, pages}) {
+      const out = new Map(), calls = items.filter(e => e.k === 'tool' && e.done && typeof e.at === 'number');
+      const dir = String(cwd || '').replace(/\/+$/, '') + '/.pi/monet/' + chatId + '/';
+      if (!cwd || !chatId || !calls.length) return out;
+      for (const p of pages || []) {
+        const key = CanvasFiles.keyOf(dir + p.file, {cwd, chatId});
+        if (!key) continue;
+        (p.saves || []).forEach((ts, i) => {
+          const at = calls.findLast(e => e.at <= ts);
+          if (at) (out.get(at.id) || out.set(at.id, []).get(at.id)).push({key, path: dir + p.file, title: p.title || '', first: i === 0});
+        });
+      }
       return out;
     },
     // canvas tabs you closed stay closed until the page changes. closed: key -> the version it had then
