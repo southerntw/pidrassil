@@ -38,11 +38,12 @@ const IDLE_KILL_MS = 10 * 60 * 1000;
 // a chat without a name gets one generated after its first reply, with the chat's own model
 // the env vars are the defaults; the settings page writes ~/.config/pidrassil/settings.json, which wins
 const SETTINGS_FILE = path.join(CONFIG, 'settings.json');
-const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '' };
-try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (typeof s.autoTitle === 'boolean') settings.autoTitle = s.autoTitle; if (typeof s.titleModel === 'string') settings.titleModel = s.titleModel; } catch {}
+const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '', plan: process.env.PIDRASSIL_PLAN !== '0' };
+try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (typeof s.autoTitle === 'boolean') settings.autoTitle = s.autoTitle; if (typeof s.titleModel === 'string') settings.titleModel = s.titleModel; if (typeof s.plan === 'boolean') settings.plan = s.plan; } catch {}
 async function saveSettings(b) {
   if (typeof b.autoTitle === 'boolean') settings.autoTitle = b.autoTitle;
   if (typeof b.titleModel === 'string') settings.titleModel = b.titleModel.trim().slice(0, 200);
+  if (typeof b.plan === 'boolean') settings.plan = b.plan;
   await fsp.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
   await fsp.writeFile(SETTINGS_FILE, JSON.stringify(settings, null, 2) + '\n');
   return settings;
@@ -84,7 +85,8 @@ const news = createNews({ boot: BOOT, async describe(c) {
 } });
 const chatDeps = {
   boot: BOOT, folders, settings, summaries, news,
-  pi: { start: o => startPi({ bin: PI, ...o }), oneShot: o => oneShot({ bin: PI, ...o }) },
+  // the Plan tool (docs/adr/0007), for a pi started while the setting is on
+  pi: { start: o => startPi({ bin: PI, extensions: settings.plan ? [path.join(HERE, 'pi-extensions/plan.mjs')] : [], ...o }), oneShot: o => oneShot({ bin: PI, ...o }) },
   register: c => chats.set(c.id, c),
 };
 
@@ -268,7 +270,7 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE,
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js',
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js',
   // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
   '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 

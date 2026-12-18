@@ -506,6 +506,19 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 /* chat summary under the header, cost in the message box bar */
 .sumline{padding:7px 20px;font-size:12.5px;line-height:1.45;color:var(--dim);border-bottom:1px solid var(--line);background:var(--bg);flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sumline[hidden]{display:none}
+/* the Plan of the Run that is working (public/plan.js): one line under the header, opens to every step */
+.planbar{flex:none;border-bottom:1px solid var(--line);background:var(--bg);padding:0 20px}.planbar[hidden]{display:none}
+.planbar .prow2{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;padding:8px;cursor:pointer;width:100%;text-align:left;border-radius:8px}
+.planbar .prow2:hover{background:var(--hover)}
+.planbar .pnow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--dim)}
+.planbar .pnow b{font-weight:600;color:var(--goldink);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+.planbar .pcount{font:11.5px var(--mono);color:var(--dim);flex:none}.planbar .ring{flex:none}
+.planbar .pbody{max-width:760px;margin:0 auto;padding:2px 8px 12px;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.planbar .pgoal{font:600 14px var(--serif);margin-bottom:2px;color:var(--ink)}
+.planbar .pli{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--ink)}
+.planbar .pli.done span:last-child{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--line2)}.planbar .pli.now span:last-child{font-weight:500}
+.planbar .pck{flex:none;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:10px;color:#fff;margin-top:2px}
+.planbar .pck.done{background:var(--forest);border-color:var(--forest)}.planbar .pck.now{border-color:var(--gold);box-shadow:0 0 0 3px var(--goldbg)}
 .sumline b{font-weight:600;color:var(--faint);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
 .cost{display:flex;align-items:center;height:30px;padding:0 6px;font:11px var(--mono);color:var(--faint)}
 /* files tab */
@@ -558,7 +571,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <div id="side" class="scroll" style="flex:1;padding-bottom:10px" aria-label="Chats"></div>
     <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="prefs" title="Settings (Ctrl+,)" id="prefsbtn"></button><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
   </aside>
-  <main><div id="head" class="head" data-drag></div><div id="sum" class="sumline" hidden></div><div id="chat" class="scroll" tabindex="-1"></div>
+  <main><div id="head" class="head" data-drag></div><div id="sum" class="sumline" hidden></div><div id="plan" class="planbar" hidden></div><div id="chat" class="scroll" tabindex="-1"></div>
     <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button><div class="cbox">
       <div id="mpop" class="mpop" hidden></div>
       <div id="cpop" class="cpop scroll" hidden></div>
@@ -611,6 +624,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="figma.js"></script>
 <script src="cats.js"></script>
 <script src="reply-details.js"></script>
+<script src="plan.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1526,7 +1540,23 @@ function drawPanel() {
   else if (st.tab === 'terminal') drawTerminal();
   else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
 }
+// the Plan bar: the Plan of the Run that is working (public/plan.js), when the setting is on. Opened or not, on this device
+let planOpen = null;
+function drawPlan() {
+  planOpen ??= LS.get('planOpen', false);
+  const el = $('#plan'), live = st.meta?.status === 'running' && st.conn === 'online';
+  const p = st.id && prefs.planBar && window.Plan ? Plan.of([...st.items.values()], {live}) : null; // a keeper started before plan.js existed does not serve it
+  if (!p) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
+  const r = 7, c = 2 * Math.PI * r, frac = p.total ? p.done / p.total : 0, cur = p.steps.find(s => s.now);
+  const ring = `<svg class="ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="${r}" fill="none" stroke="var(--line2)" stroke-width="2"/><circle cx="9" cy="9" r="${r}" fill="none" stroke="var(--forest)" stroke-width="2" stroke-dasharray="${(c * frac).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 9 9)" stroke-linecap="round"/></svg>`;
+  const html = `<button type="button" class="prow2" data-act="plan" aria-expanded="${planOpen}" title="${esc(p.goal)}${planOpen ? '' : ' · click for every step'}">${ring}<span class="pcount">${p.done}/${p.total}</span>`
+    + `<span class="pnow"><b>Now</b>${esc(p.now || cur?.text || p.goal)}</span><span class="pcount">${planOpen ? '▴' : '▾'}</span></button>`
+    + (planOpen ? `<div class="pbody"><div class="pgoal">${esc(p.goal)}</div>${p.steps.map(s => `<div class="pli${s.done ? ' done' : s.now ? ' now' : ''}"><span class="pck${s.done ? ' done' : s.now ? ' now' : ''}">${s.done ? '✓' : ''}</span><span>${esc(s.text)}</span></div>`).join('')}</div>` : '');
+  if (el.innerHTML !== html) el.innerHTML = html; // the chat redraws often; the bar only when it changed
+  el.hidden = false;
+}
 function drawChat() {
+  drawPlan();
   const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
   c.innerHTML = st.id ? chatHTML() : `<div class="empty"><div>${markImg()}<b style="font:600 20px var(--serif)">Pick a chat on the left</b><br><span class="dim" style="font-size:13px">or start one in a project folder. Chats keep running on their machine when you close this tab.</span><br><br><span class="dim" style="font-size:12.5px"><kbd>${KEYS('Mod+P')}</kbd> go to a chat · <kbd>${KEYS('Mod+K')}</kbd> commands · <kbd>?</kbd> all shortcuts</span></div></div>`;
   if (stick) c.scrollTop = c.scrollHeight;
@@ -1697,6 +1727,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'more') { st.more[d.k] = true; drawSide(); }
   else if (a === 'sess') openChat(d.m, d.id);
   else if (a === 'new') { ev.stopPropagation(); newChat(d.m, d.cwd); }
+  else if (a === 'plan') { planOpen = !planOpen; LS.set('planOpen', planOpen); drawPlan(); }
   else if (a === 'projdlg') { ev.stopPropagation(); projOpen(d.m, d.cwd); }
   else if (a === 'projclose') projClose();
   else if (a === 'newhere') { const n = newTarget(); if (n) newChat(n.m, n.cwd, n.label); }
@@ -1873,7 +1904,7 @@ function fuzzy(q, s) {
 }
 
 /* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
-const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last'};
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last', planBar: true};
 const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
 prefs.sound = Chime.resolve(prefs.sound); // true or false, from before there was a choice
 const ZF = () => (prefs.zoom || 100) / 100;
@@ -1939,10 +1970,12 @@ function drawPrefs(keep) {
       row('Time on each reply', 'When pi finished, in one line below all it did for your message.', chk('replyTime')),
       row('Tokens on each reply', 'Tokens in and out for the whole reply, tool calls included. Hover for how much came from the cache.', chk('replyTokens')),
       row('Cost of each reply', 'In dollars, for the whole reply, tool calls included.', chk('replyCost')),
+      row('Plan above the chat', 'While the agent works on something with several steps: what it is doing now, and every step when you click it.', chk('planBar')),
       row('Chat summaries', 'One or two lines under the title, rewritten every few messages by the title model. Each one is a small model call.', chk('summaries')),
     ])
     + grp(`Keeper on ${k?.name || 'this machine'}`, kset.err ? [`<p class="pnote">${/not found/i.test(kset.err) ? 'This machine runs an older keeper without settings. Update it to change these.' : esc(kset.err)}</p>`] : !kd ? ['<p class="pnote">Loading…</p>'] : [
       row('Name new chats after their first reply', '', chk('autoTitle', kd.autoTitle, 'kset')),
+      row('Give pi the Plan tool', 'So the agent can show its plan for work with several steps. A few hundred tokens of prompt per chat; changes chats whose pi starts after this.', chk('plan', kd.plan !== false, 'kset')),
       row('Model for titles and summaries', 'provider/model, such as anthropic/claude-haiku-4-5. Empty: the chat\'s own model.', `<input type="text" data-kset="titleModel" value="${esc(kd.titleModel)}" placeholder="the chat's model" spellcheck="false">`),
     ])
     + `<p class="pnote">Saved in this browser, except the keeper's. <button class="btn" data-act="prefsreset" style="margin-left:6px;padding:2px 9px;font-size:12px">Reset to defaults</button> · <kbd>Esc</kbd> closes</p></div>`;

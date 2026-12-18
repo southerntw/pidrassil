@@ -87,6 +87,12 @@ What arrived in a **Chat** since you last had it on screen on this device. The s
 the chat shows a line, "New since you last looked", above its first unread **Item**.
 _Avoid_: unseen, new messages
 
+**Plan**:
+What pi says it is doing in a **Run** with several steps: the goal in one sentence, every step with the finished ones
+marked, and what it is doing now. pi sends the whole of it with its `plan` tool, again after each step; the latest
+one of the **Run** that is working shows in a bar above the chat, and goes when the run is over.
+_Avoid_: todo, checklist, task list, progress
+
 **Reply details**:
 One small line below what pi did for a message of yours, for what you chose in the settings: when it finished, the
 tokens in and out, and what it cost. It adds up the whole **Run**, tool calls included, and shows once the run is

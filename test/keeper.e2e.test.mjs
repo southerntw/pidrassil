@@ -62,7 +62,7 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails']]) {
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan']]) {
     const js = await fetch(base + '/' + file);
     assert.ok(html.includes(`<script src="${file}"></script>`), file);
     assert.match(js.headers.get('content-type'), /javascript/);
@@ -91,6 +91,13 @@ test('a saved chat streams its history, and a resumed stream replays nothing', a
   assert.equal(first.find(e => e.data.id === 'call-1').data.out, 'a.txt');
   const again = await events(`/api/chats/seed-1/events?after=${first.at(-1).id}`, e => e.type === 'synced');
   assert.deepEqual(again.at(-1).data, { replayed: 0, resumed: true });
+});
+
+test('the keeper\'s settings: the Plan tool is on until you turn it off, and stays as you set it', async () => {
+  assert.equal((await call('/api/settings')).body.plan, true);
+  assert.equal((await call('/api/settings', { plan: false })).body.plan, false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.config/pidrassil/settings.json'), 'utf8')).plan, false);
+  assert.equal((await call('/api/settings', { plan: true })).body.plan, true);
 });
 
 test('removing a project folder puts its chats in the trash, and undo brings them back', async () => {

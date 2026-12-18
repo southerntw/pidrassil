@@ -42,6 +42,13 @@ test('a pi that dies takes its unanswered commands with it', async () => {
   await waiting;
 });
 
+test('extensions are given to pi with -e, after the rpc mode', () => {
+  const seen = [], spawn = (bin, args) => { seen.push(args); const fake = { on() {}, stdout: { on() {} }, stderr: { on() {} }, stdin: { write() {}, end() {}, on() {} } }; return fake; };
+  startPi({ bin: 'pi', cwd: '/', extensions: ['/x/plan.mjs'], spawn });
+  startPi({ bin: 'pi', cwd: '/', sessionFile: '/s.jsonl', spawn });
+  assert.deepEqual(seen, [['--mode', 'rpc', '-e', '/x/plan.mjs'], ['--mode', 'rpc', '--session', '/s.jsonl']]);
+});
+
 test('a pi that cannot start reports the error and counts as gone', async () => {
   const pi = startPi({ bin: '/no/such/pi', cwd: tmp() });
   const err = await new Promise(r => { pi.onError = r; });

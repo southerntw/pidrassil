@@ -91,10 +91,11 @@ test('load brings back what was added before', async () => {
   b.machines.close();
 });
 
-test('the shipped source is the keeper, everything in lib/ and the rule of what is news', async () => {
+test('the shipped source is the keeper, everything in lib/, the rule of what is news and the pi extensions it gives pi', async () => {
   const src = await keeperSource(ROOT);
   assert.ok(src['keeper.mjs'].includes('createMachines'));
   assert.deepEqual(Object.keys(src).filter(f => f.startsWith('lib/')).sort(), fs.readdirSync(path.join(ROOT, 'lib')).map(f => 'lib/' + f).sort());
+  assert.match(src['pi-extensions/plan.mjs'], /name: 'plan'/);
   // every import in the keeper resolves inside what is shipped, so the far side can start
   for (const [f, text] of Object.entries(src)) for (const m of text.matchAll(/(?:from|import) '(\.[^']+)'/g)) assert.ok(src[path.posix.join(path.posix.dirname(f), m[1])], `${f} imports ${m[1]}`);
 });

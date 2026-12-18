@@ -35,6 +35,8 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - Which links are Figma designs, what the canvas calls them, and the address that shows one: `public/figma.js`.
 - Which Cat a chat gets, what it does, and the line beside it: `public/cats.js`.
 - Where the Reply details of a Run go and what they add up: `public/reply-details.js`.
+- Which Plan is on screen: `public/plan.js`. The `plan` tool pi calls to make one: `pi-extensions/plan.mjs`, which the
+  keeper gives the pi it starts (`-e`) while its Plan setting is on. Change the tool's arguments and `Plan.read` together.
 - Which panes are on screen for the window's width, and what back does: `public/layout.js`; what a swipe does with
   them: `public/swipe.js`.
 - The Android app (the WebView, the Watcher, notifications): `android/`, built with `android/build-android.sh`, which
