@@ -197,6 +197,20 @@ async function restoreChat(id) {
   await fsp.rm(dir, { recursive: true, force: true });
   return { id: meta.id, cwd: meta.cwd };
 }
+// ---- remove a project folder from the list: its chats go to the trash, as if each was deleted, and a remote workspace
+// stops being bound (remote.json). The files in the folder are not touched. Undo puts both back.
+async function removeProject(cwd) {
+  const ws = await workspaces.read(), w = ws.at(cwd), loose = ws.owner(cwd)?.ws ? null : ws.owner(cwd)?.host;
+  const ids = (await allChats()).filter(x => x.cwd === cwd || (loose && !ws.owner(x.cwd)?.ws && ws.owner(x.cwd)?.host === loose)).map(x => x.chat.id);
+  for (const id of new Set(ids)) { const c = await getChat(id); if (c) await deleteChat(c); }
+  return { ids: [...new Set(ids)], workspace: w ? await workspaces.remove(w.id) : null };
+}
+async function restoreProject({ ids, workspace }) {
+  if (workspace) await workspaces.restore(workspace);
+  const restored = [];
+  for (const id of Array.isArray(ids) ? ids : []) { try { await restoreChat(id); restored.push(id); } catch {} }
+  return { restored };
+}
 async function purgeTrash() {
   for (const d of await fsp.readdir(TRASH).catch(() => [])) {
     const meta = JSON.parse(await fsp.readFile(path.join(TRASH, d, 'meta.json'), 'utf8').catch(() => 'null'));
@@ -288,6 +302,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
+    if (p === '/api/projects/remove' && req.method === 'POST') return json(res, 200, await removeProject(String((await readBody(req)).cwd || '')));
+    if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
     const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);

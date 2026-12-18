@@ -93,6 +93,20 @@ test('a saved chat streams its history, and a resumed stream replays nothing', a
   assert.deepEqual(again.at(-1).data, { replayed: 0, resumed: true });
 });
 
+test('removing a project folder puts its chats in the trash, and undo brings them back', async () => {
+  const old = path.join(home, 'old'), cwds = async () => (await call('/api/tree')).body.projects.map(p => p.cwd);
+  fs.mkdirSync(old);
+  const o = sessionBuilder('old-1', old); o.user('an old question'); o.write(path.join(sessions, 'old-1.jsonl'));
+  assert.ok((await cwds()).includes(old));
+  assert.deepEqual((await call('/api/projects/remove', { cwd: old })).body, { ids: ['old-1'], workspace: null });
+  assert.ok(!(await cwds()).includes(old));
+  assert.ok((await cwds()).includes(proj)); // only that folder
+  assert.ok(fs.existsSync(old)); // its files stay
+  assert.deepEqual((await call('/api/projects/restore', { ids: ['old-1'], workspace: null })).body, { restored: ['old-1'] });
+  assert.ok((await cwds()).includes(old));
+  await call('/api/projects/remove', { cwd: old }); // leave the list as the other tests expect it
+});
+
 test('harness, files and previews of a chat', async () => {
   const h = (await call('/api/chats/seed-1/harness')).body;
   assert.deepEqual([h.tools.map(t => t.name), h.sections, h.cwd], [['bash'], [{ name: 'base', len: 11 }], proj]);

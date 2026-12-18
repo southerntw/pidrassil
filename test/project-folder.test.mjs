@@ -85,6 +85,18 @@ test('workspaces.add checks the folder there, records it once, and makes its anc
   await assert.rejects(workspaces.add('box', '/srv/missing'), { code: 400, message: 'no folder /srv/missing on box' });
 });
 
+test('workspaces.remove unbinds one and restore binds it again, at the same anchor folder', async () => {
+  const { workspaces, remote, home } = setup(), file = path.join(home, '.pi/agent/remote.json');
+  const w = await workspaces.remove('box-app');
+  assert.deepEqual(w, { id: 'box-app', name: 'app', host: 'box', path: '/srv/app' });
+  assert.equal((await workspaces.read()).at(remote), undefined);
+  assert.equal(await workspaces.remove('box-app'), null);
+  await workspaces.restore(w); await workspaces.restore(w);
+  assert.equal((await workspaces.read()).at(remote).id, 'box-app');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).workspaces.length, 1);
+  await assert.rejects(workspaces.restore({ id: '../x', host: 'box', path: '/' }), { code: 400 });
+});
+
 test('a shell in the folder: here a login shell, for a remote workspace one on its machine over ssh', async () => {
   const { folders, local, home, ssh } = setup();
   const here = (await folders.of(local)).shell();

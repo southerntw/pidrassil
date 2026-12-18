@@ -344,6 +344,17 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .modes b{font-weight:500}
 #dlg .modes input{width:auto;flex:none;margin:3px 0 0;padding:0;accent-color:var(--forest)}
 #dlg .row{display:flex;justify-content:flex-end;gap:8px}
+#projdlg{position:fixed;inset:0;z-index:97;background:var(--scrim2);backdrop-filter:blur(2px);display:grid;place-items:center}#projdlg[hidden]{display:none}
+#projdlg form{width:min(500px,92vw);background:var(--surface);border-radius:16px;box-shadow:var(--sh2);padding:22px 24px}
+#projdlg h4{margin:0 0 2px;font:600 20px var(--serif)}#projdlg .where{margin:0 0 14px;font:12px var(--mono);color:var(--dim);word-break:break-all}
+#projdlg .facts{margin:0 0 18px;font-size:13px;color:var(--dim)}
+#projdlg .danger{border:1px solid var(--badline);border-radius:12px;padding:14px 16px}
+#projdlg .danger h5{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+#projdlg .danger p{margin:0 0 10px;font-size:13px}#projdlg .danger ul{margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--dim)}
+#projdlg input{width:100%;padding:9px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font:13px var(--mono);outline:0;margin:0 0 10px}
+#projdlg input:focus{border-color:var(--bad);box-shadow:0 0 0 4px var(--badbg)}
+#projdlg .row{display:flex;justify-content:flex-end;gap:8px}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}.btn.bad:hover{filter:brightness(1.08)}.btn.bad:disabled{filter:none}
 #lb{position:fixed;inset:0;z-index:98;background:var(--scrim3);display:none;place-items:center;cursor:zoom-out}
 #lb img{max-width:90vw;max-height:88vh;border-radius:12px;box-shadow:var(--sh2);background:var(--surface)}
 #toast .tbtn{margin-left:12px;padding:2px 10px;border-radius:6px;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;font-weight:500}#toast .tbtn:hover{background:color-mix(in srgb,currentColor 28%,transparent)}
@@ -575,6 +586,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
   </div>
   <p id="passnote" class="dim" style="margin:10px 0 16px;font-size:12px"></p>
   <div class="row"><button type="button" class="btn" data-act="dlgclose">Cancel</button><button class="btn go">Connect</button></div></form></div>
+<div id="projdlg" hidden></div>
 <div id="login" hidden>
   <div class="login-art"><div class="cap"><span><b>Asgard</b> · your keeper</span><span><b>Midgard</b> · this machine</span><span><b>Jötunheim</b> · remotes</span></div></div>
   <div class="login-form" data-drag><form class="lf" id="lform">
@@ -1099,7 +1111,7 @@ function drawSide() {
         if (q && !chats.length) return '';
         const n = st.more[k] || q ? 999 : 6;
         const top = ChatStatus.top(p.chats);
-        return `<div class="prow${open ? '' : ' folded'}${k === active ? ' active' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}${open ? '' : ` · ${p.chats.length} chat${p.chats.length === 1 ? '' : 's'}, click to show`}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${!open && top ? `<i class="dot ${top}"></i>` : ''}${!open && chats.length ? `<small class="cnt">${chats.length}</small>` : ''}<button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
+        return `<div class="prow${open ? '' : ' folded'}${k === active ? ' active' : ''}" data-act="fold" data-k="${esc(k)}" data-m="${mi}" data-cwd="${esc(p.cwd)}" data-nav="p:${esc(k)}" tabindex="-1" title="${esc(p.label || p.cwd)}${open ? '' : ` · ${p.chats.length} chat${p.chats.length === 1 ? '' : 's'}, click to show`}">${ICO.folder}<b>${esc(p.name || p.cwd.split('/').pop() || '/')}</b><span class="mono fpath">${esc(p.label ?? short(p.cwd, m))}</span>${!open && top ? `<i class="dot ${top}"></i>` : ''}${!open && chats.length ? `<small class="cnt">${chats.length}</small>` : ''}<button class="add" data-act="projdlg" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="About this project folder">${ICO.gear}</button><button class="add" data-act="new" data-m="${mi}" data-cwd="${esc(p.cwd)}" title="New chat here (N)">${ICO.plus}</button></div>`
           + (!open ? '' : chats.slice(0, n).map(x => chatRowHTML(m, p.cwd, x)).join('')
             + (chats.length > n ? `<div class="srow dim" data-act="more" data-k="${esc(k)}" data-nav="o:${esc(k)}" tabindex="-1">${chats.length - n} older…</div>` : ''));
       }).join('');
@@ -1685,6 +1697,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'more') { st.more[d.k] = true; drawSide(); }
   else if (a === 'sess') openChat(d.m, d.id);
   else if (a === 'new') { ev.stopPropagation(); newChat(d.m, d.cwd); }
+  else if (a === 'projdlg') { ev.stopPropagation(); projOpen(d.m, d.cwd); }
+  else if (a === 'projclose') projClose();
   else if (a === 'newhere') { const n = newTarget(); if (n) newChat(n.m, n.cwd, n.label); }
   else if (a === 'openfolder') {
     const m = machines.find(x => x.key === d.m), p = prompt(`Folder on ${m.name} to start a chat in:`, '~/');
@@ -2350,6 +2364,49 @@ async function restoreChat(mi, id, pinned) {
     await pollMachine(m); openChat(mi, id); toast('Chat restored.');
   } catch (e) { toast(e.message, true); }
 }
+/* ---------- a project folder's dialog: what it is, and a danger zone to remove it from the list. Removing moves its
+   chats to the trash (stopping any that run) and unbinds a remote workspace; the files in the folder stay. ---------- */
+let projAt = null; // {mi, cwd} while the dialog is open
+const projOf = (mi, cwd) => machines.find(x => x.key === mi)?.tree?.find(p => p.cwd === cwd);
+const projName = p => p.name || p.cwd.split('/').pop() || '/';
+function projOpen(mi, cwd) {
+  const m = machines.find(x => x.key === mi), p = projOf(mi, cwd); if (!m || !p) return;
+  projAt = {mi, cwd};
+  const n = p.chats.length, running = p.chats.filter(x => ChatStatus.busy(x.status)).length, name = projName(p), ws = mi.startsWith('ws:') && p.ws;
+  const D = $('#projdlg');
+  D.innerHTML = `<form><h4>${ICO.folder} ${esc(name)}</h4><p class="where">${esc(m.key ? m.name + ':' : '')}${esc(p.label || p.cwd)}</p>`
+    + `<p class="facts">${n} chat${n === 1 ? '' : 's'}${running ? `, ${running} working now` : ''}${ws ? ` · a remote workspace on ${esc(m.name)}` : ''}</p>`
+    + `<div class="danger"><h5>Danger zone</h5><p><b>Remove this project folder from pidrassil</b></p><ul>`
+    + `<li>${n ? `Its ${n} chat${n === 1 ? ' goes' : 's go'} to the trash${running ? `; the ${running} working now ${running === 1 ? 'is' : 'are'} stopped` : ''}.` : 'It has no chats.'}</li>`
+    + (ws ? `<li>The folder stops being a remote workspace (it leaves <span class="mono">remote.json</span>, for pi's remote-workspaces too).</li>` : '')
+    + `<li>The files in the folder are not touched.</li><li>Undo right after, from the message that says it is done.</li></ul>`
+    + `<input id="projconfirm" placeholder="Type ${esc(name)} to confirm" autocomplete="off" spellcheck="false" aria-label="Type the folder name to confirm">`
+    + `<div class="row"><button type="button" class="btn" data-act="projclose">Cancel</button><button class="btn bad" id="projgo" disabled>Remove project</button></div></div></form>`;
+  D.hidden = false; $('#projconfirm').focus();
+}
+function projClose() { $('#projdlg').hidden = true; projAt = null; }
+$('#projdlg').addEventListener('click', e => { if (e.target.id === 'projdlg') projClose(); });
+$('#projdlg').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); projClose(); } });
+$('#projdlg').addEventListener('input', e => { const p = projAt && projOf(projAt.mi, projAt.cwd); if (e.target.id === 'projconfirm' && p) $('#projgo').disabled = e.target.value.trim() !== projName(p); });
+$('#projdlg').addEventListener('submit', async e => {
+  e.preventDefault();
+  const at = projAt, p = at && projOf(at.mi, at.cwd), m = machines.find(x => x.key === at?.mi);
+  if (!p || !m || $('#projconfirm').value.trim() !== projName(p)) return;
+  const btn = $('#projgo'), open = st.m === m.key && p.chats.some(x => x.id === st.id); btn.disabled = true; btn.textContent = 'Removing…';
+  try {
+    const keys = p.chats.map(x => ckey(m.key, x.id)), pinned = keys.filter(k => pins.has(k));
+    if (open) st.es?.close();
+    const r = await api(m, '/api/projects/remove', {cwd: p.cwd});
+    mru = mru.filter(k => !keys.includes(k)); LS.set('mru', mru); keys.forEach(k => { pins.delete(k); delete drafts[k]; }); LS.set('pins', [...pins]); saveDrafts();
+    projClose(); await pollMachine(m);
+    if (open) { const next = mru.map(chatByKey).find(Boolean); next ? openChat(next.m, next.id) : closeChat(); }
+    drawSide();
+    toast(`Removed ${projName(p)} and its ${r.ids.length} chat${r.ids.length === 1 ? '' : 's'}.`, false, {label: 'Undo', run: async () => {
+      try { await api(m, '/api/projects/restore', r); pinned.forEach(k => pins.add(k)); LS.set('pins', [...pins]); await pollMachine(m); drawSide(); toast(`${projName(p)} is back.`); }
+      catch (err) { toast(err.message, true); }
+    }});
+  } catch (err) { btn.disabled = false; btn.textContent = 'Remove project'; toast(err.message, true); if (open) connect(); }
+});
 function compactChat() {
   if (!st.id) return;
   if (busy()) return toast('Wait for the agent to finish before compacting.', true);
