@@ -37,6 +37,8 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - Where the Reply details of a Run go and what they add up: `public/reply-details.js`.
 - Which Plan is on screen: `public/plan.js`. The `plan` tool pi calls to make one: `pi-extensions/plan.mjs`, which the
   keeper gives the pi it starts (`-e`) while its Plan setting is on. Change the tool's arguments and `Plan.read` together.
+- Which Background jobs the strip on the composer lists and what it says of each: `public/jobs.js`. When a job starts
+  and ends is read from what the pi-background extension says, in `lib/transcript.mjs` (ADR 0008).
 - Which panes are on screen for the window's width, and what back does: `public/layout.js`; what a swipe does with
   them: `public/swipe.js`.
 - The Android app (the WebView, the Watcher, notifications): `android/`, built with `android/build-android.sh`, which

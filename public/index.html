@@ -506,6 +506,28 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 /* chat summary under the header, cost in the message box bar */
 .sumline{padding:7px 20px;font-size:12.5px;line-height:1.45;color:var(--dim);border-bottom:1px solid var(--line);background:var(--bg);flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sumline[hidden]{display:none}
+/* the Background jobs of the chat's pi process, in a strip on the composer (public/jobs.js) */
+.jobstrip{max-width:680px;margin:0 auto;border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;background:var(--side);overflow:hidden}
+.jbrows{padding:4px;max-height:140px}.jbrows[hidden]{display:none}
+.jb{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:8px;font-size:13px;min-width:0;cursor:pointer}
+.jb:hover,.jb.sel{background:var(--hover)}
+.jbid{font:500 11.5px var(--mono);color:var(--dim);flex:none}
+.jbnm{font-weight:500;flex:0 1 auto;min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jbtm{font:11.5px var(--mono);color:var(--dim);flex:none}
+.jbst{font:500 11px var(--mono);flex:none;color:var(--faint)}.jbst.done{color:var(--leaf)}.jbst.failed{color:var(--bad)}
+.jblast{flex:1;min-width:0;font:11.5px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jbx{flex:none;width:22px;height:22px;border-radius:6px;color:var(--faint);font-size:15px;line-height:1;display:grid;place-items:center}
+.jbx:hover{background:var(--badbg);color:var(--bad)}
+.jbhead{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:12px;color:var(--dim);min-width:0}
+.jbhead code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jbhead button{padding:3px 10px;border-radius:7px;border:1px solid var(--line2);font-size:12px;color:var(--dim);background:var(--surface);flex:none}
+.jbhead button:hover{color:var(--ink)}.jbhead button.stop:hover{color:var(--bad);border-color:var(--badline)}
+#jblog{margin:0;background:var(--term);color:var(--termink);font:12px/1.55 var(--mono);padding:10px 14px;max-height:min(220px,30vh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.jbfold{display:flex;align-items:center;gap:8px;width:100%;padding:5px 12px;font-size:12px;color:var(--dim);text-align:left}
+.jbfold:hover{color:var(--ink)}
+.jbfold .cap{font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.jbfold .sp{flex:1}
+#app[data-form=narrow] .jb .jblast{display:none}
 /* the Plan of the Run that is working (public/plan.js): one line under the header, opens to every step */
 .planbar{flex:none;border-bottom:1px solid var(--line);background:var(--bg);padding:0 20px}.planbar[hidden]{display:none}
 .planbar .prow2{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;padding:8px;cursor:pointer;width:100%;text-align:left;border-radius:8px}
@@ -572,7 +594,9 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="prefs" title="Settings (Ctrl+,)" id="prefsbtn"></button><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
   </aside>
   <main><div id="head" class="head" data-drag></div><div id="sum" class="sumline" hidden></div><div id="plan" class="planbar" hidden></div><div id="chat" class="scroll" tabindex="-1"></div>
-    <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button><div class="cbox">
+    <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button>
+      <div id="jobs" class="jobstrip" hidden><div id="jbout" hidden><div id="jbhead" class="jbhead"></div><pre id="jblog" class="scroll"></pre></div><div id="jbrows" class="jbrows scroll"></div><button type="button" id="jbfold" class="jbfold" data-act="jobfold"></button></div>
+      <div class="cbox">
       <div id="mpop" class="mpop" hidden></div>
       <div id="cpop" class="cpop scroll" hidden></div>
       <div id="queue" class="queue" hidden></div>
@@ -625,6 +649,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="cats.js"></script>
 <script src="reply-details.js"></script>
 <script src="plan.js"></script>
+<script src="jobs.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1468,7 +1493,7 @@ function drawHead() {
     + (running || s?.shell ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
   $('#hint').innerHTML = st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
   setTitle();
-  drawQueue();
+  drawQueue(); drawJobs();
   $('#newchat').disabled = !newTarget();
 }
 // "(2) …" in the tab title while chats wait for you
@@ -1539,6 +1564,52 @@ function drawPanel() {
   } else if (st.tab === 'files') drawFiles();
   else if (st.tab === 'terminal') drawTerminal();
   else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
+}
+// the jobs strip: the Background jobs of the chat's pi process, on the composer (public/jobs.js). A click on a job
+// opens what it printed; folded, the strip is one line. A keeper started before jobs existed sends none
+const jb = {key: '', open: null, last: {}, text: '', sig: '', busy: false, again: false, folded: null};
+const JDOT = {running: 'running', done: 'online', failed: 'needs-you', stopped: ''};
+function drawJobs() {
+  jb.folded ??= LS.get('jobsFolded', false);
+  if (jb.key !== chatKey()) Object.assign(jb, {key: chatKey(), open: null, last: {}, text: '', sig: ''});
+  const el = $('#jobs'), s = st.id && window.Jobs ? Jobs.strip(st.meta?.jobs, {now: Date.now(), last: jb.last, open: jb.open}) : null;
+  const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, tall = el.offsetHeight;
+  const settle = () => { if (stick && el.offsetHeight !== tall) c.scrollTop = c.scrollHeight; }; // the strip takes room from the chat: keep its end in view
+  if (!s) { el.hidden = true; return settle(); }
+  const sig = s.rows.map(r => r.id + (r.end || '')).join(); // a job started or ended: read what they printed now
+  if (sig !== jb.sig) { jb.sig = sig; pollJobs(true); }
+  const set = (q, html) => { const e = $(q); if (e.innerHTML !== html) e.innerHTML = html; };
+  const dot = r => `<i class="dot ${JDOT[r.kind]}"></i>`, o = jb.folded ? null : s.open;
+  jb.open = s.open?.id || null;
+  $('#jbout').hidden = !o; $('#jbrows').hidden = jb.folded;
+  if (o) {
+    set('#jbhead', `<code title="${esc(o.cmd)}">$ ${esc(o.cmd.split('\n')[0])}</code>${o.kind === 'running' ? `<button type="button" class="stop" data-act="jobstop" data-id="${esc(o.id)}">Stop</button>` : ''}<button type="button" data-act="job" data-id="${esc(o.id)}">Close</button>`);
+    const log = $('#jblog'), text = jb.text || (o.kind === 'running' ? 'Nothing printed yet.' : 'It printed nothing.'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+    if (log.textContent !== text) { log.textContent = text; if (end) log.scrollTop = log.scrollHeight; } // stays where you scrolled to
+  }
+  set('#jbrows', s.rows.map(r => `<div class="jb${o?.id === r.id ? ' sel' : ''}" data-act="job" data-id="${esc(r.id)}" role="button" tabindex="0" title="${esc(r.cmd)}">${dot(r)}<span class="jbid">${esc(r.id)}</span><span class="jbnm">${esc(r.title)}</span><span class="jbtm">${r.time}</span>`
+    + (r.label ? `<span class="jbst ${r.kind}">${esc(r.label)}</span>` : '') + `<span class="jblast">${esc(r.last)}</span>`
+    + (r.kind === 'running' ? `<button type="button" class="jbx" data-act="jobstop" data-id="${esc(r.id)}" title="Stop ${esc(r.id)}">×</button>` : '') + `</div>`).join(''));
+  set('#jbfold', jb.folded ? `${dot(s.lead)}<b>${esc(s.head)}</b><span class="jblast">${esc(s.lead.id)} ${esc(s.lead.title)} · ${s.lead.time}${s.lead.label ? ' · ' + esc(s.lead.label) : ''}${s.lead.last ? ' · ' + esc(s.lead.last) : ''}</span><span>▴</span>`
+    : `<span class="cap">Background jobs</span><span class="sp"></span><span>▾ Fold</span>`);
+  $('#jbfold').title = jb.folded ? 'Show every job' : 'Fold to one line';
+  el.hidden = false; settle();
+}
+// what the jobs printed: asked while one runs and this tab is looked at, and once more when one starts or ends
+async function pollJobs(force) {
+  const jobs = st.meta?.jobs || [], key = chatKey();
+  if (!st.id || !jobs.length || st.conn !== 'online') return;
+  if (!force && (document.hidden || !jobs.some(j => !j.end))) return;
+  if (jb.busy) { jb.again ||= !!force; return; }
+  jb.busy = true;
+  try {
+    const r = await chatApi('/jobs' + (jb.open ? '?open=' + encodeURIComponent(jb.open) : ''));
+    if (key === chatKey()) { jb.last = r.last || {}; jb.text = r.text || ''; drawJobs(); }
+  } catch {} finally { jb.busy = false; if (jb.again) { jb.again = false; pollJobs(true); } }
+}
+function stopJob(id) {
+  const j = (st.meta?.jobs || []).find(x => x.id === id);
+  if (j && confirm(`Stop ${id} (${Jobs.title(j)})? What it printed so far is kept.`)) chatApi('/stopjob', {id}).catch(e => toast(e.message, true));
 }
 // the Plan bar: the Plan of the Run that is working (public/plan.js), when the setting is on. Opened or not, on this device
 let planOpen = null;
@@ -1728,6 +1799,9 @@ document.addEventListener('click', async ev => {
   else if (a === 'sess') openChat(d.m, d.id);
   else if (a === 'new') { ev.stopPropagation(); newChat(d.m, d.cwd); }
   else if (a === 'plan') { planOpen = !planOpen; LS.set('planOpen', planOpen); drawPlan(); }
+  else if (a === 'job') { jb.open = jb.open === d.id ? null : d.id; jb.text = ''; drawJobs(); pollJobs(true); }
+  else if (a === 'jobstop') stopJob(d.id);
+  else if (a === 'jobfold') { jb.folded = !jb.folded; LS.set('jobsFolded', jb.folded); drawJobs(); }
   else if (a === 'projdlg') { ev.stopPropagation(); projOpen(d.m, d.cwd); }
   else if (a === 'projclose') projClose();
   else if (a === 'newhere') { const n = newTarget(); if (n) newChat(n.m, n.cwd, n.label); }
@@ -3022,6 +3096,7 @@ drawAll();
 if (TOKEN) boot(); else showLogin();
 setInterval(pollAll, 4000);
 setInterval(pollCanvas, 2500);
+setInterval(pollJobs, 2000);
 setInterval(() => !locked && st.id && drawSide(), 60000); // keeps "5m ago" labels fresh
 
 </script>

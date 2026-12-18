@@ -62,7 +62,7 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan']]) {
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs']]) {
     const js = await fetch(base + '/' + file);
     assert.ok(html.includes(`<script src="${file}"></script>`), file);
     assert.match(js.headers.get('content-type'), /javascript/);
@@ -174,6 +174,22 @@ test('a `!` command runs through pi, streams its output, and is saved in the cha
   const saved = new Transcript({ cwd: proj }).replay((await openSession(path.join(sessions, chat.id + '.jsonl'))).branch());
   const { seq, ...last } = seen.findLast(e => e.type === 'item' && e.data.id === 'b1').data;
   assert.deepEqual(last, JSON.parse(JSON.stringify(saved.items.get('b1'))));
+});
+
+test('a background job: listed with the chat, its output read, and stopped', async () => {
+  const { body: chat } = await call('/api/chats', { cwd: proj });
+  const jobsOf = all => all.findLast(x => x.type === 'meta')?.data.jobs || [];
+  const started = events(`/api/chats/${chat.id}/events`, (e, all) => jobsOf(all).length === 1 && all.findLast(x => x.type === 'meta').data.status === 'idle');
+  await new Promise(r => setTimeout(r, 100));
+  await call(`/api/chats/${chat.id}/prompt`, { message: 'bg make all' });
+  const [job] = jobsOf(await started);
+  assert.deepEqual([job.id, job.name, job.cmd, job.end, job.log], ['bg1', 'a job', 'make all', undefined, undefined]);
+  assert.deepEqual((await call(`/api/chats/${chat.id}/jobs?open=bg1`)).body, { last: { bg1: 'make all' }, text: 'make all\n' });
+  const stopped = events(`/api/chats/${chat.id}/events`, (e, all) => jobsOf(all)[0]?.how === 'killed');
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal((await call(`/api/chats/${chat.id}/stopjob`, { id: 'bg1' })).status, 200);
+  await stopped;
+  assert.equal((await call(`/api/chats/${chat.id}/stopjob`, { id: 'bg1' })).status, 400);
 });
 
 test('a chat\'s terminal: opened, typed in and watched over http, and it says when the shell is gone', async t => {

@@ -280,6 +280,53 @@ test('background jobs go with their pi process: the next one starts with none', 
   assert.equal(chat.retirable(-1), true);
 });
 
+// what pi-background sends when a job starts and when it is over
+const bgStart = (id, args, log) => [{ type: 'tool_execution_start', toolCallId: 'call-' + id, toolName: 'bg_run', args }, { type: 'tool_execution_end', toolCallId: 'call-' + id, toolName: 'bg_run', result: { content: [{ type: 'text', text: 'Started ' + id }], details: { id, log } } }];
+const bgOver = headline => ({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display: true, content: 'Background job finished', details: { headline } } });
+
+test('a chat tells its clients about its background jobs, until your next message', async () => {
+  const { chat } = saved(), events = listen(chat);
+  await chat.prompt('run the tests');
+  for (const r of bgStart('bg1', { command: 'npm test', name: 'tests' }, '/tmp/x-bg1.log')) chat.pi.emit(r);
+  const [job] = chat.meta().jobs;
+  assert.deepEqual({ ...job, at: 0 }, { id: 'bg1', name: 'tests', cmd: 'npm test', at: 0 }); // not where its log is: that is the keeper's to read
+  assert.ok(Date.now() - job.at < 5000);
+  assert.deepEqual(events.filter(e => e.type === 'meta').at(-1).data.jobs, [job]);
+  chat.pi.emit(bgOver('bg1 exited 1 · 12s'));
+  const over = events.filter(e => e.type === 'meta').at(-1).data.jobs[0];
+  assert.deepEqual([over.how, over.code, over.end >= over.at], ['exited', 1, true]);
+  for (const r of bgStart('bg2', { command: 'make' }, '/tmp/x-bg2.log')) chat.pi.emit(r);
+  await chat.prompt('thanks'); // you have seen how bg1 went; bg2 still runs
+  assert.deepEqual(chat.meta().jobs.map(j => j.id), ['bg2']);
+});
+
+test('a background job\'s output: the end of what it printed, and its last line', async () => {
+  const { chat } = saved(), dir = tmp(), log = path.join(dir, 'bg1.log');
+  fs.writeFileSync(log, 'x'.repeat(100000) + '\nok 1/3\n\x1b[32mok 2/3\x1b[0m\n 10%\r 50%\r 90%\n\n');
+  fs.writeFileSync(path.join(dir, 'bg2.log'), '');
+  await chat.prompt('go');
+  for (const r of [...bgStart('bg1', { command: 'npm test' }, log), ...bgStart('bg2', { command: 'make' }, path.join(dir, 'bg2.log')), ...bgStart('bg3', { command: 'x' }, path.join(dir, 'gone.log'))]) chat.pi.emit(r);
+  const out = await chat.jobsOutput('bg1');
+  assert.deepEqual(out.last, { bg1: '90%', bg2: '', bg3: '' });
+  assert.ok(out.text.endsWith('ok 1/3\nok 2/3\n 90%\n\n'), JSON.stringify(out.text.slice(-40)));
+  assert.ok(out.text.length < 70000 && out.text.startsWith('…')); // only the end of a long log
+  assert.equal((await chat.jobsOutput()).text, '');
+  assert.equal((await chat.jobsOutput('bg9')).text, ''); // not a job of this chat
+});
+
+test('stopping a background job asks pi-background for it, with its /bg command', async () => {
+  const { chat } = saved();
+  await assert.rejects(chat.stopJob('bg1'), { code: 400 });
+  await chat.prompt('go');
+  for (const r of bgStart('bg1', { command: 'npm test' }, '/tmp/x.log')) chat.pi.emit(r);
+  await chat.stopJob('bg1');
+  assert.deepEqual(chat.pi.sent.at(-1), { type: 'prompt', message: '/bg kill bg1' });
+  chat.pi.emit(bgOver('bg1 killed · 3s'));
+  assert.equal(chat.meta().jobs[0].how, 'killed');
+  await assert.rejects(chat.stopJob('bg1'), /not running/); // it is over
+  await assert.rejects(chat.stopJob('bg1; rm -rf /'), { code: 400 });
+});
+
 test('a chat\'s terminal: started in its folder when first opened, resized after, gone with the chat', async t => {
   if (spawnSync('python3', ['-c', '']).status !== 0) return t.skip('needs python3');
   const dir = tmp(), deps = chatDeps();

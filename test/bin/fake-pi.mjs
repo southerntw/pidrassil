@@ -37,6 +37,21 @@ else {
       }
       case 'hang': return; // never answered
       case 'prompt': {
+        // as the pi-background extension does: `bg <command>` starts a job that prints the command and keeps running,
+        // and its /bg kill stops one without a run
+        const bg = /^bg (.+)$/.exec(c.message), kill = /^\/bg kill (bg\d+)$/.exec(c.message);
+        if (kill) {
+          ok({ disposition: 'handled' });
+          return out({ type: 'message_start', message: { role: 'custom', customType: 'background-job', display: true, content: 'Background job finished', details: { headline: `${kill[1]} killed · 1s` } } });
+        }
+        if (bg) {
+          const log = path.join(dir, `${id}-bg1.log`); fs.writeFileSync(log, bg[1] + '\n');
+          ok({ disposition: 'started' });
+          out({ type: 'agent_start' });
+          out({ type: 'tool_execution_start', toolCallId: 'call-bg1', toolName: 'bg_run', args: { command: bg[1], name: 'a job' } });
+          out({ type: 'tool_execution_end', toolCallId: 'call-bg1', toolName: 'bg_run', result: { content: [{ type: 'text', text: 'Started bg1' }], details: { id: 'bg1', log } } });
+          return out({ type: 'agent_settled' });
+        }
         ok({ disposition: 'started' });
         const user = { role: 'user', content: [{ type: 'text', text: c.message }] }, text = `You said: ${c.message}`;
         const reply = { role: 'assistant', model: model.id, provider: model.provider, stopReason: 'stop', usage: { input: 3, output: 4, totalTokens: 7, cost: { total: 0.002 } }, content: [{ type: 'text', text }] };

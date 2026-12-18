@@ -270,7 +270,7 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE,
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js',
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js',
   // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
   '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 
@@ -308,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|skills|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|skills|jobs|stopjob|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -357,6 +357,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') return json(res, 200, await chat.harness());
     if (m[2] === 'skills') return json(res, 200, { skills: await chat.skills() });
+    if (m[2] === 'jobs') return json(res, 200, await chat.jobsOutput(url.searchParams.get('open') || ''));
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
     if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
     if (m[2] === 'download') { // a file of the chat's folder, as an attachment, for the Files tab's Download
@@ -386,6 +387,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'compact') return json(res, 200, await chat.compact());
     if (m[2] === 'fork') return json(res, 200, await chat.fork(+body.index || 0, body.text));
     if (m[2] === 'unqueue') return json(res, 200, await chat.unqueue());
+    if (m[2] === 'stopjob') return json(res, 200, await chat.stopJob(body.id));
     if (m[2] === 'branch') return json(res, 200, await chat.viewBranch(String(body.leaf || '')));
     if (m[2] === 'model') return json(res, 200, await chat.setModel(body));
     if (m[2] === 'terminal') return json(res, 200, await chat.openTerminal(body));

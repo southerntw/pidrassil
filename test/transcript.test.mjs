@@ -186,3 +186,27 @@ test('background jobs: a live run says when one starts and when it is over', () 
   assert.deepEqual(jobs(t.apply(BG.report('bg4 silent for 10 minutes'))), []);
   assert.deepEqual(jobs(t.apply(BG.report('bg4 matched'))), []);
 });
+
+test('background jobs: a start says what runs and where its output goes, an end says how it went', () => {
+  const t = fresh(), job = ops => ops.find(op => op.job);
+  t.apply({ type: 'tool_execution_start', toolCallId: 'call-bg1', toolName: 'bg_run', args: { command: 'npm test\n# all of them', name: 'unit tests' } });
+  assert.deepEqual(job(t.apply(BG.started('bg1'))), { job: 'bg1', on: true, name: 'unit tests', cmd: 'npm test\n# all of them', log: '/tmp/pi-bg/41-bg1.log' });
+  t.apply({ type: 'tool_execution_start', toolCallId: 'call-bg2', toolName: 'bash', args: { command: 'make all' } });
+  assert.deepEqual(job(t.apply(BG.moved('bg2'))), { job: 'bg2', on: true, name: '', cmd: 'make all', log: '/tmp/pi-bg/41-bg2.log' });
+  assert.deepEqual(job(t.apply(BG.report('bg1 exited 0 · 4s'))), { job: 'bg1', on: false, how: 'exited', code: 0 });
+  assert.deepEqual(job(t.apply(BG.report('bg2 exited 137 · 4s'))), { job: 'bg2', on: false, how: 'exited', code: 137 });
+  assert.deepEqual(job(t.apply(BG.report('bg3 killed · 1s'))), { job: 'bg3', on: false, how: 'killed', code: undefined });
+  assert.deepEqual(job(t.apply(BG.report('bg4 failed · 1s'))), { job: 'bg4', on: false, how: 'failed', code: undefined });
+});
+
+test('a background job\'s report is one short note, the same live and saved, red when the job went wrong', () => {
+  const reports = [BG.report('bg1 exited 0 · 4s'), BG.report('bg2 exited 1 · 12s'), BG.report('bg3 killed · 1s'), BG.report('bg4 silent for 10 minutes')].map(r => r.message);
+  const live = fresh(), items = new Map();
+  for (const m of reports) collect(items, live.apply({ type: 'message_start', message: m }));
+  const b = sessionBuilder(); for (const m of reports) b.e('message', { message: m });
+  const want = [['Background job bg1 exited 0 · 4s', undefined], ['Background job bg2 exited 1 · 12s', true], ['Background job bg3 killed · 1s', undefined], ['Background job bg4 silent for 10 minutes', undefined]];
+  assert.deepEqual([...items.values()].map(it => [it.txt, it.bad]), want);
+  assert.deepEqual([...fresh().replay(b.entries()).items.values()].map(it => [it.txt, it.bad]), want);
+  // any other extension's message is shown as before
+  assert.equal(fresh().apply({ type: 'message_start', message: { role: 'custom', customType: 'memo', display: true, content: 'hello' } })[0].patch.txt, 'memo: hello');
+});
