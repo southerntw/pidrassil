@@ -1,0 +1,287 @@
+<!doctype html>
+<!-- PROTOTYPE, throw away. Four ways to show background jobs in a pidrassil chat, switchable with ?variant=A|B|C|D
+     or the bar at the bottom. Nothing here is real: the jobs, their output and the chat are made up in this file.
+     Styles are copied from public/index.html so it looks like the page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype: background jobs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f5ef;--surface:#fffdf8;--side:#f0ede4;--hover:#e9e5da;--line:rgba(34,38,31,.09);--line2:rgba(34,38,31,.16);
+  --ink:#22261f;--dim:#7a786e;--faint:#a9a69b;
+  --forest:#2f6b3a;--forest2:#285c32;--leaf:#5a8f3a;--leafbg:#e8f0dc;--gold:#c9952e;--goldbg:#f8edd2;--goldline:#ead9b0;--bad:#c2413b;--badbg:#f9e3e0;
+  --sans:Inter,system-ui,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sh:0 1px 2px rgba(34,38,31,.06),0 8px 24px rgba(34,38,31,.06);--sh2:0 2px 4px rgba(34,38,31,.06),0 24px 60px rgba(34,38,31,.16);
+  --goldink:#8a6417;--leafline:#cfe0b8;--badline:#f0c5c0;--onink:#fff;
+  --term:#1f241e;--termink:#e8e6dc;--termline:transparent}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#141813;--surface:#1b201a;--side:#101310;--hover:#232a21;--line:rgba(230,228,218,.08);--line2:rgba(230,228,218,.15);
+  --ink:#e4e2d8;--dim:#9a988c;--faint:#676a60;
+  --forest:#3f8a4a;--forest2:#4a9a56;--leaf:#7fb356;--leafbg:#223019;--gold:#d9a94a;--goldbg:#2e2615;--goldline:#4a3b1e;--bad:#e0675f;--badbg:#341c1a;
+  --sh:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.25);--sh2:0 2px 4px rgba(0,0,0,.4),0 24px 60px rgba(0,0,0,.55);
+  --goldink:#e3bd6c;--leafline:#34492a;--badline:#5a2c28;--onink:#141813;
+  --term:#0d100c;--termink:#dcdad0;--termline:var(--line)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+textarea{font:inherit;color:inherit}
+b{font-weight:600}
+.mono,code,pre{font-family:var(--mono);font-size:12px}
+.scroll{overflow:auto;min-height:0}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none;background:var(--faint)}
+.dot.running{background:var(--gold);box-shadow:0 0 0 3px var(--goldbg);animation:pulse 1.4s infinite}
+.dot.done{background:var(--leaf);box-shadow:0 0 0 3px var(--leafbg)}
+.dot.failed{background:var(--bad);box-shadow:0 0 0 3px var(--badbg)}
+@keyframes pulse{50%{opacity:.35}}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:999px;background:var(--side);border:1px solid var(--line);font-size:12px;color:var(--dim);white-space:nowrap}
+button.chip:hover{color:var(--ink);border-color:var(--line2)}
+
+/* the page: chat column and the panel, as in index.html */
+.app{display:flex;height:calc(100% - 46px)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.rp{width:44%;max-width:560px;min-width:340px;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+.head{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);flex:none;min-height:56px}
+.head h2{margin:0;font:600 15px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp{flex:1}
+#chat{flex:1}
+.chat{max-width:760px;margin:0 auto;padding:28px 28px 20px;display:flex;flex-direction:column;gap:14px}
+.m.user{align-self:flex-end;max-width:78%;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);padding:10px 14px;border-radius:16px 16px 4px 16px}
+.m.say{font-size:15px;line-height:1.65}
+.m.say code{font-size:12.5px;background:var(--side);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
+.grp{align-self:flex-start;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.grp.busy{border-color:var(--goldline)}
+.gh{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;color:var(--dim)}
+.grpbody{border-top:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:1px}
+.tl{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:7px;font-size:13px;min-width:0}
+.tl code{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{align-self:center;color:var(--goldink);background:var(--goldbg);border:1px solid var(--goldline);padding:6px 12px;border-radius:999px;font-size:12.5px;text-align:center}
+.earlier{align-self:center;font-size:11.5px;color:var(--faint)}
+.composer{padding:0 28px 14px;flex:none}
+.cbox{position:relative;max-width:704px;margin:0 auto;border:1px solid var(--line2);border-radius:16px;background:var(--surface);box-shadow:var(--sh)}
+.cbox textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;padding:14px 16px 4px;height:52px;font-size:14.5px}
+.cbar{display:flex;align-items:center;gap:6px;padding:6px 8px 8px 12px;min-height:46px}
+.mbtn{font-size:12.5px;color:var(--dim);font-weight:500;padding:0 8px;height:30px;border-radius:8px}
+.send{width:34px;height:34px;border-radius:10px;background:var(--forest);color:#fff;display:grid;place-items:center}
+.tabs{display:flex;align-items:center;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none;min-height:56px}
+.tabs button{padding:6px 12px;border-radius:8px;font-size:13px;color:var(--dim);font-weight:500}
+.tabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--sh)}
+.tabs .bul{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin-left:6px;vertical-align:middle}
+.tabs .back{display:none}
+#panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.blank{flex:1;display:grid;place-items:center;color:var(--faint);font-size:13px;text-align:center;padding:20px}
+
+/* a job, wherever it is listed */
+.job{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:6px 10px;border-radius:8px;font-size:13px;min-width:0}
+.job:hover{background:var(--side)}
+.job.sel{background:var(--side)}
+.job .id{font:500 11.5px var(--mono);color:var(--dim);flex:none}
+.job .nm{font-weight:500;flex:none}
+.job .tm{font:11.5px var(--mono);color:var(--dim);flex:none}
+.job .last{flex:1;min-width:0;font:11.5px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .x{flex:none;width:22px;height:22px;border-radius:6px;color:var(--faint);font-size:15px;line-height:1;display:grid;place-items:center}
+.job .x:hover{background:var(--badbg);color:var(--bad)}
+.st{font:500 11px var(--mono);flex:none}
+.st.done{color:var(--leaf)}.st.failed{color:var(--bad)}.st.stopped{color:var(--faint)}
+.bar{height:2px;background:var(--line);border-radius:2px;overflow:hidden;margin:0 10px 2px 26px}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .5s linear}
+.log{margin:0;background:var(--term);color:var(--termink);border:1px solid var(--termline);font:12px/1.55 var(--mono);padding:10px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.loghead{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:12px;color:var(--dim);min-width:0}
+.loghead code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.btn{padding:3px 10px;border-radius:7px;border:1px solid var(--line2);font-size:12px;color:var(--dim);background:var(--surface);flex:none}
+.btn:hover{color:var(--ink)}.btn.stop:hover{color:var(--bad);border-color:var(--badline)}
+.cap{font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+
+/* A: strip on the composer */
+.strip{max-width:680px;margin:0 auto;border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;background:var(--side);overflow:hidden}
+.strip .rows{padding:4px}
+.strip .log{max-height:190px;border-radius:0;border:0}
+.strip .fold{display:flex;align-items:center;gap:8px;width:100%;padding:5px 12px;font-size:12px;color:var(--dim);text-align:left}
+.strip .fold:hover{color:var(--ink)}
+.strip .fold .last{flex:1;min-width:0;font:11.5px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* B: floating card */
+.float{position:absolute;top:70px;right:18px;width:min(310px,calc(100% - 36px));background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh2);z-index:5;overflow:hidden}
+.float.wide{width:min(440px,calc(100% - 36px))}
+.float header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.float .rows{padding:4px}
+.float .job{flex-wrap:wrap;row-gap:0}
+.float .job .last{flex:none;width:100%;padding-left:16px}
+.float .log{max-height:220px;border-radius:0;border:0}
+.pill{position:absolute;top:70px;right:18px;z-index:5;box-shadow:var(--sh2);background:var(--surface);border-color:var(--line2);padding:6px 12px;font-size:12.5px}
+
+/* C: Jobs tab */
+.jobs{flex:1;min-height:0;display:flex;flex-direction:column}
+.jobs .rows{padding:8px;border-bottom:1px solid var(--line);flex:none}
+.jobs .job{padding:8px 10px}
+.jobs .log{flex:1;min-height:0;border-radius:0;border:0}
+
+/* D: live cards in the chat */
+.card{align-self:stretch;background:var(--term);color:var(--termink);border:1px solid var(--termline);border-radius:10px;overflow:hidden;font:12.5px/1.55 var(--mono)}
+.card .ch{display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;min-width:0}
+.card .ch .cm{color:#b7d98b;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .ch .tm{color:#8a8f85;font-size:11.5px;flex:none}
+.card .ch .x{color:#8a8f85;font-size:11.5px;font-family:var(--sans);flex:none;padding:1px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.14)}
+.card .ch .x:hover{color:#f0a49e;border-color:#f0a49e}
+.card pre{margin:0;padding:0 12px 10px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;opacity:.86}
+.card .cb{height:2px;background:rgba(255,255,255,.08)}.card .cb i{display:block;height:100%;background:var(--gold);transition:width .5s linear}
+.card .dot{box-shadow:none}
+
+/* the prototype's own bar; not part of the design */
+.proto{height:46px;background:#15171a;color:#e9e9e9;display:flex;align-items:center;justify-content:center;gap:10px;font:12.5px var(--sans);padding:0 12px}
+.proto button{color:#e9e9e9;padding:4px 10px;border-radius:7px;background:#2a2d31;white-space:nowrap}
+.proto button:hover{background:#3a3e44}
+.proto .lab{min-width:200px;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proto .tag{color:#f0b429;font:600 10.5px var(--mono);letter-spacing:.08em}
+
+@media (max-width:860px){
+  .rp{display:none}
+  .app.rpopen .col{display:none}.app.rpopen .rp{display:flex;width:100%;max-width:none;border:0}
+  .tabs .back{display:block}
+  .chat{padding:20px 16px 14px}.composer{padding:0 12px 10px}
+  .proto .lab{min-width:0;flex:1}.proto .tag{display:none}
+  .job .last{display:none}.float .job .last{display:block}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <main class="col">
+    <div class="head"><span class="dot" id="hdot"></span><h2>Keep pi alive while a job runs</h2><span class="sp"></span><span id="headslot"></span></div>
+    <div id="floatslot"></div>
+    <div id="chat" class="scroll"></div>
+    <div class="composer">
+      <div id="stripslot"></div>
+      <div class="cbox"><textarea placeholder="Ask pi, or type ! to run a command"></textarea>
+        <div class="cbar"><button class="mbtn">sonnet · high</button><span class="sp"></span><button class="send" title="Send">↑</button></div></div>
+    </div>
+  </main>
+  <section class="rp"><div class="tabs" id="tabs"></div><div id="panel"></div></section>
+</div>
+<div class="proto"><span class="tag">PROTOTYPE</span><button data-step="-1" title="Previous (←)">←</button><span class="lab" id="lab"></span><button data-step="1" title="Next (→)">→</button><button id="replay">Replay</button><button id="theme">Dark</button></div>
+
+<script>
+const VARIANTS = [['A', 'Strip on the composer'], ['B', 'Floating card'], ['C', 'Jobs tab in the panel'], ['D', 'Live cards in the chat']];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+let v = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+if (!VARIANTS.some(x => x[0] === v)) v = 'A';
+
+// ---- made-up jobs ----
+const FILES = ['transcript', 'session-file', 'chat', 'pi-process', 'terminal', 'project-folder', 'machines', 'ssh', 'news', 'chat-status', 'pending', 'unread', 'canvas-files', 'figma', 'cats', 'reply-details', 'layout', 'swipe', 'keeper.e2e'];
+let t, jobs, sel, folded, floatOpen, tab;
+function reset() {
+  t = 0; sel = null; folded = false; floatOpen = true; tab = 'Canvas';
+  jobs = [
+    {id: 'bg1', name: 'tests', cmd: 'npm test', started: 0, status: 'running', done: 0, total: 480, lines: ['> node --test test/']},
+    {id: 'bg2', name: 'second keeper', cmd: 'PIDRASSIL_PORT=4848 node keeper.mjs', started: -192, status: 'running', lines: ['pidrassil keeper listening on http://127.0.0.1:4848', 'GET / 200 4ms', 'GET /api/chats 200 3ms']},
+    {id: 'bg3', name: 'android build', cmd: 'android/build-android.sh', started: -400, ended: -276, status: 'failed', exit: 1, lines: ['Step 7/9 : RUN ./gradlew assembleDebug', '> Task :app:compileDebugKotlin FAILED', 'e: Watcher.kt:88:17 Unresolved reference: newsUrl', 'BUILD FAILED in 2m 1s']},
+  ];
+  if (v === 'C') { tab = 'Jobs'; sel = 'bg1'; }
+}
+function tick() {
+  t++;
+  const a = jobs[0], b = jobs[1];
+  if (a.status === 'running') {
+    const n = 6 + (t * 7) % 9; a.done = Math.min(a.total, a.done + n);
+    a.lines.push(`✔ test/${FILES[t % FILES.length]}.test.mjs (${n} tests) ${40 + (t * 37) % 400}ms   ${a.done}/${a.total}`);
+    if (a.done >= a.total) { a.status = 'done'; a.exit = 0; a.ended = t; a.lines.push('ℹ tests 480', 'ℹ pass 480', 'ℹ fail 0'); }
+  }
+  if (b.status === 'running' && t % 4 === 0) b.lines.push(`GET /api/news 200 ${1 + t % 3}ms`);
+  render();
+}
+const dur = s => s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
+const elapsed = j => dur((j.ended ?? t) - j.started);
+const eta = j => j.status === 'running' && j.total && j.done > 60 ? ' · ~' + dur(Math.ceil((j.total - j.done) / (j.done / (t - j.started)))) + ' left' : '';
+const last = j => j.lines[j.lines.length - 1] || '';
+const running = () => jobs.filter(j => j.status === 'running');
+const state = j => j.status === 'running' ? '' : j.status === 'stopped' ? `<span class="st stopped">stopped</span>` : `<span class="st ${j.status}">exit ${j.exit}</span>`;
+const dot = j => `<span class="dot ${j.status === 'stopped' ? '' : j.status}"></span>`;
+const bar = j => j.status === 'running' && j.total ? `<div class="bar"><i style="width:${100 * j.done / j.total}%"></i></div>` : '';
+const row = j => `<button class="job ${sel === j.id ? 'sel' : ''}" data-job="${j.id}">${dot(j)}<span class="id">${j.id}</span><span class="nm">${esc(j.name)}</span><span class="tm">${elapsed(j)}${eta(j)}</span>${state(j)}<span class="last">${esc(last(j))}</span>${j.status === 'running' ? `<span class="x" data-kill="${j.id}" title="Stop ${j.id}">×</span>` : ''}</button>${bar(j)}`;
+const logOf = j => `<div class="loghead"><code>$ ${esc(j.cmd)}</code><span class="sp"></span>${j.status === 'running' ? `<button class="btn stop" data-kill="${j.id}">Stop</button>` : ''}<button class="btn" data-job="${j.id}">Close</button></div><pre class="log">${esc(j.lines.join('\n'))}</pre>`;
+const count = () => { const n = running().length; return n ? `${n} job${n > 1 ? 's' : ''} running` : 'No jobs running'; };
+
+// ---- the four variants ----
+function strip() { // A
+  const open = jobs.find(j => j.id === sel);
+  if (folded) { const r = running()[0] || jobs[0]; return `<div class="strip"><button class="fold" data-fold>${dot(r)}<b>${count()}</b><span class="last">${r.id} ${esc(r.name)} · ${esc(last(r))}</span><span>▴</span></button></div>`; }
+  return `<div class="strip">${open ? logOf(open) : ''}<div class="rows">${jobs.map(row).join('')}</div><button class="fold" data-fold><span class="cap">Background jobs</span><span class="sp"></span><span>▾ Fold</span></button></div>`;
+}
+function floating() { // B
+  if (!floatOpen) return `<button class="chip pill" data-float>${running().length ? '<span class="dot running"></span>' : ''}${count()}</button>`;
+  const open = jobs.find(j => j.id === sel);
+  return `<div class="float ${open ? 'wide' : ''}"><header><span class="cap">Background jobs</span><span class="sp"></span><span style="font-size:12px;color:var(--dim)">${running().length} running</span><button class="btn" data-float>Hide</button></header><div class="rows">${jobs.map(row).join('')}</div>${open ? logOf(open) : ''}</div>`;
+}
+function jobsTab() { // C
+  const open = jobs.find(j => j.id === sel);
+  return `<div class="jobs"><div class="rows">${jobs.map(row).join('')}</div>${open ? `<div class="loghead"><code>$ ${esc(open.cmd)}</code><span class="sp"></span><code style="color:var(--faint)">/tmp/pi-bg/41873-${open.id}.log</code>${open.status === 'running' ? `<button class="btn stop" data-kill="${open.id}">Stop</button>` : ''}</div><pre class="log">${esc(open.lines.join('\n'))}</pre>` : '<div class="blank">Pick a job to see its output.</div>'}</div>`;
+}
+function card(j) { // D
+  const open = sel === j.id || (j.status === 'running' && sel !== '-' + j.id);
+  const lines = sel === j.id ? j.lines : j.lines.slice(-3);
+  return `<div class="card"><div class="ch" data-job="${j.id}">${dot(j)}<span>${j.id}</span><span class="cm">$ ${esc(j.cmd)}</span><span class="tm">${elapsed(j)}${eta(j)}</span>${state(j)}${j.status === 'running' ? `<button class="x" data-kill="${j.id}">Stop</button>` : ''}</div>${j.status === 'running' && j.total ? `<div class="cb"><i style="width:${100 * j.done / j.total}%"></i></div>` : ''}${open ? `<pre>${esc(lines.join('\n'))}</pre>` : ''}</div>`;
+}
+
+function chat() {
+  const [a, b, c] = jobs, D = v === 'D';
+  return `<div class="chat">
+    <div class="earlier">Earlier in this chat</div>
+    ${D ? card(c) : `<div class="grp"><div class="gh">▸ Started 1 background job</div></div>`}
+    <div class="m user">Run the tests and start a second keeper on 4848. I want to try the fix there.</div>
+    ${D ? card(a) + card(b) : `<div class="grp"><div class="gh">▾ Started 2 background jobs</div><div class="grpbody"><div class="tl"><b>bg1</b><code>npm test</code></div><div class="tl"><b>bg2</b><code>PIDRASSIL_PORT=4848 node keeper.mjs</code></div></div></div>`}
+    <div class="m say">Both are started. <code>bg1</code> is the test run and <code>bg2</code> is the second keeper, which is listening on 4848. I'll write the <code>retirable</code> fix while the tests run.</div>
+    ${a.status === 'running' ? `<div class="grp busy"><div class="gh"><span class="dot running"></span> Editing lib/chat.mjs</div></div>`
+      : a.status === 'done' ? `<div class="grp"><div class="gh">▸ Edited lib/chat.mjs</div></div><div class="note">bg1 finished · exit 0 · ${elapsed(a)}</div><div class="m say">All 480 tests pass, and the fix is in <code>lib/chat.mjs</code>. The second keeper is still running on 4848 for you to try.</div>`
+      : `<div class="grp"><div class="gh">▸ Edited lib/chat.mjs</div></div><div class="note">bg1 stopped · ${elapsed(a)}</div><div class="m say">You stopped the test run, so I haven't checked the fix against the tests.</div>`}
+  </div>`;
+}
+
+function render() {
+  const keep = $('#chat').scrollHeight - $('#chat').scrollTop - $('#chat').clientHeight < 60;
+  $('#lab').textContent = `${v} (${VARIANTS.find(x => x[0] === v)[1]})`;
+  $('#hdot').className = 'dot ' + (jobs[0].status === 'running' ? 'running' : '');
+  $('#chat').innerHTML = chat();
+  $('#stripslot').innerHTML = v === 'A' ? strip() : '';
+  $('#floatslot').innerHTML = v === 'B' ? floating() : '';
+  $('#headslot').innerHTML = v === 'C' || v === 'D' ? `<button class="chip" data-open-jobs>${running().length ? '<span class="dot running"></span>' : ''}${count()}</button>` : '';
+  const tabs = ['Harness', 'Canvas', 'Files', 'Terminal'].concat(v === 'C' ? ['Jobs'] : []);
+  if (!tabs.includes(tab)) tab = 'Canvas';
+  $('#tabs').innerHTML = `<button class="back" data-back>‹ Chat</button>` + tabs.map(x => `<button class="${x === tab ? 'on' : ''}" data-tab="${x}">${x}${x === 'Jobs' && running().length ? '<span class="bul"></span>' : ''}</button>`).join('');
+  $('#panel').innerHTML = tab === 'Jobs' ? jobsTab() : `<div class="blank">${tab}<br>(not part of this prototype)</div>`;
+  document.querySelectorAll('.log,.card pre').forEach(p => p.scrollTop = p.scrollHeight);
+  if (keep) $('#chat').scrollTop = $('#chat').scrollHeight;
+}
+function setVariant(x) {
+  v = x; reset();
+  try { history.replaceState(null, '', '?variant=' + v); } catch {} // the canvas frame may not allow it
+  $('#app').classList.remove('rpopen'); render();
+}
+
+document.addEventListener('click', e => {
+  const q = s => e.target.closest(s);
+  let el;
+  if (el = q('[data-kill]')) { const j = jobs.find(j => j.id === el.dataset.kill); j.status = 'stopped'; j.ended = t; j.lines.push('[stopped by you]'); }
+  else if (el = q('[data-job]')) { const id = el.dataset.job; sel = v === 'D' ? (sel === id ? '-' + id : id) : sel === id && v !== 'C' ? null : id; }
+  else if (q('[data-fold]')) folded = !folded;
+  else if (q('[data-float]')) floatOpen = !floatOpen;
+  else if (q('[data-open-jobs]')) { if (v === 'C') { tab = 'Jobs'; $('#app').classList.add('rpopen'); } else document.querySelector('.card .dot.running')?.scrollIntoView({block: 'center', behavior: 'smooth'}); }
+  else if (q('[data-back]')) $('#app').classList.remove('rpopen');
+  else if (el = q('[data-tab]')) tab = el.dataset.tab;
+  else if (el = q('[data-step]')) { const i = VARIANTS.findIndex(x => x[0] === v); return setVariant(VARIANTS[(i + +el.dataset.step + VARIANTS.length) % VARIANTS.length][0]); }
+  else if (q('#replay')) reset();
+  else if (q('#theme')) { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark'; $('#theme').textContent = d.dataset.theme === 'dark' ? 'Light' : 'Dark'; }
+  else return;
+  render();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,[contenteditable]') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  document.querySelector(`[data-step="${e.key === 'ArrowLeft' ? -1 : 1}"]`).click();
+});
+reset(); render(); setInterval(tick, 800);
+</script>
+</body>
+</html>
