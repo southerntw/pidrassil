@@ -341,7 +341,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .bdbar .bdgo{margin-left:auto;padding:0 11px;white-space:nowrap;flex:none;background:var(--forest);color:var(--onink);font-weight:500;font-size:12.5px}.bdbar .bdgo:hover:not(:disabled){background:var(--forest2);color:var(--onink)}
 .bdwrap{flex:1;min-height:0;position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:18px 18px}
 .bdwrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.bdwrap canvas.hand{cursor:grab}.bdwrap canvas.text{cursor:text}.bdwrap canvas.eraser{cursor:cell}
+.bdwrap canvas.hand{cursor:grab}.bdwrap canvas.select{cursor:default}.bdwrap canvas.text{cursor:text}.bdwrap canvas.eraser{cursor:cell}
 .bdwrap textarea{position:absolute;z-index:2;min-width:120px;padding:0 2px;margin:0;border:1px dashed var(--line2);border-radius:3px;background:var(--surface);outline:0;resize:none;line-height:1.3;font-family:var(--sans);overflow:hidden;white-space:pre}
 .bdhint{position:absolute;left:0;right:0;top:38%;text-align:center;color:var(--dim);font-size:13px;pointer-events:none;padding:0 24px}
 .bdnote{position:absolute;left:12px;bottom:10px;font-size:11.5px;color:var(--dim);pointer-events:none}
@@ -1965,9 +1965,9 @@ document.addEventListener('click', async ev => {
   else if (a === 'trview') { LS.set('traceView', d.v); st.sel = null; if (d.v === 'context') loadHarness(true); drawPanel(); }
   else if (a === 'trrun') { tr.open[d.id] = !t.closest('.trrun').querySelector('.trrows'); drawTrace(); }
   else if (a === 'trsel') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; draw(); }
-  else if (a === 'bdtool') { bdCommitText(); bd.tool = d.t; drawBoardBar(); }
-  else if (a === 'bdcolor') { bd.color = +d.c; drawBoardBar(); $('#bdtext')?.focus(); }
-  else if (a === 'bdwidth') { bd.width = +d.w; drawBoardBar(); }
+  else if (a === 'bdtool') { bdCommitText(); bd.tool = d.t; if (d.t !== 'select') bd.sel = []; drawBoardBar(); bdPaint(); }
+  else if (a === 'bdcolor') { bd.color = +d.c; bdChange(Board.put(bd.b, Board.styled(bd.b.shapes, bd.sel, {c: bd.color})), true); drawBoardBar(); $('#bdtext')?.focus(); } // the selected shapes take it too
+  else if (a === 'bdwidth') { bd.width = +d.w; bdChange(Board.put(bd.b, Board.styled(bd.b.shapes, bd.sel, {w: bd.width})), true); drawBoardBar(); }
   else if (a === 'bdundo') bdChange(Board.undo(bd.b));
   else if (a === 'bdredo') bdChange(Board.redo(bd.b));
   else if (a === 'bdclear') bdChange(Board.clear(bd.b));
@@ -2778,11 +2778,11 @@ function showTab(t) {
 
 /* ---------- Board: a place to draw an idea, then send it to the chat as a picture (public/board.js). One per chat,
    kept by the chat's keeper (lib/board.mjs) a moment after each change. pi sees it only when you send it ---------- */
-const bd = {key: '', b: null, tool: 'pen', color: 0, width: 0, ox: 0, oy: 0, cur: null, rub: null, text: null, saveT: 0, state: ''}; // state: '' | 'loading' | 'old' (a keeper from before Boards)
-const BD_ICO = {pen: '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M11 5h8v8"/>', box: '<rect x="4.5" y="6" width="15" height="12" rx="1"/>', text: '<path d="M6 6h12M12 6v13"/>',
+const bd = {key: '', b: null, tool: 'pen', color: 0, width: 0, ox: 0, oy: 0, cur: null, rub: null, sel: [], box: null, text: null, saveT: 0, state: ''}; // state: '' | 'loading' | 'old' (a keeper from before Boards)
+const BD_ICO = {select: '<path d="M6 4l11 8-5 1.2L9.5 18 6 4z"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M11 5h8v8"/>', box: '<rect x="4.5" y="6" width="15" height="12" rx="1"/>', text: '<path d="M6 6h12M12 6v13"/>',
   eraser: '<path d="M8 19l-4-4L14 5l6 6-8 8H8zM10 9l6 6"/>', hand: '<path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
   undo: '<path d="M8 7L4 11l4 4M4 11h10a5 5 0 010 10h-3"/>', redo: '<path d="M16 7l4 4-4 4M20 11H10a5 5 0 000 10h3"/>', clear: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>'};
-const BD_TIP = {pen: 'Pen (P)', line: 'Line (L)', arrow: 'Arrow (A)', box: 'Box (B)', text: 'Text (T)', eraser: 'Eraser (E)', hand: 'Move the board (H), or scroll'};
+const BD_TIP = {select: 'Select (V): click a shape, or drag around several. Drag them to move, Delete removes', pen: 'Pen (P)', line: 'Line (L)', arrow: 'Arrow (A)', box: 'Box (B)', text: 'Text (T)', eraser: 'Eraser (E)', hand: 'Move the board (H), or scroll'};
 const bdIco = k => `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`;
 const bdInk = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#222';
 const bdColor = (c, ink = bdInk()) => Board.COLORS[c] === 'ink' ? ink : Board.COLORS[c];
@@ -2808,7 +2808,7 @@ function drawBoard() {
 }
 async function bdLoad() {
   const key = bd.key = chatKey(), m = cur(), id = st.id;
-  Object.assign(bd, {b: Board.open(), ox: 0, oy: 0, cur: null, rub: null, text: null, state: 'loading'});
+  Object.assign(bd, {b: Board.open(), ox: 0, oy: 0, cur: null, rub: null, sel: [], box: null, text: null, state: 'loading'});
   let doc = null, state = '';
   try { doc = await api(m, `/api/chats/${encodeURIComponent(id)}/board`); } catch { state = 'old'; }
   if (bd.key !== key) return;
@@ -2816,8 +2816,10 @@ async function bdLoad() {
   bd.state = state; drawBoardBar(); bdPaint();
 }
 // a change to the board: show it, and save it a moment later, to the chat it was made in
-function bdChange(b) {
+// keep: the selection still names the same shapes after it (they moved, or changed colour)
+function bdChange(b, keep) {
   if (!b || b === bd.b) return;
+  if (!keep) bd.sel = [];
   bd.b = b; drawBoardBar(); bdPaint();
   if (bd.state === 'old') return;
   const m = cur(), id = st.id, doc = Board.doc(b);
@@ -2844,8 +2846,19 @@ function bdPaint() {
   const x = c.getContext('2d');
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
   x.setTransform(k, 0, 0, k, bd.ox * k, bd.oy * k);
-  bdDraw(x, bd.rub || (bd.cur ? [...bd.b.shapes, bd.cur] : bd.b.shapes), bdInk());
+  const shapes = bd.rub || bd.b.shapes; // rub: the shapes as the eraser, or a move, has them so far
+  // what is selected gets a highlight behind it and a dashed frame around it
+  const gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c9952e';
+  const frames = bd.sel.map(i => shapes[i]).filter(Boolean).map(s => { const k = Board.box(s), w = s.t === 'text' ? bdTextWidth(x, s) : k.w; return [k.x - 5, k.y - 5, w + 10, k.h + 10]; });
+  x.fillStyle = gold; x.globalAlpha = .16; for (const f of frames) { x.beginPath(); x.roundRect(...f, 5); x.fill(); }
+  x.globalAlpha = 1;
+  bdDraw(x, bd.cur ? [...shapes, bd.cur] : shapes, bdInk());
+  x.strokeStyle = gold; x.lineWidth = 1.2; x.setLineDash([4, 3]);
+  for (const f of frames) { x.beginPath(); x.roundRect(...f, 5); x.stroke(); }
+  if (bd.box) { const [a, b, c2, d] = bd.box, r = [Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)]; x.globalAlpha = .1; x.fillRect(...r); x.globalAlpha = 1; x.strokeRect(...r); }
+  x.setLineDash([]);
 }
+const bdTextWidth = (x, s) => { x.font = `${s.s}px Inter, system-ui, sans-serif`; return Math.max(...s.txt.split('\n').map(l => x.measureText(l).width)); };
 // where on the board a pointer is
 const bdAt = ev => { const r = $('#bdc').getBoundingClientRect(); return [(ev.clientX - r.left) / ZF() - bd.ox, (ev.clientY - r.top) / ZF() - bd.oy]; };
 function bdCommitText() {
@@ -2871,20 +2884,32 @@ document.addEventListener('pointerdown', ev => {
   const [x, y] = bdAt(ev), tool = ev.button === 1 ? 'hand' : bd.tool, r = 8;
   if (tool === 'text') return bdAskText(x, y);
   const from = {x: ev.clientX, y: ev.clientY, ox: bd.ox, oy: bd.oy};
-  if (tool === 'eraser') bd.rub = Board.rub(bd.b.shapes, x, y, r); // what is left so far: the board changes once, when the eraser lifts
-  else if (tool !== 'hand') bd.cur = Board.start(tool, bd.color, bd.width, x, y);
-  else c.style.cursor = 'grabbing';
+  // select: on a shape, it is selected (shift adds it, or lets it go) and a drag moves all that is; on nothing, a drag
+  // draws a rectangle and what it touches is selected
+  let moving = false;
+  if (tool === 'select') {
+    const hit = Board.pick(bd.b.shapes, x, y, 6);
+    if (hit < 0) bd.box = [x, y, x, y];
+    else { bd.sel = ev.shiftKey ? Board.also(bd.sel, [hit]) : bd.sel.includes(hit) ? bd.sel : [hit]; moving = bd.sel.includes(hit); }
+  }
+  else if (tool === 'eraser') bd.rub = Board.rub(bd.b.shapes, x, y, r); // what is left so far: the board changes once, when the eraser lifts
+  else if (tool === 'hand') c.style.cursor = 'grabbing';
+  else bd.cur = Board.start(tool, bd.color, bd.width, x, y);
   c.setPointerCapture?.(ev.pointerId); drawBoardBar(); bdPaint();
   const mv = e => {
     const [px, py] = bdAt(e);
     if (tool === 'hand') { bd.ox = from.ox + (e.clientX - from.x) / ZF(); bd.oy = from.oy + (e.clientY - from.y) / ZF(); }
+    else if (bd.box) bd.box = [x, y, px, py];
+    else if (moving) bd.rub = Board.moved(bd.b.shapes, bd.sel, px - x, py - y);
     else if (tool === 'eraser') bd.rub = Board.rub(bd.rub, px, py, r);
     else if (bd.cur) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) bd.cur = Board.extend(bd.cur, ...bdAt(q));
     bdPaint();
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); c.style.cursor = '';
-    if (tool === 'eraser') { const left = bd.rub; bd.rub = null; bdChange(Board.put(bd.b, left)); }
+    if (bd.box) { const found = Board.within(bd.b.shapes, ...bd.box); bd.sel = ev.shiftKey ? Board.also(bd.sel, found.length === 1 && bd.sel.includes(found[0]) ? [] : found) : found; bd.box = null; }
+    else if (moving) { const to = bd.rub; bd.rub = null; if (to) bdChange(Board.put(bd.b, to), true); }
+    else if (tool === 'eraser') { const left = bd.rub; bd.rub = null; bdChange(Board.put(bd.b, left)); }
     else if (bd.cur) { const s = bd.cur; bd.cur = null; bdChange(Board.add(bd.b, s)); }
     drawBoardBar(); bdPaint();
   };
@@ -2899,7 +2924,11 @@ function bdKey(e) {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.stopPropagation(); return bdChange(e.shiftKey ? Board.redo(bd.b) : Board.undo(bd.b)); }
   if (mod && k === 'y') { e.preventDefault(); return bdChange(Board.redo(bd.b)); }
-  const tool = !mod && !e.altKey && {p: 'pen', l: 'line', a: 'arrow', b: 'box', t: 'text', e: 'eraser', h: 'hand'}[k];
+  if (mod && k === 'a') { e.preventDefault(); bd.tool = 'select'; bd.sel = bd.b.shapes.map((_, i) => i); drawBoardBar(); return bdPaint(); }
+  if (bd.sel.length && (k === 'delete' || k === 'backspace')) { e.preventDefault(); return bdChange(Board.put(bd.b, Board.without(bd.b.shapes, bd.sel))); }
+  if (bd.sel.length && k === 'escape') { e.preventDefault(); e.stopPropagation(); bd.sel = []; return bdPaint(); }
+  if (bd.sel.length && k.startsWith('arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1, [dx, dy] = {arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n]}[k]; return bdChange(Board.put(bd.b, Board.moved(bd.b.shapes, bd.sel, dx, dy)), true); }
+  const tool = !mod && !e.altKey && {v: 'select', p: 'pen', l: 'line', a: 'arrow', b: 'box', t: 'text', e: 'eraser', h: 'hand'}[k];
   if (tool) { e.preventDefault(); bd.tool = tool; drawBoardBar(); }
 }
 // the board as a picture on the message you are writing: everything drawn, on the page's background
@@ -3125,7 +3154,7 @@ function showHelp() {
     'Files panel': [['Move', '↑ ↓'], ['Open · fold', 'Enter ← →'], ['Filter', '/'], ['Mention in the message', '@'], ['Back to the list', 'Esc Backspace']],
     'Canvas': [['Comment on an element', 'A'], ['Comment, any time', 'Alt+click'], ['Bigger or smaller element', 'Alt+↑ Alt+↓'], ['Send the comment', 'Enter'], ['Stop commenting', 'Esc']],
     'Trace lanes': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
-    'Board': [['Pen · line · arrow · box · text', 'P L A B T'], ['Eraser · move the board', 'E H'], ['Undo · redo', 'Mod+Z Mod+Shift+Z'], ['Finish text', 'Mod+Enter']],
+    'Board': [['Select · select all', 'V Mod+A'], ['Add to the selection', 'Shift+click'], ['Move · remove what is selected', '← → ↑ ↓ Del'], ['Pen · line · arrow · box · text', 'P L A B T'], ['Eraser · move the board', 'E H'], ['Undo · redo', 'Mod+Z Mod+Shift+Z'], ['Finish text', 'Mod+Enter']],
   };
   for (const [g, rows] of Object.entries(extra)) (groups[g] ||= []).push(...rows);
   $('#help').hidden = false;

@@ -57,6 +57,33 @@ test('a drag of the eraser is one change to undo, however much it rubbed out', (
   assert.equal(B.put(b, B.rub(b.shapes, 500, 500, 4)), b);
 });
 
+test('a selection: the shape under the pointer, or everything a dragged rectangle touches', () => {
+  const shapes = [line(0, 0, 100, 0), line(0, 50, 100, 50), B.text(0, 200, 200, 'note'), line(50, -10, 50, 60)];
+  assert.equal(B.pick(shapes, 50, 0, 4), 3, 'the one drawn last is on top');
+  assert.equal(B.pick(shapes, 10, 51, 4), 1);
+  assert.equal(B.pick(shapes, 500, 500, 4), -1);
+  assert.deepEqual(B.within(shapes, 90, 60, -10, 40), [1, 3], 'dragged from any corner; touching is enough');
+  assert.deepEqual(B.within(shapes, -50, -50, 400, 400), [0, 1, 2, 3]);
+  assert.deepEqual(B.within(shapes, 300, 300, 310, 310), []);
+  assert.deepEqual(B.also([1], [3, 0]), [0, 1, 3]);
+  assert.deepEqual(B.also([0, 1, 3], [1]), [0, 3], 'shift+click on a selected shape lets it go');
+  assert.deepEqual(B.also([0], [2]), [0, 2]);
+});
+
+test('the selected shapes move, change colour or go, as one change each; the others are left alone', () => {
+  let b = B.open();
+  for (const s of [line(0, 0, 100, 0), B.text(0, 200, 200, 'note'), { t: 'pen', c: 0, w: 0, p: [1, 2, 3, 4] }]) b = B.add(b, s);
+  const m = B.put(b, B.moved(b.shapes, [1, 2], 10, -5));
+  assert.deepEqual([m.shapes[0], m.shapes[1].x, m.shapes[1].y, m.shapes[2].p], [b.shapes[0], 210, 195, [11, -3, 13, -1]]);
+  assert.equal(B.undo(m).shapes, b.shapes);
+  assert.equal(B.moved(b.shapes, [1], 0, 0), b.shapes); assert.equal(B.moved(b.shapes, [], 5, 5), b.shapes);
+  const c = B.styled(b.shapes, [0, 1], { c: 3, w: 2 });
+  assert.deepEqual([c[0].c, c[0].w, c[1].c, c[1].w, c[2].c], [3, 2, 3, undefined, 0], 'text has no line width');
+  assert.equal(B.styled(c, [0, 1], { c: 3 }), c, 'already that colour: not a change');
+  assert.deepEqual(B.without(b.shapes, [0, 2]).map(s => s.t), ['text']);
+  assert.equal(B.without(b.shapes, []), b.shapes);
+});
+
 test('the picture to send holds everything drawn, with a margin, and is never huge', () => {
   assert.equal(B.frame([]), null);
   const shapes = [line(100, 100, 300, 100), line(100, 100, 100, 200)];

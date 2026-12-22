@@ -7,6 +7,7 @@
 //   { t: 'text', c, s, x, y, txt }                    text with its top left corner at x, y, s px tall
 // c is an index into COLORS (the first is the Theme's ink, whichever theme shows it), w one into WIDTHS.
 // A board in use is { shapes, past, future }: every change gives a new one, and remembers the one before for undo.
+// A selection is the places of some shapes in that list, lowest first. It is the page's, and is not saved.
 // The page paints the shapes and listens to the pointer; the keeper keeps the document (lib/board.mjs).
 (function (root) {
   const KEEP = 100; // how many changes undo remembers
@@ -20,7 +21,7 @@
   const Board = root.Board = {
     COLORS: ['ink', '#9a988c', '#e0675f', '#e8873a', '#d9a94a', '#6fae5c', '#5aa9d6', '#a98bd6'],
     WIDTHS: [2, 4, 8],
-    TOOLS: ['pen', 'line', 'arrow', 'box', 'text', 'eraser', 'hand'],
+    TOOLS: ['select', 'pen', 'line', 'arrow', 'box', 'text', 'eraser', 'hand'],
     TEXT: 16, // px: the height of text
 
     open: doc => ({ shapes: Board.clean(doc).shapes, past: [], future: [] }),
@@ -54,6 +55,30 @@
     // the board with these shapes: one change, however many moves of the eraser it took
     put: (b, shapes) => shapes === b.shapes ? b : step(b, shapes),
     erase: (b, x, y, r) => Board.put(b, Board.rub(b.shapes, x, y, r)),
+
+    // -- a selection: places in the list
+    // the topmost shape within r of (x, y), or -1
+    pick(shapes, x, y, r) { for (let i = shapes.length - 1; i >= 0; i--) if (Board.hit(shapes[i], x, y, r)) return i; return -1; },
+    // the shapes a rectangle dragged from one corner to the other touches
+    within(shapes, x0, y0, x1, y1) {
+      const l = Math.min(x0, x1), r = Math.max(x0, x1), t = Math.min(y0, y1), b = Math.max(y0, y1), out = [];
+      shapes.forEach((s, i) => { const k = Board.box(s); if (k.x <= r && k.x + k.w >= l && k.y <= b && k.y + k.h >= t) out.push(i); });
+      return out;
+    },
+    // a selection with these added, or with one taken out when it is the only one given and was in already (shift+click)
+    also(sel, more) { return more.length === 1 && sel.includes(more[0]) ? sel.filter(i => i !== more[0]) : [...new Set([...sel, ...more])].sort((a, b) => a - b); },
+    // the shapes with the selected ones moved by (dx, dy), given a colour or a width ({ c, w }), or gone: the same
+    // list when that changes nothing. Board.put makes it one change
+    moved(shapes, sel, dx, dy) {
+      if (!sel.length || (!dx && !dy)) return shapes;
+      return shapes.map((s, i) => !sel.includes(i) ? s : s.t === 'text' ? { ...s, x: num(s.x + dx), y: num(s.y + dy) } : { ...s, p: s.p.map((v, j) => num(v + (j % 2 ? dy : dx))) });
+    },
+    styled(shapes, sel, { c, w }) {
+      const fits = s => (c == null || s.c === c) && (w == null || s.t === 'text' || s.w === w);
+      if (sel.every(i => !shapes[i] || fits(shapes[i]))) return shapes;
+      return shapes.map((s, i) => !sel.includes(i) || fits(s) ? s : { ...s, ...(c != null ? { c } : {}), ...(w != null && s.t !== 'text' ? { w } : {}) });
+    },
+    without: (shapes, sel) => sel.some(i => shapes[i]) ? shapes.filter((s, i) => !sel.includes(i)) : shapes,
     clear: b => b.shapes.length ? step(b, []) : b,
     undo: b => b.past.length ? { shapes: b.past[b.past.length - 1], past: b.past.slice(0, -1), future: [b.shapes, ...b.future] } : b,
     redo: b => b.future.length ? { shapes: b.future[0], past: [...b.past, b.shapes], future: b.future.slice(1) } : b,
