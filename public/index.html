@@ -2050,8 +2050,17 @@ async function dictate() {
   // made in the click, before the permission prompt: one made later stays suspended in Chrome, and hears nothing
   const ctx = new AudioContext();
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
-  catch (e) { ctx.close(); return toast(e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser\'s site settings.' : `No microphone: ${e.message}`, true); }
+  const ask = audio => navigator.mediaDevices.getUserMedia({audio});
+  try {
+    // some devices will not start with these settings: then once more with the device's own
+    try { stream = await ask({channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}); }
+    catch (e) { if (!['NotReadableError', 'OverconstrainedError', 'AbortError'].includes(e.name)) throw e; stream = await ask(true); }
+  } catch (e) {
+    ctx.close();
+    return toast(e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser\'s (or the app\'s) settings.'
+      : e.name === 'NotReadableError' ? 'The microphone would not start. Another app or browser tab may be using it: close that, and try again.'
+      : e.name === 'NotFoundError' ? 'No microphone was found.' : `No microphone: ${e.message}`, true);
+  }
   await ctx.resume().catch(() => {});
   if (ctx.state !== 'running') { stream.getTracks().forEach(t => t.stop()); ctx.close(); return toast('The browser would not start the microphone\'s sound. Press the microphone again.', true); }
   try { listen(ctx, stream); }

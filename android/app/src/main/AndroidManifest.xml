@@ -7,8 +7,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Dictation: the keeper's page asks for the microphone (public/dictation.js) -->
+    <!-- Dictation: the keeper's page asks for the microphone (public/dictation.js). A WebView needs both: without
+         MODIFY_AUDIO_SETTINGS the page gets the permission and then "Could not start audio source" -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- usesCleartextTraffic: the keeper is yours and may be plain http on a tailnet address (PIDRASSIL_HOST) -->
     <application
