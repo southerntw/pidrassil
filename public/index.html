@@ -1907,6 +1907,8 @@ const draw = () => { if (queued) return; queued = true; requestAnimationFrame(()
 // press, so the context is resumed then; after that it plays in background tabs too.
 let audio;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => (audio ||= new AudioContext()).resume(), {once: true, capture: true});
+// the page's own sound, woken by a click: the Chime and a Dictation's cues
+const cueAudio = () => { (audio ||= new AudioContext()).resume(); return audio; };
 function doneSound() {
   if (audio?.state === 'running') Chime.play(audio, prefs.sound);
 }
@@ -2047,6 +2049,9 @@ async function dictate() {
   if (dict.on) return stopDictation();
   if (!canDictate() || $('#msg').disabled) return;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return toast('The microphone only works on a secure page: open pidrassil over https (tailscale serve), or on localhost.', true);
+  // the cue that says it listens, now, before the microphone opens: Android switches its sound to a call's as the
+  // microphone starts, and a note played in that moment is lost
+  if (prefs.dictSound !== false) Chime.cue(cueAudio(), 'listen');
   // made in the click, before the permission prompt: one made later stays suspended in Chrome, and hears nothing
   const ctx = new AudioContext();
   let stream;
@@ -2071,9 +2076,8 @@ function listen(ctx, stream) {
   const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
   const key = st.id ? chatKey() : '', down = Dictation.resampler(ctx.sampleRate);
   const phrases = Dictation.phrases({onPhrase: s => sendPhrase(key, s), onHearing: h => { dict.hearing = h; drawMic(); }});
-  // the cue that says it listens, and nothing of the microphone until it has played, so it is not in the first Phrase
+  // nothing of the microphone until the cue has played, so it is not in the first Phrase
   const cues = prefs.dictSound !== false, from = ctx.currentTime + (cues ? .3 : 0);
-  if (cues) Chime.cue(ctx, 'listen');
   node.onaudioprocess = e => { if (ctx.currentTime >= from) phrases.push(down(e.inputBuffer.getChannelData(0))); };
   mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination); // a processor only runs when it leads somewhere
   // the wave: how loud you are, read 14 times a second while the page is on screen
@@ -2087,8 +2091,13 @@ function listen(ctx, stream) {
   raf = requestAnimationFrame(tick);
   stream.getAudioTracks()[0]?.addEventListener('ended', stopDictation); // the microphone went away
   dict.wave = [];
-  Object.assign(dict, {on: true, key, stop() { cancelAnimationFrame(raf); phrases.end(); node.onaudioprocess = null; src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop());
-    if (cues) { Chime.cue(ctx, 'stop'); setTimeout(() => ctx.close(), 500); } else ctx.close(); }});
+  Object.assign(dict, {on: true, key, stop() {
+    cancelAnimationFrame(raf); phrases.end(); node.onaudioprocess = null;
+    // the cue that says it stopped, while the sound is still a call's, and the microphone closed once it has played:
+    // closing it first switches the sound back, and the cue could be lost in that
+    if (cues) Chime.cue(cueAudio(), 'stop');
+    setTimeout(() => { src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); }, cues ? 350 : 0);
+  }});
   drawMic();
 }
 function stopDictation() {
