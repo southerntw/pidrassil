@@ -413,7 +413,7 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
 
 /* keyboard: command palette and chat switcher, the Ctrl+E ring, the shortcut sheet */
-#pal,#help,#prefs{position:fixed;inset:0;z-index:99;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
+#pal,#help,#prefs,#exts{position:fixed;inset:0;z-index:99;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
 .pbox{width:min(620px,92vw);background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh2);display:flex;flex-direction:column;max-height:70vh;overflow:hidden}
 .pbox>input{border:0;border-bottom:1px solid var(--line);padding:14px 18px;font-size:15px;outline:0;background:transparent}
 #plist{padding:6px}
@@ -540,8 +540,8 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 #palbtn{display:none}@media (hover:none){#palbtn{display:grid}#pal kbd,#pfoot{display:none}}
 @media (max-width:560px){.pset{flex-wrap:wrap;gap:8px}}
 /* settings */
-#prefs{padding-top:7vh}
-#prefs .hbox{width:min(640px,94vw);max-height:84vh}
+#prefs,#exts{padding-top:7vh}
+#prefs .hbox,#exts .hbox{outline:0;width:min(640px,94vw);max-height:84vh}
 .pgrp{margin:0 0 16px}.pgrp h5{margin:0 0 2px;font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
 .pset{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .pset>span{min-width:0}.pset small{display:block;color:var(--dim);font-size:12px;line-height:1.4;margin-top:1px}
@@ -555,6 +555,23 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 .seg label:hover{color:var(--ink)}.seg label:has(:checked){background:var(--surface);color:var(--ink);box-shadow:var(--sh)}
 .seg label:has(:focus-visible){outline:2px solid var(--leaf);outline-offset:1px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
+/* the Extensions menu */
+.exhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.exhead h4{margin:0;flex:1}
+.exhead select{padding:5px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--surface);font-size:13px;max-width:45%}
+#exts .pset{flex-wrap:nowrap}.exctl{display:flex;align-items:center;gap:10px;flex:none}
+.exname{font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;text-align:left}.exname[aria-expanded=true] .chev{transform:rotate(90deg)}
+.exver{font-size:11px}
+.exparts{padding:4px 0 12px 18px;border-bottom:1px solid var(--line);font-size:13px}
+.exparts h6{margin:8px 0 2px;font:500 12px var(--sans);color:var(--dim);text-transform:capitalize}
+.exparts label{display:inline-flex;align-items:center;gap:7px;margin:3px 16px 3px 0;cursor:pointer}.exparts input{accent-color:var(--leaf);margin:0}
+.exacts{display:flex;align-items:center;gap:8px;margin-top:10px;min-width:0}.exacts .btn,.exctl .btn{padding:3px 10px;font-size:12px}
+.exacts .mono{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exmake{display:flex;align-items:flex-end;gap:8px;margin-top:8px}
+.exmake textarea,.exmake input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:13.5px/1.45 var(--sans);resize:vertical}
+.exmake input{font:12.5px var(--mono)}
+.exfoot{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;min-height:30px}
+#exts .pnote a{color:var(--leaf)}
+#exts [disabled]{opacity:.55;cursor:default}
 /* chat summary under the header, cost in the message box bar */
 .sumline{padding:7px 20px;font-size:12.5px;line-height:1.45;color:var(--dim);border-bottom:1px solid var(--line);background:var(--bg);flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sumline[hidden]{display:none}
@@ -642,7 +659,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <button class="newchat" data-act="newhere" id="newchat"></button>
     <div class="search" id="search"><input id="q" placeholder="Search chats" autocomplete="off" spellcheck="false"></div>
     <div id="side" class="scroll" style="flex:1;padding-bottom:10px" aria-label="Chats"></div>
-    <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="prefs" title="Settings (Ctrl+,)" id="prefsbtn"></button><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
+    <footer><div class="avatar" id="avatar">·</div><div style="flex:1;min-width:0;line-height:1.25"><div id="who" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">keeper</div><div class="dim mono" id="kaddr" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div><button class="icon-btn" data-act="exts" title="Extensions" id="extsbtn"></button><button class="icon-btn" data-act="prefs" title="Settings (Ctrl+,)" id="prefsbtn"></button><button class="icon-btn" data-act="signout" title="Sign out" id="signout"></button></footer>
   </aside>
   <main><div id="head" class="head" data-drag></div><div id="sum" class="sumline" hidden></div><div id="plan" class="planbar" hidden></div><div id="chat" class="scroll" tabindex="-1"></div>
     <form id="composer" class="composer"><button type="button" id="newpill" class="newpill" data-act="bottom" hidden>↓ New messages</button>
@@ -662,7 +679,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 </div>
 <div id="toast"></div><div id="lb"></div>
 <div id="pal" hidden><div class="pbox"><input id="pq" autocomplete="off" spellcheck="false"><div id="plist" class="scroll"></div><div class="pfoot" id="pfoot"></div></div></div>
-<div id="help" hidden></div><div id="prefs" hidden></div><div id="about" hidden></div><div id="cyc" hidden></div>
+<div id="help" hidden></div><div id="prefs" hidden></div><div id="exts" hidden></div><div id="about" hidden></div><div id="cyc" hidden></div>
 <div id="dlg"><form><h4>Add a machine</h4>
   <p class="dim">Any machine you can <span class="mono">ssh</span> into from this one, such as <span class="mono">xcamp@aicenter</span>.</p>
   <input id="dest" placeholder="devbox, or user@devbox" autocomplete="off" spellcheck="false">
@@ -703,6 +720,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="jobs.js"></script>
 <script src="trace.js"></script>
 <script src="board.js"></script>
+<script src="extensions.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -720,6 +738,7 @@ const ICO = {
   stop: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>',
   leaf: '<svg class="leaf" viewBox="0 0 24 24" fill="currentColor"><path d="M5 21c0-9 5-15 15-17-1 10-6 15-14 15l-1 2z"/></svg>',
   ask: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>',
+  puzzle: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V21H4z"/></svg>',
   gear: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   file: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
   out: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>',
@@ -891,7 +910,7 @@ const MARK = (() => { const c = document.createElement('canvas'); c.width = c.he
 document.querySelectorAll('img.mark').forEach(i => i.src = MARK);
 document.querySelector('link[rel=icon]').href = MARK;
 const markImg = cls => `<img class="mark px ${cls || ''}" src="${MARK}" alt="">`;
-$('#palbtn').innerHTML = ICO.search; $('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#prefsbtn').innerHTML = ICO.gear; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
+$('#palbtn').innerHTML = ICO.search; $('#addm').innerHTML = ICO.server; $('#hideleft').innerHTML = ICO.sideL; $('#signout').innerHTML = ICO.out; $('#prefsbtn').innerHTML = ICO.gear; $('#extsbtn').innerHTML = ICO.puzzle; $('#newchat').innerHTML = ICO.plus + '<span>New chat</span>';
 $('#search').insertAdjacentHTML('afterbegin', ICO.search); $('#kaddr').textContent = location.host;
 
 /* ---------- machines: this keeper, plus every machine it reaches over ssh ---------- */
@@ -999,7 +1018,7 @@ addEventListener('resize', () => { const was = lay.form; layout(false); if (lay.
 window.pidrassilBack = () => {
   if ($('#dlg').style.display === 'grid') { $('#dlg').style.display = 'none'; return true; }
   if ($('#lb').style.display === 'grid') { $('#lb').style.display = 'none'; return true; }
-  for (const [id, close] of [['#pal', closePal], ['#help', closeHelp], ['#about', closeAbout], ['#prefs', closePrefs]]) if (!$(id).hidden) { close(); return true; }
+  for (const [id, close] of [['#pal', closePal], ['#help', closeHelp], ['#about', closeAbout], ['#prefs', closePrefs], ['#exts', closeExts]]) if (!$(id).hidden) { close(); return true; }
   if (mp.open) { closeModels(); return true; }
   if (cpop.open) { closeCpop(); return true; }
   return relayout(Layout.back(vw(), ui, !!st.id));
@@ -1163,7 +1182,7 @@ function drawAtts() {
 
 /* ---------- sidebar ---------- */
 // The sidebar shows the chats of one project: the folder of the chat you opened last. Other folders show only
-// their row (with a dot when a chat there is working or needs you) until you open them. Pinned chats sit on top.
+// their row (with a dot when a chat there is working or needs you) until you open them. Pinned chats and the Running group sit on top.
 const peek = {}; let peekOf = '';          // folders opened by hand, until the active project changes
 function activeProject() { // the folder of the chat you opened last; before that, the one with the newest activity
   for (const k of mru) { const c = chatByKey(k); if (c) return c.m + '|' + c.cwd; }
@@ -1188,12 +1207,16 @@ function drawSide() {
   const q = st.q.toLowerCase(), focusNav = document.activeElement?.closest?.('#side [data-nav]')?.dataset.nav, match = x => !q || x.title.toLowerCase().includes(q);
   const active = activeProject();
   if (active !== peekOf) { for (const k in peek) delete peek[k]; peekOf = active; }
-  // pinned chats from every machine and folder, above everything
-  const pinnedRows = [];
+  // pinned and running chats from every machine and folder, above everything. An unreachable machine's last known
+  // status is old, so its chats stay in their folders.
+  const placeOf = (m, x) => ChatStatus.place(m.status === 'online' ? x.status : 'idle', pins.has(ckey(m.key, x.id)), prefs.running);
+  const lifted = {pinned: [], running: []};
   for (const m of machines) for (const p of m.tree || []) for (const x of p.chats)
-    if (pins.has(ckey(m.key, x.id)) && match(x)) pinnedRows.push([x.mtime, chatRowHTML(m, p.cwd, x, `${p.name || p.cwd.split('/').pop() || '/'}${m.key ? ' · ' + m.name : ''}`)]);
-  const pinned = pinnedRows.length ? `<div class="mach pins"><div class="hostrow static">${ICO.pin}Pinned</div>${pinnedRows.sort((a, b) => b[0] - a[0]).map(r => r[1]).join('')}</div>` : '';
-  $('#side').innerHTML = pinned + machines.map(m => {
+    if (match(x)) lifted[placeOf(m, x)]?.push({x, html: chatRowHTML(m, p.cwd, x, `${p.name || p.cwd.split('/').pop() || '/'}${m.key ? ' · ' + m.name : ''}`)});
+  const group = (head, rows, order) => rows.length ? `<div class="mach pins"><div class="hostrow static">${head}</div>${rows.sort((a, b) => order(a.x, b.x)).map(r => r.html).join('')}</div>` : '';
+  const pinned = group(ICO.pin + 'Pinned', lifted.pinned, (a, b) => b.mtime - a.mtime);
+  const running = group('Running', lifted.running, ChatStatus.byUrgency);
+  $('#side').innerHTML = (prefs.running === 'above' ? running + pinned : pinned + running) + machines.map(m => {
     const hc = st.col['m:' + m.key] && !q, mi = esc(m.key);
     const meta = m.status === 'online' ? (m.ms != null ? m.ms + 'ms' : 'online') : m.status;
     let out = `<div class="mach ${m.status === 'offline' ? 'off' : ''}"><div class="hostrow" data-act="fold" data-k="m:${mi}" data-nav="m:${mi}" tabindex="-1" title="${esc(m.key ? 'over ssh: ' + m.key : 'this keeper')}"><i class="dot ${m.status}"></i>${esc(m.key ? m.name : m.host || m.name)}${m.kind === 'agent' ? '<span class="tag" title="pi runs on that machine, with its own skills and keys">pi there</span>' : ''}${!m.key ? '<span class="tag">this keeper</span>' : ''}<small>${esc(meta)}</small>${m.key ? `<button class="rm" data-act="rm" data-m="${mi}" title="Remove this machine">×</button>` : ''}</div>`
@@ -1201,7 +1224,7 @@ function drawSide() {
     if (!hc) {
       out += (m.tree || []).map(p => {
         const k = m.key + '|' + p.cwd, open = folderOpen(k, active, q);
-        const chats = p.chats.filter(x => match(x) && !pins.has(ckey(m.key, x.id)));
+        const chats = p.chats.filter(x => match(x) && placeOf(m, x) === 'folder');
         if (q && !chats.length) return '';
         const n = st.more[k] || q ? 999 : 6;
         const top = ChatStatus.top(p.chats);
@@ -1251,7 +1274,7 @@ const catHTML = () => {
   if (!catLoop.on) { catLoop.on = true; requestAnimationFrame(catTick); }
   return `<canvas class="cat" aria-hidden="true" width="${Cats.W}" height="${Cats.H}" data-cat="${Cats.ALL.indexOf(catOf())}"></canvas>`;
 };
-const whimHTML = rest => `<span class="whim">${catHTML()}<span class="t">${esc(whim())}…</span>${rest ? `<span class="mono dim gt" style="font-weight:400">${esc(rest)}</span>` : ''}</span>`;
+const whimHTML = rest => `<span class="whim">${prefs.cats ? catHTML() : ''}<span class="t">${prefs.cats ? esc(whim()) : 'Working'}…</span>${rest ? `<span class="mono dim gt" style="font-weight:400">${esc(rest)}</span>` : ''}</span>`;
 const ING = {read:'reading', grep:'searching for', find:'finding', ls:'listing', bash:'running', edit:'editing', write:'writing'};
 const doing = e => e.img ? 'looking at ' + e.arg : (ING[e.tool] || 'using ' + e.tool) + ' ' + (e.arg || '');
 function summary(g) {
@@ -1675,15 +1698,19 @@ function settlePending() {
 const pendingHTML = p => `<div class="uwrap pending">${p.text ? `<div class="m user">${esc(p.text)}</div>` : ''}`
   + (p.imgs.length ? `<div class="thumbs user">${p.imgs.map(a => `<div class="shot mini"><img src="${esc(a.url)}" alt=""></div>`).join('')}</div>` : '')
   + `<div class="pendl"><i class="spin"></i>${esc(Pending.label(p, st.meta?.live))}</div></div>`;
+// a keeper started before extensions.js existed does not serve it: then every Feature is on
+const TABS_ALL = ['trace', 'canvas', 'files', 'terminal', 'board'];
+const tabOn = t => !window.Extensions || Extensions.tabs(prefs).includes(t);
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
-  $('#tabs').innerHTML = ['trace', 'canvas', 'files', 'terminal', 'board'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
+  $('#tabs').innerHTML = TABS_ALL.map((t, i) => !tabOn(t) ? '' : `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
     + `<span class="sp"></span>${st.id && n && st.tab === 'trace' ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
     + (lay.form === 'narrow' || lay.panel === 'over' ? `<button class="icon-btn" data-act="right" title="Close">${ICO.x}</button>`
       : ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
       : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button>` + (lay.form === 'wide' ? `<button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>` : '')); // a tablet hides it from the head
 }
 function drawPanel() {
+  if (window.Extensions) st.tab = Extensions.tab(prefs, st.tab);
   drawTabs();
   if (st.tab === 'trace') {
     const v = trView(), bar = `<div class="cvbar trbar">${TR_VIEWS.map(([k, t, tip]) => `<button class="${v === k ? 'on' : ''}" data-act="trview" data-v="${k}" title="${tip}">${t}</button>`).join('')}</div>`;
@@ -1997,6 +2024,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'cvsend') cvSend();
   else if (a === 'cvcancel') cvStop();
   else if (a === 'prefs') openPrefs();
+  else if (a === 'exts') openExts();
   else if (a === 'fxrow') fxOpen(d.p, d.dir === '1');
   else if (a === 'fxback') fxBack();
   else if (a === 'fxraw') { fx.view.raw = !fx.view.raw; drawFxView(); }
@@ -2127,7 +2155,7 @@ function fuzzy(q, s) {
 }
 
 /* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
-const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last', planBar: true};
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last', planBar: true, running: 'below', figma: true, board: true, terminal: true, cats: true};
 const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
 prefs.sound = Chime.resolve(prefs.sound); // true or false, from before there was a choice
 const ZF = () => (prefs.zoom || 100) / 100;
@@ -2184,6 +2212,7 @@ function drawPrefs(keep) {
       `<div class="pset"><span>Theme<small>Match system follows your OS and changes with it.</small></span><div class="seg" role="radiogroup" aria-label="Theme">${[['light', '☀ Light'], ['dark', '☾ Dark'], ['system', '◐ Match system']].map(([v, t]) => `<label><input type="radio" name="theme" data-pref="theme" value="${v}"${prefs.theme === v ? ' checked' : ''}>${t}</label>`).join('')}</div></div>`,
       row('Interface size', 'Everything, including the sidebar and panels.', sel('zoom', [80, 90, 100, 110, 120, 135, 150].map(z => [z, z + '%']))),
       row('Side panel when pidrassil opens', 'On a computer or a wide tablet. The panel button shows and hides it any time.', sel('panel', [['last', 'As you left it'], ['shown', 'Shown'], ['hidden', 'Hidden']])),
+      row('Running chats in the sidebar', 'Chats that are working or need you, from every folder and machine. Pinned chats stay under Pinned.', sel('running', [['below', 'Together, below pinned'], ['above', 'Together, above pinned'], ['off', 'In their folders']])),
       row('Chat text size', 'The messages in the chat.', sel('chatSize', [13, 14, 15, 16, 17, 18, 20].map(s => [s, s + ' px' + (s === 15 ? ' (default)' : '')]))),
     ])
     + grp('Message box', [
@@ -2203,7 +2232,6 @@ function drawPrefs(keep) {
       row('Time on each reply', 'When pi finished, in one line below all it did for your message.', chk('replyTime')),
       row('Tokens on each reply', 'Tokens in and out for the whole reply, tool calls included. Hover for how much came from the cache.', chk('replyTokens')),
       row('Cost of each reply', 'In dollars, for the whole reply, tool calls included.', chk('replyCost')),
-      row('Plan above the chat', 'While the agent works on something with several steps: what it is doing now, and every step when you click it.', chk('planBar')),
       row('Chat summaries', 'One or two lines under the title, rewritten every few messages by the title model. Each one is a small model call.', chk('summaries')),
     ])
     + grp(`Keeper on ${k?.name || 'this machine'}`, kset.err ? [`<p class="pnote">${/not found/i.test(kset.err) ? 'This machine runs an older keeper without settings. Update it to change these.' : esc(kset.err)}</p>`] : !kd ? ['<p class="pnote">Loading…</p>'] : [
@@ -2226,6 +2254,101 @@ $('#prefs').addEventListener('click', e => {
   if (e.target.id === 'prefs') closePrefs();
   else if (e.target.closest('[data-act=restart]')) restartKeeper();
   else if (e.target.closest('[data-act=prefsreset]')) { Object.assign(prefs, PREFS0); LS.set('prefs', prefs); applyPrefs(); drawAll(); drawPrefs(); }
+});
+
+/* ---------- the Extensions menu: Features (public/extensions.js), and what pi has installed on a machine ---------- */
+const exs = {m: null, data: null, err: '', busy: '', open: {}, idea: '', src: ''};
+const exMachines = () => machines.filter(m => m.kind !== 'workspace'); // on a Workspace machine pi runs here, with what is installed here
+function openExts() {
+  if (!window.Extensions) { // this page may have loaded before the keeper was restarted: ask again, past any cache
+    const s = document.createElement('script'); s.src = 'extensions.js?' + Date.now();
+    s.onload = () => window.Extensions ? (drawPanel(), openExts()) : s.onerror();
+    s.onerror = () => toast('This keeper is older than the Extensions menu. Restart it, then try again.', true);
+    return document.head.append(s);
+  }
+  closePal(true); closeHelp(); $('#prefs').hidden = true;
+  const c = cur(); Object.assign(exs, {m: c && c.kind !== 'workspace' ? c.key : '', busy: '', open: {}});
+  $('#exts').hidden = false; drawExts(); loadExts(); $('#exts .hbox').focus();
+}
+function closeExts() { $('#exts').hidden = true; if (st.id) focusMsg(); }
+const exM = () => machines.find(m => m.key === exs.m);
+async function loadExts() {
+  const key = exs.m; Object.assign(exs, {data: null, err: ''}); drawExts();
+  try { const d = await api(exM(), '/api/extensions'); if (key === exs.m) exs.data = d; }
+  catch (e) { if (key === exs.m) exs.err = /not found/i.test(e.message) ? 'This machine runs an older keeper that cannot do this yet. Restart or update it.' : e.message; }
+  if (!$('#exts').hidden) drawExts();
+}
+// one change on the machine; busy says what is happening meanwhile. true when it worked
+async function exChange(body, busyText, done, path = '/api/extensions') {
+  if (exs.busy) return false;
+  const key = exs.m; exs.busy = busyText; drawExts();
+  try {
+    const d = await api(exM(), path, body);
+    if (key === exs.m) exs.data = d;
+    toast(`${done} ${d.waiting ? `${d.waiting === 1 ? 'One open chat follows' : `${d.waiting} open chats follow`} later, when pi is free there.` : 'Chats follow from your next message.'}`);
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+  finally { exs.busy = ''; if (!$('#exts').hidden) drawExts(); }
+}
+// a new chat in the folder of your own extensions; `first` is sent, `draft` waits in the message box
+async function exChat({first, draft}) {
+  if (exs.busy) return;
+  const m = exM(); exs.busy = 'Starting a chat…'; drawExts();
+  try {
+    const {cwd} = await api(m, '/api/extensions/folder', {}), c = await api(m, '/api/chats', {cwd}), at = `/api/chats/${encodeURIComponent(c.id)}`;
+    if (prefs.think) await api(m, at + '/model', {thinking: prefs.think}).catch(() => {});
+    // a message pi does not take (no key, say) waits in the message box
+    if (first) await api(m, at + '/prompt', {message: first}).then(() => { exs.idea = ''; }, e => { draft = first; toast(e.message, true); });
+    if (draft) { drafts[ckey(m.key, c.id)] = {text: draft, att: []}; saveDrafts(); }
+    await pollMachine(m); closeExts(); openChat(m.key, c.id);
+  } catch (e) { toast(e.message, true); }
+  finally { exs.busy = ''; if (!$('#exts').hidden) drawExts(); }
+}
+function drawExts() {
+  const box = $('#exts .hbox'), top = box?.scrollTop || 0, a = document.activeElement, foc = a?.closest?.('#exts') ? a.dataset.x : null, sel = foc && a.selectionStart != null && a.type !== 'checkbox' ? [a.selectionStart, a.selectionEnd] : null;
+  const d = exs.data, m = exM(), off = exs.busy ? ' disabled' : '', list = exMachines();
+  const sw = (x, on, attrs = '', label = '') => `<input type="checkbox" role="switch" data-x="${esc(x)}" ${attrs} aria-label="${esc(label)}"${on ? ' checked' : ''}${off}>`;
+  const row = (name, about, ctl, more = '') => `<div class="pset"><span>${name}${about ? `<small>${about}</small>` : ''}${more}</span><div class="exctl">${ctl}</div></div>`;
+  const parts = p => !exs.open[p.source] ? '' : `<div class="exparts">${['extensions', 'skills', 'prompts', 'themes'].map(t => { const ps = p.parts.filter(x => x.type === t); return ps.length ? `<h6>${t}</h6>` + ps.map(x => `<label>${sw(`part|${p.source}|${t}|${x.rel}`, x.on, `data-ex="part" data-s="${esc(p.source)}" data-t="${t}" data-r="${esc(x.rel)}"`, x.name)}<span title="${esc(x.rel)}">${esc(x.name)}</span></label>`).join('') : ''; }).join('')}
+      <div class="exacts">${p.folder ? '' : `<button class="btn" data-ex="update" data-s="${esc(p.source)}"${off}>Update</button>`}<button class="btn" data-ex="remove" data-s="${esc(p.source)}"${off}>Remove</button><span class="dim mono">${esc(p.source)}</span></div></div>`;
+  const pkg = p => row(`<button class="exname" data-ex="open" data-x="open|${esc(p.source)}" data-s="${esc(p.source)}" aria-expanded="${!!exs.open[p.source]}">${ICO.chev}${esc(p.name)}</button>${p.version ? ` <span class="dim mono exver">${esc(p.version)}</span>` : ''}`,
+    [esc(p.about), p.installed ? esc(Extensions.parts(p.parts)) : 'Not downloaded yet: pi gets it when it starts, or press Update.'].filter(Boolean).join('<br>'), p.parts.length ? sw('pkg|' + p.source, p.on, `data-ex="package" data-s="${esc(p.source)}"`, p.name) : '') + parts(p);
+  const wait = exs.err ? `<p class="pnote">${esc(exs.err)}</p>` : '<p class="pnote">Asking pi…</p>';
+  $('#exts').innerHTML = `<div class="hbox" role="dialog" aria-label="Extensions" tabindex="-1"><div class="exhead"><h4>Extensions</h4>${list.length > 1 ? `<select data-ex="machine" data-x="machine" aria-label="Machine"${off}>${list.map(x => `<option value="${esc(x.key)}"${x.key === exs.m ? ' selected' : ''}>${esc(x.key ? x.name : x.host || x.name)}</option>`).join('')}</select>` : ''}<button class="icon-btn" data-ex="close" title="Close (Esc)">${ICO.x}</button></div>`
+    + `<div class="pgrp"><h5>Yours</h5><form class="exmake" data-ex="make"><textarea data-x="idea" rows="2" placeholder="What should pi be able to do? For example: look up a ticket in our tracker by its number"${off}>${esc(exs.idea)}</textarea><button class="btn go"${off || (d ? '' : ' disabled')}>Make it</button></form><p class="pnote">Opens a chat where pi writes the extension for you${m && list.length > 1 ? ` on ${esc(m.key ? m.name : m.host || m.name)}` : ''}.</p>`
+    + (d?.own || []).map(o => row(esc(o.name), esc(o.about) || `<span class="mono">${esc(o.path)}</span>`, `<button class="btn" data-ex="edit" data-p="${esc(o.path)}"${off}>Change…</button>` + sw('own|' + o.path, o.on, `data-ex="own" data-p="${esc(o.path)}"`, o.name))).join('') + '</div>'
+    + `<div class="pgrp"><h5>Installed in pi</h5>${!d ? wait : d.packages.map(pkg).join('') || '<p class="pnote">No packages yet.</p>'}`
+    + (d ? `<form class="exmake" data-ex="install"><input data-x="src" value="${esc(exs.src)}" placeholder="npm:pi-background, or a git address" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Package to install"${off}><button class="btn"${off}>Install</button></form><p class="pnote">Find more on <a href="https://pi.dev/packages" target="_blank" rel="noopener">pi.dev/packages</a>. An extension can do anything you can on that machine, so install only what you trust.</p>` : '') + '</div>'
+    + `<div class="pgrp"><h5>Part of pidrassil</h5>${Extensions.FEATURES.map(f => row(esc(f.name), esc(f.about), sw('feat|' + f.id, prefs[f.id] !== false, `data-ex="feature" data-id="${f.id}"`, f.name))).join('')}<p class="pnote">These are saved in this browser.</p></div>`
+    + `<div class="exfoot"><span class="dim">${exs.busy ? `<i class="spin"></i>${esc(exs.busy)}` : ''}</span><button class="btn" data-ex="reload" title="Load what changed on disk in open chats"${off || (d ? '' : ' disabled')}>Reload</button></div></div>`;
+  $('#exts .hbox').scrollTop = top;
+  if (foc != null) { const el = $(`#exts [data-x="${CSS.escape(foc)}"]`); el?.focus({preventScroll: true}); if (sel && el) el.setSelectionRange(...sel); }
+  else if (a?.closest?.('#exts') || a === document.body) $('#exts .hbox').focus({preventScroll: true});
+}
+$('#exts').addEventListener('input', e => { if (e.target.dataset.x === 'idea') exs.idea = e.target.value; else if (e.target.dataset.x === 'src') exs.src = e.target.value; });
+$('#exts').addEventListener('change', e => {
+  const el = e.target, d = el.dataset, on = el.checked, did = name => `${name} is ${on ? 'on' : 'off'}.`, label = el.getAttribute('aria-label');
+  if (d.ex === 'machine') { exs.m = el.value; exs.open = {}; loadExts(); }
+  else if (d.ex === 'feature') { setPref(d.id, on); drawPanel(); }
+  else if (d.ex === 'package') exChange({package: d.s, on}, 'Saving…', did(label));
+  else if (d.ex === 'part') exChange({part: {source: d.s, type: d.t, rel: d.r}, on}, 'Saving…', did(label));
+  else if (d.ex === 'own') exChange({own: d.p, on}, 'Saving…', did(label));
+});
+$('#exts').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.dataset.ex === 'make') { if (exs.idea.trim()) exChat({first: Extensions.ask(exs.idea)}); else $('#exts [data-x=idea]').focus(); }
+  else if (exs.src.trim() && confirm(`Install ${exs.src.trim()} on ${exM().host || exM().name}? Its code can do anything you can there.`)
+    && await exChange({install: exs.src}, 'Installing…', 'Installed.')) { exs.src = ''; drawExts(); }
+});
+$('#exts').addEventListener('click', e => {
+  if (e.target.id === 'exts') return closeExts();
+  const t = e.target.closest('button[data-ex]'), d = t?.dataset; if (!d) return;
+  if (d.ex === 'close') closeExts();
+  else if (d.ex === 'open') { exs.open[d.s] = !exs.open[d.s]; drawExts(); }
+  else if (d.ex === 'edit') exChat({draft: Extensions.change(d.p)});
+  else if (d.ex === 'update') exChange({update: d.s}, 'Updating…', 'Updated.');
+  else if (d.ex === 'remove') { if (confirm(`Remove ${d.s} from pi?`)) exChange({remove: d.s}, 'Removing…', 'Removed.'); }
+  else if (d.ex === 'reload') exChange({}, 'Reloading…', 'Reloaded.', '/api/extensions/reload');
 });
 
 /* ---------- what a chat cost, and its summary ---------- */
@@ -2327,10 +2450,11 @@ async function previewBase() {
 /* ---------- Figma designs in the canvas (public/figma.js): links you pasted, kept per chat in this browser. A keeper
    started before figma.js existed does not serve it: then there is no Figma here until that keeper restarts ---------- */
 const figAll = () => LS.get('figma', {});
-const figList = () => window.Figma && st.id ? figAll()[chatKey()] || [] : [];
+const figOn = () => !!window.Figma && prefs.figma;
+const figList = () => figOn() && st.id ? figAll()[chatKey()] || [] : [];
 function figSave(list) { const all = figAll(); if (list.length) all[chatKey()] = list; else delete all[chatKey()]; LS.set('figma', all); }
 // the box to paste a link into, above the canvas. st.cv.adding is what is typed in it, or null when it is closed
-const figForm = () => st.cv.adding == null ? '' : `<form class="figadd" id="figadd"><input id="figurl" value="${esc(st.cv.adding)}" placeholder="Paste a link to a Figma file or frame" autocomplete="off" spellcheck="false"><button class="btn go">Show</button><button type="button" class="btn" data-act="figcancel">Cancel</button></form>`;
+const figForm = () => st.cv.adding == null || !figOn() ? '' : `<form class="figadd" id="figadd"><input id="figurl" value="${esc(st.cv.adding)}" placeholder="Paste a link to a Figma file or frame" autocomplete="off" spellcheck="false"><button class="btn go">Show</button><button type="button" class="btn" data-act="figcancel">Cancel</button></form>`;
 function figOpen(on) {
   if (on && !st.id) return toast('Pick a chat first.', true);
   st.cv.adding = on ? '' : null; showTab('canvas'); drawPanel(); $('#figurl')?.focus();
@@ -2356,11 +2480,11 @@ const previewURL = rel => st.cv.base ? cur().base + st.cv.base + rel.split('/').
 const NOPREVIEW = '<div class="empty"><div>This machine runs an older keeper that cannot preview files. Update it first.</div></div>';
 function drawCanvas() {
   const list = st.id ? cvList() : [];
-  if (!list.length) { $('#panel').innerHTML = figForm() + `<div class="empty" style="flex:1;min-height:0;height:auto"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span>${window.Figma && st.id && st.cv.adding == null ? '<br><button class="btn" data-act="figadd" style="margin-top:14px">Show a Figma design</button>' : ''}</div></div>`; return; }
+  if (!list.length) { $('#panel').innerHTML = figForm() + `<div class="empty" style="flex:1;min-height:0;height:auto"><div>${markImg()}Nothing in the canvas yet.<br><span class="dim" style="font-size:13px">${prefs.autoCanvas === 'off' ? 'pi-monet pages' : 'Pages, Markdown and images the agent writes in this chat, and pi-monet pages,'} show up here.<br>Any file can be opened here from the Files tab (${KEYS('Mod+3')}).</span>${figOn() && st.id && st.cv.adding == null ? '<br><button class="btn" data-act="figadd" style="margin-top:14px">Show a Figma design</button>' : ''}</div></div>`; return; }
   if (!list.some(x => x.key === st.cv.file)) st.cv.file = list[0].key;
   const it = list.find(x => x.key === st.cv.file), rel = it.label;
   const bar = `<div class="cvbar">${list.map(x => `<span class="cvtab${x.key === st.cv.file ? ' on' : ''}"><button data-act="cvfile" data-f="${esc(x.key)}" title="${esc(x.kind === 'monet' ? 'pi-monet page' : x.kind === 'figma' ? 'Figma ' + x.d.kind : x.label)}">${esc(x.label.split('/').pop())}</button><button class="cvx" data-act="cvclose" data-f="${esc(x.key)}" title="${x.kind === 'figma' ? 'Close' : 'Close (it comes back if the agent changes it)'}" aria-label="Close ${esc(x.label)}">×</button></span>`).join('')}<span style="flex:1"></span>`
-    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + (window.Figma ? `<button class="${st.cv.adding == null ? '' : 'on'}" data-act="figadd" title="Show a Figma design here: paste its link">+ Figma</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>` + figForm();
+    + (it.kind === 'proj' ? `<button data-act="fxrow" data-p="${esc(rel)}" title="Show the file in Files">source</button>` : '') + (figOn() ? `<button class="${st.cv.adding == null ? '' : 'on'}" data-act="figadd" title="Show a Figma design here: paste its link">+ Figma</button>` : '') + `<span id="cvtools" class="cvtools"></span><span class="dim mono">${esc(cur().name)}</span></div>` + figForm();
   // a Figma design: Figma's own frame, with nothing of Figma's around the design. Not #cvframe: the canvas tools are for pages the keeper serves
   if (it.kind === 'figma') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe class="figframe" src="${esc(Figma.embedUrl(it.d, {theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}))}" title="${esc(it.label)}" allowfullscreen></iframe></div>`; return; }
   if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
@@ -3244,17 +3368,18 @@ const CMDS = [
   {g: 'Layout', t: 'Canvas: undo the last change to this page', when: () => cvItem()?.kind === 'monet', run: cvUndo},
   {g: 'Layout', t: 'Canvas: versions of this page…', when: () => cvItem()?.kind === 'monet', run: cvHistory},
   {g: 'Layout', t: 'Canvas: send this page\'s errors to pi', when: () => cvt.errs.length > 0, run: cvErrors},
-  {g: 'Layout', t: 'Canvas: show a Figma design…', when: () => !!window.Figma && has(), run: () => figOpen(true)},
+  {g: 'Layout', t: 'Canvas: show a Figma design…', when: () => figOn() && has(), run: () => figOpen(true)},
   {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
-  {g: 'Layout', t: 'Show Terminal', k: 'Mod+4', run: () => showTab('terminal')},
-  {g: 'Layout', t: 'Show Board', k: 'Mod+5', run: () => showTab('board')},
-  {g: 'This chat', t: 'Send the Board to the chat', when: () => has() && bd.b?.shapes.length > 0, run: () => bdSend()},
+  {g: 'Layout', t: 'Show Terminal', k: 'Mod+4', when: () => tabOn('terminal'), run: () => showTab('terminal')},
+  {g: 'Layout', t: 'Show Board', k: 'Mod+5', when: () => tabOn('board'), run: () => showTab('board')},
+  {g: 'This chat', t: 'Send the Board to the chat', when: () => has() && tabOn('board') && bd.b?.shapes.length > 0, run: () => bdSend()},
   {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},
   {g: 'This chat', t: 'Summarize this chat', when: has, run: () => summarize(true)},
   {g: 'Layout', t: 'Panel fills the window', k: 'Mod+Shift+F', run: () => toggle('full')},
   {g: 'App', t: 'Command palette', k: 'Mod+K', run: () => openPal('cmd')},
   {g: 'App', t: 'Keyboard shortcuts', k: '?', run: showHelp},
   {g: 'App', t: 'Settings', k: 'Mod+,', run: openPrefs},
+  {g: 'App', t: 'Extensions', run: openExts},
   {g: 'App', t: 'About pidrassil', run: openAbout},
   {g: 'App', t: 'Turn on notifications', when: () => canNotify() && Notification.permission === 'default', run: () => askNotify()},
   {g: 'App', t: 'Add a machine', run: () => openDialog()},
@@ -3268,6 +3393,7 @@ document.addEventListener('keydown', e => {
   if ($('#dlg').style.display === 'grid') { if (e.key === 'Escape') $('#dlg').style.display = 'none'; return; }
   if (!$('#help').hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelp(); } return; }
   if (!$('#about').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeAbout(); } return; }
+  if (!$('#exts').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeExts(); } return; }
   if (!$('#prefs').hidden) { if (e.key === 'Escape' || hit(e, 'Mod+,')) { e.preventDefault(); closePrefs(); } return; }
   if (pal.open) {
     if (e.key === 'Escape') { e.preventDefault(); closePal(); }

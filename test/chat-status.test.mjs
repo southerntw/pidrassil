@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/chat-status.js';
 
-const { busy, top, change, watcher } = globalThis.ChatStatus;
+const { busy, top, place, byUrgency, change, watcher } = globalThis.ChatStatus;
 
 test('busy: the agent is working or waiting for an answer', () => {
   assert.deepEqual(['idle', 'running', 'needs-you', undefined].map(busy), [false, true, true, false]);
@@ -12,6 +12,22 @@ test('top: a folder shows its most urgent chat', () => {
   assert.equal(top([{ status: 'idle' }, { status: 'running' }, { status: 'needs-you' }]), 'needs-you');
   assert.equal(top([{ status: 'idle' }, { status: 'running' }]), 'running');
   assert.equal(top([{ status: 'idle' }]), undefined);
+});
+
+test('place: a busy chat is in the Running group, unless it is pinned or the group is off', () => {
+  for (const setting of ['below', 'above']) {
+    assert.equal(place('running', false, setting), 'running');
+    assert.equal(place('needs-you', false, setting), 'running');
+    assert.equal(place('idle', false, setting), 'folder');
+    assert.equal(place('running', true, setting), 'pinned');
+  }
+  assert.equal(place('running', false, 'off'), 'folder');
+  assert.equal(place('running', true, 'off'), 'pinned');
+});
+
+test('byUrgency: chats that need you first, then by title whatever their last activity', () => {
+  const chats = [{ title: 'b', status: 'running', mtime: 9 }, { title: 'c', status: 'needs-you', mtime: 1 }, { title: 'a', status: 'running', mtime: 2 }];
+  assert.deepEqual(chats.sort(byUrgency).map(c => c.title), ['c', 'a', 'b']);
 });
 
 test('change: a run that ended by itself is finished', () => {

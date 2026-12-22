@@ -80,6 +80,11 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
   goes to the shell while it has focus. Needs `python3` on the machine (see `docs/adr/0005`).
 - What a chat cost, from the usage pi records per reply: next to the context meter (hover for tokens), and on hover in
   the chat list. Optional one-line summaries under the chat title, rewritten every few messages by the title model.
+- Running chats sit together in the sidebar, below the pinned ones (a setting moves them above, or back to their folders).
+- Extensions menu (the puzzle piece in the sidebar). Packages installed in pi on the machine you pick: install, update,
+  remove, and switch a whole one or any extension, skill, prompt or theme in it. Your own extensions: say what pi should
+  be able to do and it writes one in a new chat. Parts of pidrassil: Figma, Board, Terminal, the plan bar and the cats.
+  Open chats follow a change from their next message.
 - Settings (Ctrl+, or the gear in the sidebar): interface and chat text size, send with Enter or Ctrl+Enter,
   thinking level for new chats, canvas behaviour, chime, notifications, tab count, cost and summaries. They are saved
   in the browser, except automatic titles and the title model, which the keeper saves in

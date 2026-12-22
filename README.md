@@ -36,6 +36,8 @@ parts I liked most from each of them.
   tokens, cache, time and cost; and what the next request carries.
 - A Board to draw an idea on, and send to the chat as a picture.
 - A Canvas panel for the HTML pages, images and Markdown the agent writes.
+- An Extensions menu: install pi packages and switch their parts on and off on each machine, switch off parts of
+  pidrassil you do not use, or say what pi should be able to do and have it write the extension.
 - A command palette (Ctrl+K) and a shortcut for most things. Press `?` for the list.
 
 [docs/features.md](docs/features.md) lists everything, and what is still missing.

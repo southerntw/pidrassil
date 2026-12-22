@@ -6,7 +6,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const argv = process.argv.slice(2);
-if (argv.includes('-p')) { process.stdin.resume(); process.stdin.on('end', () => { console.log('A Fake Title'); }); }
+// one package, npm:demo, installed and switched as the page asks (what pi-extensions/packages.mjs would answer)
+const pkgs = path.join(process.env.HOME, 'fake-packages.json'), readPkgs = () => { try { return JSON.parse(fs.readFileSync(pkgs, 'utf8')); } catch { return []; } };
+if (process.env.PIDRASSIL_PACKAGES) {
+  const q = JSON.parse(process.env.PIDRASSIL_PACKAGES), all = readPkgs();
+  if (q.op !== 'list') { all.find(p => p.source === q.source).on = q.on; fs.writeFileSync(pkgs, JSON.stringify(all)); }
+  fs.writeFileSync(process.env.PIDRASSIL_PACKAGES_OUT, JSON.stringify(q.op === 'list' ? { dir: path.join(process.env.HOME, '.pi/agent/extensions'), packages: all, own: [] } : { entry: q.source }));
+} else if (argv[0] === 'install') {
+  if (argv[1] === 'npm:nope') { console.error('Error: npm:nope is not in the registry'); process.exit(1); }
+  fs.writeFileSync(pkgs, JSON.stringify([...readPkgs(), { source: argv[1], name: argv[1], on: true, parts: [] }]));
+} else if (argv.includes('-p')) { process.stdin.resume(); process.stdin.on('end', () => { console.log('A Fake Title'); }); }
 else {
   const dir = process.env.PI_CODING_AGENT_SESSION_DIR;
   let file = argv.includes('--session') ? argv[argv.indexOf('--session') + 1] : null, id, last = null, name = '';

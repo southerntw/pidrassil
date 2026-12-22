@@ -27,7 +27,7 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - A chat's files, here or on another machine: `lib/project-folder.mjs`, through `folders.of(cwd)`.
 - Other machines: `lib/machines.mjs`; anything that runs over ssh goes through `lib/ssh.mjs`.
 - What a chat means (branch on screen, when pi is needed, who is listening): `lib/chat.mjs`.
-- What a chat status means and which changes are news: `public/chat-status.js`. The page loads it, and the keeper
+- What a chat status means, which changes are news, and which chats go in the Running group: `public/chat-status.js`. The page loads it, and the keeper
   uses it through `lib/news.mjs`, which keeps the news an app asks for (`GET /api/news`).
 - When a message you sent stops being pending, in the page: `public/pending.js`.
 - Where the line above what is new in a chat goes: `public/unread.js`.
@@ -42,6 +42,10 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
   `lib/board.mjs`.
 - Which Plan is on screen: `public/plan.js`. The `plan` tool pi calls to make one: `pi-extensions/plan.mjs`, which the
   keeper gives the pi it starts (`-e`) while its Plan setting is on. Change the tool's arguments and `Plan.read` together.
+- What pi has installed, and switching it on and off: `lib/pi-packages.mjs`. pi itself answers, through
+  `pi-extensions/packages.mjs` (ADR 0010); how its settings name a part is in `package-rules.mjs` beside it.
+- Which Features can be switched off, which tabs that leaves, and what pi is asked when it makes an extension:
+  `public/extensions.js`.
 - Which Background jobs the strip on the composer lists, and what a Job card says: `public/jobs.js`. When a job starts
   and ends, and the Job card item, are read from what the pi-background extension says, in `lib/transcript.mjs` (ADR 0008).
 - Which panes are on screen for the window's width, and what back does: `public/layout.js`; what a swipe does with

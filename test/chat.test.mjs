@@ -271,6 +271,29 @@ test('a pi process with a background job running is not retired for being idle',
   assert.equal(chat.retirable(soon), true);
 });
 
+test('when what pi loads changes, an idle chat drops its pi at once and a busy one before its next message', async () => {
+  const { chat, deps } = saved();
+  assert.equal(await chat.refreshPi(), false); // no pi: nothing to do
+  await chat.prompt('one');
+  chat.pi.emit({ type: 'agent_start' });
+  assert.equal(await chat.refreshPi(), true);
+  assert.equal(chat.live, true); // it works on
+  chat.pi.emit({ type: 'agent_settled' });
+  const before = deps.pis.length;
+  await chat.prompt('two');
+  assert.equal(deps.pis.length, before + 1);
+  await chat.prompt('three');
+  assert.equal(deps.pis.length, before + 1); // once is enough
+  assert.equal(await chat.refreshPi(), false);
+  assert.equal(chat.live, false);
+});
+
+test('a chat with nothing saved yet keeps its pi: another one would start another chat', async () => {
+  const chat = await Chat.create('/work', chatDeps());
+  assert.equal(await chat.refreshPi(), true);
+  assert.equal(chat.live, true);
+});
+
 test('background jobs go with their pi process: the next one starts with none', async () => {
   const { chat } = saved();
   await chat.prompt('run the tests');

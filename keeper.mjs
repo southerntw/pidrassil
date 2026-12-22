@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chat } from './lib/chat.mjs';
-import { startPi, oneShot } from './lib/pi-process.mjs';
+import { startPi, oneShot, askPackages, piCommand } from './lib/pi-process.mjs';
 import { sessionMeta, forgetSession } from './lib/session-file.mjs';
 import { createSsh } from './lib/ssh.mjs';
 import { createWorkspaces } from './lib/workspaces.mjs';
@@ -26,6 +26,7 @@ import { withKit, monetDir, readHist, restorePage, listPages } from './lib/canva
 import { createNews } from './lib/news.mjs';
 import { createBoards } from './lib/board.mjs';
 import { createRestart } from './lib/restart.mjs';
+import { createPiPackages } from './lib/pi-packages.mjs';
 import { bad } from './lib/util.mjs';
 
 const PORT = +(process.env.PIDRASSIL_PORT || 4747);
@@ -90,6 +91,10 @@ const news = createNews({ boot: BOOT, async describe(c) {
   const m = c.file ? await sessionMeta(c.file).catch(() => null) : null, host = (await workspaces.read()).owner(c.cwd)?.host;
   return { machine: host ? 'ws:' + host : '', title: c.name || m?.name || m?.title || c.firstText() || 'Untitled chat', gist: m?.gist || '' };
 } });
+const packages = createPiPackages({ file: path.join(CONFIG, 'packages-off.json'), pi: {
+  ask: question => askPackages({ bin: PI, helper: path.join(HERE, 'pi-extensions/packages.mjs'), question }), command: args => piCommand({ bin: PI, args }) } });
+// pi reads its extensions when it starts, so chats get a new pi; waiting: how many are busy and get it later
+const refreshChats = async () => ({ waiting: (await Promise.all([...chats.values()].map(c => c.refreshPi()))).filter(Boolean).length });
 const chatDeps = {
   boot: BOOT, folders, settings, summaries, news,
   // the Plan tool (docs/adr/0007), for a pi started while the setting is on
@@ -282,7 +287,7 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE,
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js', '/trace.js': 'trace.js', '/board.js': 'board.js',
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js', '/extensions.js': 'extensions.js', '/trace.js': 'trace.js', '/board.js': 'board.js',
   // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
   '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 
@@ -317,6 +322,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
     if (p === '/api/restart') return json(res, 200, req.method === 'POST' ? await restart.restart() : restart.info());
+    if (p === '/api/extensions') return json(res, 200, req.method === 'POST' ? { ...await packages.change(await readBody(req)), ...await refreshChats() } : await packages.list());
+    if (p === '/api/extensions/reload' && req.method === 'POST') return json(res, 200, { ...await packages.list(), ...await refreshChats() });
+    if (p === '/api/extensions/folder' && req.method === 'POST') return json(res, 200, { cwd: await packages.folder() });
     if (p === '/api/projects/remove' && req.method === 'POST') return json(res, 200, await removeProject(String((await readBody(req)).cwd || '')));
     if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));

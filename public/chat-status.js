@@ -15,6 +15,12 @@
     busy: status => BUSY.includes(status),
     // the most urgent status among some chats, for the one dot a folder gets; undefined when all are idle
     top: chats => BUSY.find(s => chats.some(c => c.status === s)),
+    // which part of the sidebar lists a chat: 'pinned', 'running' or 'folder'. A pinned chat stays where you pinned it.
+    // `setting` says where the Running group goes: 'below' or 'above' the pinned chats, or 'off' for no such group.
+    place: (status, pinned, setting) => pinned ? 'pinned' : setting !== 'off' && ChatStatus.busy(status) ? 'running' : 'folder',
+    // the order in the Running group: chats that need you first, then by title, because sorting by the last
+    // activity would shuffle the rows while several chats work
+    byUrgency: (a, b) => BUSY.indexOf(a.status) - BUSY.indexOf(b.status) || a.title.localeCompare(b.title),
     // what going from one snapshot to the next means: 'needs-you', 'finished' (a run ended by itself: worth a
     // chime and a notification), 'stopped' (it was stopped or its pi exited: not news), or null. A guessed status
     // is never news: the keeper did not see that run, so it cannot say when it ended.

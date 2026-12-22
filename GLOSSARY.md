@@ -79,6 +79,26 @@ What a **Chat** is doing now: idle, running (a **Run** is under way), or needs y
 When no **pi process** of the **Keeper**'s has the chat, its status is guessed from when the **Session file** was last written (another pi may be writing it), and a change in a guessed status is never news.
 _Avoid_: state
 
+**Extension**:
+Code pi loads when it starts, that gives the agent new abilities: tools, commands, questions. It comes in a **Package**,
+or is one of your own, a file in pi's extensions folder.
+_Avoid_: plugin, add-on, integration
+
+**Package**:
+Something installed in pi, from npm, git or a folder, that carries **Extensions**, skills, prompts and themes. Each of
+those parts can be on or off.
+_Avoid_: plugin, bundle
+
+**Feature**:
+A part of pidrassil itself that you can switch off in this browser, such as the **Board** or the **Cat**. pi knows
+nothing of it. The Extensions menu lists Features beside Packages and Extensions of your own.
+_Avoid_: extension, plugin, module
+
+**Running group**:
+The part of the sidebar that lists every **Chat**, from any **Machine**, that is running or needs you. A setting puts it
+below or above the pinned chats, or leaves it out. A pinned chat stays with the pinned ones.
+_Avoid_: active chats, in progress
+
 ### What a chat shows
 
 **Chat transcript**:

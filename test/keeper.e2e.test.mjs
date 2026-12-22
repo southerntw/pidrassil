@@ -62,7 +62,7 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs']]) {
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs'], ['extensions.js', 'Extensions']]) {
     const js = await fetch(base + '/' + file);
     assert.ok(html.includes(`<script src="${file}"></script>`), file);
     assert.match(js.headers.get('content-type'), /javascript/);
@@ -103,6 +103,20 @@ test('the keeper\'s settings: the Plan tool is on until you turn it off, and sta
   assert.equal((await call('/api/settings', { plan: false })).body.plan, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.config/pidrassil/settings.json'), 'utf8')).plan, false);
   assert.equal((await call('/api/settings', { plan: true })).body.plan, true);
+});
+
+test('the Extensions menu: install a package, switch it off, and a folder for your own', async () => {
+  assert.deepEqual((await call('/api/extensions')).body.packages, []);
+  assert.deepEqual((await call('/api/extensions', { install: 'npm:demo' })).body.packages.map(p => [p.source, p.on]), [['npm:demo', true]]);
+  const off = (await call('/api/extensions', { package: 'npm:demo', on: false })).body;
+  assert.deepEqual([off.packages[0].on, off.waiting], [false, 0]);
+  assert.equal((await call('/api/extensions', { install: '--local' })).status, 400);
+  const no = await call('/api/extensions', { install: 'npm:nope' });
+  assert.deepEqual([no.status, no.body.error], [500, 'npm:nope is not in the registry']);
+  const { cwd } = (await call('/api/extensions/folder', {})).body;
+  assert.equal(cwd, path.join(home, '.pi/agent/extensions'));
+  assert.ok(fs.statSync(cwd).isDirectory());
+  assert.equal((await call('/api/extensions/reload', {})).body.packages.length, 1);
 });
 
 test('removing a project folder puts its chats in the trash, and undo brings them back', async () => {
