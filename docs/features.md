@@ -9,6 +9,8 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
   Only the project of the chat you opened last lists its chats; other folders show a count and a status dot until you
   open them (opening a chat elsewhere moves the focus there). A search lists matches from every folder.
 - Open any existing chat, continue it, or start a new one in a folder.
+- With no chat open, the Start view: write the first message in the middle of the page, pick the project folder above
+  it (or type another), and sending it starts the chat there. A new chat shows the same view until its first message.
 - Chats keep running on the machine when the browser goes away. The event stream is resumable,
   so a dropped link replays only what was missed.
 - Tool calls collapse into one summary line per stretch of work; a whimsical status shows while the agent works.

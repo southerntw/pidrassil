@@ -104,6 +104,12 @@ _Avoid_: active chats, in progress
 **Chat transcript**:
 The **Items** of a **Chat**'s **Branch** in order: what is on screen. The same whether it was read from the **Session file** or watched during a **Run**.
 _Avoid_: history, messages, log
+**Start**:
+What the page shows when no **Chat** is open: the message box in the middle, under the project folder it will work in.
+Sending the first message starts a **Chat** in that folder. An open **Chat** with nothing in it yet shows it too, for its
+own folder. Such a chat, once you leave it, leaves the sidebar, and the **Keeper** lets it go.
+_Avoid_: home, landing, welcome screen
+
 
 **Gist**:
 The start of pi's last reply in a **Chat**, on one line without markdown marks: what a notification about the chat says.

@@ -83,6 +83,23 @@ b,h1,h2,h3,h4,h5,h6,th{font-weight:600}
 #app:not([data-form=wide]) .rz{display:none}
 #scrim{display:none;position:fixed;inset:0;z-index:64;background:var(--scrim)}
 #app[data-side=over] #scrim,#app[data-panel=over] #scrim{display:block}
+/* Start (public/start.js): no chat open, so the box sits in the middle under a question and starts one in the folder picked */
+main.start #chat{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;overflow:visible}
+main.start .composer{flex:1 1 0}
+.start{text-align:center;padding:30px 20px 16px}
+.start .mark{width:44px;height:44px;border-radius:12px;margin:0 auto 12px;display:block}
+.start h1{margin:0 0 14px;font:600 20px var(--serif);letter-spacing:-.01em}
+.start .keys{display:block;margin-top:10px;font-size:12px;color:var(--faint)}
+.sfold{position:relative;display:inline-block;max-width:100%}
+.sfbtn{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 10px;border-radius:8px;font-size:13px;color:var(--dim)}
+button.sfbtn:hover,.sfbtn.on{background:var(--hover);color:var(--ink)}
+.sfbtn b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfmenu{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;width:min(340px,calc(100vw - 32px));max-height:min(360px,38vh);overflow:auto;text-align:left;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh);padding:6px}
+.sfmenu h6{margin:6px 8px 2px;font:600 10.5px var(--sans);color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+.sfmenu button{display:flex;align-items:baseline;gap:8px;width:100%;padding:6px 8px;border-radius:7px;font-size:13px;text-align:left}
+.sfmenu button:hover{background:var(--hover)}.sfmenu button.on{background:var(--side);font-weight:600}
+.sfmenu button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--mono);color:var(--faint);text-align:right}
+.sfmenu .other{color:var(--dim)}
 #app[data-side=over] #scrim{z-index:69}
 .rz{position:absolute;top:0;bottom:0;width:9px;z-index:6;cursor:col-resize;touch-action:none}
 .side>.rz{right:-5px}.rp>.rz{left:-5px}
@@ -704,6 +721,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <button class="primary" id="lgo">Connect</button>
     <div class="lmsg" id="lmsg"></div>
     <div class="lhelp">On the keeper's machine the token is in <code>~/.config/pidrassil/token</code>, or set with <code>PIDRASSIL_TOKEN</code>.</div>
+<script src="start.js"></script>
   </form></div>
 </div>
 <script src="chat-status.js"></script>
@@ -962,6 +980,7 @@ function showLogin(err) {
   }
 }
 $('#lform').addEventListener('submit', async e => {
+  if (!st.id) { drawChat(); if (!sv.busy) drawHead(); } // the folders to start in may have changed
   e.preventDefault();
   const tok = $('#ltoken').value.trim(), msg = $('#lmsg'), btn = $('#lgo'), form = $('#lform');
   if (!tok) return $('#ltoken').focus();
@@ -1264,6 +1283,66 @@ function catTick(now) {
     const cat = Cats.ALL[cv.dataset.cat], f = catLoop.still.matches ? 0 : Cats.frameAt(cat, now), look = f + Theme.current;
     if (catLook.get(cv) === look) continue;
     catLook.set(cv, look);
+/* ---------- Start: the view with no chat open (public/start.js). Your first message goes in the box, and sending it
+   starts a chat in the folder picked above it. ---------- */
+const sv = {open: false, other: null, busy: false, html: null};
+function startFolders() {
+  if (!window.Start) return []; // a keeper started before start.js existed does not serve it
+  const fs = Start.folders(machines), o = sv.other; // a folder typed in this time, not (yet) a project
+  if (o && machines.some(m => m.key === o.m && m.status === 'online') && !fs.some(f => f.m === o.m && f.cwd === o.cwd)) fs.push(o);
+  return fs;
+}
+function startAt() {
+  const last = mru.map(chatByKey).find(Boolean);
+  return window.Start ? Start.pick(startFolders(), LS.get('startIn', null), last && {m: last.m, cwd: last.cwd}) : null;
+}
+const startWhere = f => f.label || short(f.cwd, machines.find(m => m.key === f.m));
+function startHTML() {
+  const fs = startFolders(), at = startAt(), online = machines.filter(m => m.status === 'online'), many = online.length > 1;
+  const keys = `<span class="keys"><kbd>${KEYS('Mod+P')}</kbd> go to a chat · <kbd>${KEYS('Mod+K')}</kbd> commands · <kbd>?</kbd> all shortcuts</span>`;
+  if (!window.Start) return `<div class="start">${markImg()}<h1>Pick a chat on the left</h1><div class="dim" style="font-size:13px">or start one in a project folder. Restart the keeper to write the first message here.</div>${keys}</div>`;
+  if (!at) return `<div class="start">${markImg()}<h1>What do you want to do?</h1><div class="dim" style="font-size:13px">${machines.length ? online.length ? 'Open a folder on a machine to start a chat in.' : 'Waiting for a machine to come online…' : 'Connecting…'}</div>${online.length ? `<div class="sfold" style="margin-top:8px"><button class="sfbtn${sv.open ? ' on' : ''}" data-act="startpick">Open a folder${ICO.down}</button>${sv.open ? startMenu(fs, null, online) : ''}</div>` : ''}${keys}</div>`;
+  const on = machines.find(m => m.key === at.m);
+  return `<div class="start">${markImg()}<h1>What do you want to do?</h1>`
+    + `<div class="sfold"><button class="sfbtn${sv.open ? ' on' : ''}" data-act="startpick" title="${esc(startWhere(at))}${many ? ' on ' + esc(on?.name || '') : ''}">Work in <b>${esc(at.name)}</b>${many ? `<span>on ${esc(on?.name || '')}</span>` : ''}${ICO.down}</button>${sv.open ? startMenu(fs, at, online) : ''}</div>${keys}</div>`;
+}
+function startMenu(fs, at, online) {
+  return `<div class="sfmenu scroll" role="menu">` + online.map(m => {
+    const mine = fs.filter(f => f.m === m.key);
+    return `<h6>${esc(m.name)}</h6>` + mine.map(f => `<button class="${at && f.m === at.m && f.cwd === at.cwd ? 'on' : ''}" data-act="startin" data-m="${esc(f.m)}" data-cwd="${esc(f.cwd)}" role="menuitem">${esc(f.name)}<span>${esc(startWhere(f))}</span></button>`).join('')
+      + `<button class="other" data-act="startother" data-m="${esc(m.key)}" role="menuitem">Another folder…</button>`;
+  }).join('') + `</div>`;
+}
+// the open chat has nothing in it yet: the same view, for the chat's own folder
+const chatEmpty = () => !!st.id && !!window.Start && Start.empty({items: [...st.items.values()], synced: st.synced, running: busy(), pending: (pend[chatKey()] || []).length});
+function freshHTML() {
+  const m = cur(), cwd = st.meta?.cwd || '', p = m?.tree?.find(x => x.cwd === cwd), name = p?.name || cwd.split('/').pop() || cwd || 'this folder';
+  const many = machines.filter(x => x.status === 'online').length > 1;
+  return `<div class="start">${markImg()}<h1>What do you want to do?</h1>`
+    + `<div class="sfold"><span class="sfbtn" title="${esc(st.meta?.where || short(cwd, m))}">Work in <b>${esc(name)}</b>${many && m ? `<span>on ${esc(m.name)}</span>` : ''}</span></div>`
+    + `<span class="keys"><kbd>${KEYS('Mod+P')}</kbd> go to a chat · <kbd>${KEYS('Mod+K')}</kbd> commands · <kbd>?</kbd> all shortcuts</span></div>`;
+}
+function startOpen(open) { sv.open = open; drawChat(); }
+function startIn(f) { LS.set('startIn', {m: f.m, cwd: f.cwd}); sv.open = false; drawChat(); drawHead(); $('#msg').focus(); }
+async function startOther(mi) {
+  const m = machines.find(x => x.key === mi), p = prompt(`Folder on ${m.name} to work in:`, '~/'); if (!p) return;
+  let f = {m: mi, machine: m.name, cwd: p, name: p.replace(/\/+$/, '').split('/').pop() || p, label: null};
+  if (m.kind === 'workspace') { toast(`Checking ${m.name}:${p}…`); try { const w = await hub('/api/workspaces', {host: m.name, path: p}); f = {...f, cwd: w.cwd, label: `${m.name}:${w.ws.path}`}; } catch (e) { return toast(e.message, true); } }
+  sv.other = f; startIn(f);
+}
+// the first message: start a chat in the folder, open it, and send the message there
+async function startSend(mode) {
+  const el = $('#msg'), text = el.value.trim(), imgs = att, at = startAt();
+  if ((!text && !imgs.length) || !at || sv.busy) return;
+  sv.busy = true; el.disabled = true;
+  try {
+    if (!await newChat(at.m, at.cwd, startWhere(at))) return;
+    if (sv.other?.cwd === at.cwd) sv.other = null; // a project now
+    el.value = text; att = imgs; drawAtts(); grow();
+    await send(mode);
+  } finally { sv.busy = false; drawHead(); }
+}
+
     const x = cv.getContext('2d'), img = x.createImageData(Cats.W, Cats.H);
     Cats.pixels(cat, f, Theme.current).flat().forEach((c, i) => { if (c) img.data.set([parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), 255], i * 4); });
     x.putImageData(img, 0, 0);
@@ -1628,15 +1707,16 @@ function drawHead() {
       + `<span class="sp"></span>`
       + `<button class="icon-btn" data-act="delchat" data-m="${esc(st.m)}" data-id="${esc(st.id)}" title="Delete this chat (${KEYS('Mod+Shift+Backspace')})">${ICO.trash}</button>`) + rbtn;
   if (st.renaming && !rnOpen) { const r = $('#rn'); r.focus(); r.select(); }
-  $('#msg').disabled = !st.id;
+  const at = !st.id && startAt(), can = !!st.id || (!!at && !sv.busy); // with no chat open, the box starts one in the Start folder
+  $('#msg').disabled = !can;
   const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
   drawBranchBar();
-  $('#msg').placeholder = !st.id ? 'Pick a chat first' : TOUCH ? (s?.viewing ? 'Reply to continue this branch' : running ? 'Queue a message for when pi is done' : `Message pi on ${m.name}…`) : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
+  $('#msg').placeholder = !st.id ? (sv.busy ? `Starting pi in ${startWhere(at)}…` : at ? `Message pi in ${at.name}…` : window.Start ? 'Open a folder to start a chat' : 'Pick a chat first') : TOUCH ? (s?.viewing ? 'Reply to continue this branch' : running ? 'Queue a message for when pi is done' : `Message pi on ${m.name}…`) : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
   drawSum(); shellMode();
   const mname = mp.data?.models.find(x => x.id === s?.model && (!s.provider || x.provider === s.provider))?.name || s?.model;
   const pct = s?.tok && s?.ctxw ? Math.min(100, Math.round(s.tok / s.ctxw * 100)) : null;
-  $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (${KEYS('Mod+U')}, or paste, or drop them here)"${st.id ? '' : ' disabled'}>${ICO.clip}</button>`
-    + `<button type="button" class="mbtn${mp.open ? ' on' : ''}" data-act="models" title="Change model (${KEYS('Mod+.')}) · thinking level (${KEYS('Mod+Shift+.')})"${st.id ? '' : ' disabled'}>${ICO.spark}<span class="mn">${esc(mname || 'Model')}</span>${s?.thinking && s.thinking !== 'off' ? `<span class="th">${esc(s.thinking)}</span>` : ''}${ICO.down}</button>`
+  $('#cbar').innerHTML = `<button type="button" class="icon-btn" data-act="attach" title="Attach images (${KEYS('Mod+U')}, or paste, or drop them here)"${can ? '' : ' disabled'}>${ICO.clip}</button>`
+    + (!st.id ? (prefs.think ? `<span class="mbtn" title="Thinking level for new chats (Settings)"><span class="th">${esc(prefs.think)}</span></span>` : '') : `<button type="button" class="mbtn${mp.open ? ' on' : ''}" data-act="models" title="Change model (${KEYS('Mod+.')}) · thinking level (${KEYS('Mod+Shift+.')})"${st.id ? '' : ' disabled'}>${ICO.spark}<span class="mn">${esc(mname || 'Model')}</span>${s?.thinking && s.thinking !== 'off' ? `<span class="th">${esc(s.thinking)}</span>` : ''}${ICO.down}</button>`)
     + (pct != null ? `<button type="button" class="ctx${pct >= 85 ? ' hot' : pct >= 65 ? ' warm' : ''}" data-act="compact" style="--p:${pct}%" title="Context: ${Math.round(s.tok / 1000)}k of ${Math.round(s.ctxw / 1000)}k tokens. Click to compact."><i></i>${pct}%</button>` : '')
     + (prefs.cost && s?.spent?.replies ? `<span class="cost" title="${esc(spentText(s.spent))}">${money(s.spent.cost)}</span>` : '')
     + `<span class="sp"></span>`
@@ -1793,7 +1873,10 @@ function drawPlan() {
 function drawChat() {
   drawPlan();
   const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
-  c.innerHTML = st.id ? chatHTML() : `<div class="empty"><div>${markImg()}<b style="font:600 20px var(--serif)">Pick a chat on the left</b><br><span class="dim" style="font-size:13px">or start one in a project folder. Chats keep running on their machine when you close this tab.</span><br><br><span class="dim" style="font-size:12.5px"><kbd>${KEYS('Mod+P')}</kbd> go to a chat · <kbd>${KEYS('Mod+K')}</kbd> commands · <kbd>?</kbd> all shortcuts</span></div></div>`;
+  const fresh = chatEmpty();
+  $('main').classList.toggle('start', !st.id || fresh);
+  if (!st.id || fresh) { const html = fresh ? freshHTML() : startHTML(); if (html !== sv.html || !c.firstChild) c.innerHTML = sv.html = html; return; }
+  c.innerHTML = chatHTML(); sv.html = null;
   if (stick) c.scrollTop = c.scrollHeight;
   else if (st.id && c.scrollHeight > h + 4) $('#newpill').hidden = false; // something arrived below where you are reading
 }
@@ -1823,7 +1906,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: [], outs: [], outBase: {}}, renaming: false});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: [], outs: [], outBase: {}}, renaming: false, synced: false});
   Object.assign(ui, Layout.show(vw(), ui, 'chat')); layout(false);
   if (tm.key !== chatKey()) termClose();
   fx.reset();
@@ -1863,7 +1946,7 @@ function connect() {
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
     if (!d.resumed) st.unread = Unread.since([...st.items.values()], readTo[chatKey()]);
-    st.conn = 'online'; markRead(); settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
+    st.conn = 'online'; st.synced = true; markRead(); settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
     // opened: start at what is new, or at the end
     if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.unreadline'); if (l) l.scrollIntoView({block: 'center'}); else $('#chat').scrollTop = 1e9; }));
   });
@@ -1950,8 +2033,8 @@ function shellMode() {
 async function newChat(mi, cwd, label) {
   try { toast(`Starting pi in ${label || cwd}…`); const m = machines.find(x => x.key === mi), c = await api(m, '/api/chats', {cwd});
     if (prefs.think) await api(m, `/api/chats/${encodeURIComponent(c.id)}/model`, {thinking: prefs.think}).catch(() => {});
-    await pollMachine(m); openChat(mi, c.id); }
-  catch (e) { toast(e.message, true); }
+    await pollMachine(m); openChat(mi, c.id); return true; }
+  catch (e) { toast(e.message, true); return false; }
 }
 document.addEventListener('click', async ev => {
   if (mp.open && !ev.target.closest('#mpop,[data-act=models]')) closeModels();
@@ -2089,18 +2172,22 @@ $('#mpop').addEventListener('keydown', e => {
   const ms = modelMatches();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mp.nav = true; mp.kb = Math.max(0, Math.min(ms.length - 1, mp.kb + (e.key === 'ArrowDown' ? 1 : -1))); drawModels(); $('#mlist .kb')?.scrollIntoView({block: 'nearest'}); }
   else if (e.key === 'Enter') { e.preventDefault(); const m = ms[mp.kb]; if (m) $(`#mlist [data-id="${CSS.escape(m.id)}"][data-p="${CSS.escape(m.provider)}"]`)?.click(); }
+  if (sv.open && !ev.target.closest('.sfold')) startOpen(false);
 });
 // attachments: file picker, paste, drag and drop onto the chat
 $('#file').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 $('#msg').addEventListener('paste', e => {
   const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
+  else if (a === 'startpick') startOpen(!sv.open);
+  else if (a === 'startin') { const f = startFolders().find(x => x.m === d.m && x.cwd === d.cwd); if (f) startIn(f); }
+  else if (a === 'startother') { startOpen(false); startOther(d.m); }
   if (!e.clipboardData.types.includes('text/plain')) e.preventDefault();
   addFiles(files);
 });
 {
   const mainEl = document.querySelector('main'), box = $('.cbox'), hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  mainEl.addEventListener('dragover', e => { if (!hasFiles(e) || !st.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('drop'); });
+  mainEl.addEventListener('dragover', e => { if (!hasFiles(e) || !(st.id || startAt())) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('drop'); });
   mainEl.addEventListener('dragleave', e => { if (!mainEl.contains(e.relatedTarget)) box.classList.remove('drop'); });
   mainEl.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); box.classList.remove('drop'); addFiles([...e.dataTransfer.files]); });
 }
