@@ -156,6 +156,8 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .m.say code{font-size:12.5px;background:var(--side);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
 .m.say pre{margin:10px 0;background:var(--term);color:var(--termink);border:1px solid var(--termline);border-radius:10px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.6}
 .m.say pre code{background:none;border:0;padding:0;color:inherit}
+.m.say code.cvlink{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.m.say code.cvlink:hover{border-color:var(--line2);color:var(--ink)}
 .m.say table{border-collapse:collapse;font-size:13px;margin:10px 0;display:block;overflow:auto}
 .m.say th,.m.say td{border-bottom:1px solid var(--line);padding:6px 14px 6px 0;text-align:left;vertical-align:top}
 .m.say a{color:var(--forest);text-underline-offset:2px}
@@ -924,7 +926,7 @@ function signOut() {
 
 /* ---------- state ---------- */
 const pend = {}; // pending messages (public/pending.js) per chat key
-const st = {m: null, id: null, items: new Map(), meta: null, conn: 'idle', lastId: '', gen: 0, es: null, sel: null, tab: 'harness', col: {}, more: {}, open: {}, q: '', cv: {files: [], file: null, mtime: 0}};
+const st = {m: null, id: null, items: new Map(), meta: null, conn: 'idle', lastId: '', gen: 0, es: null, sel: null, tab: 'harness', col: {}, more: {}, open: {}, q: '', cv: {files: [], file: null, mtime: 0, extra: [], outs: [], outBase: {}}};
 const cur = () => machines.find(m => m.key === st.m);
 const titleOf = () => st.meta?.name || cur()?.tree?.flatMap(p => p.chats).find(c => c.id === st.id)?.title || 'New chat';
 const short = (p, m) => m?.home && p.startsWith(m.home) ? '~' + p.slice(m.home.length) : p;
@@ -1221,7 +1223,9 @@ function summary(g) {
   const t = out.join(', ') || 'worked', ms = g.reduce((s, e) => s + (e.ms || 0), 0);
   return t[0].toUpperCase() + t.slice(1) + (g.some(e => e.err) ? ' (with errors)' : '') + (ms ? ' · ' + dur(ms) : '');
 }
-const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+// a page, Markdown file or image named in `code` opens in the canvas when clicked, wherever it is on the chat's machine
+const CVLINK = /^(?:~?\/)?[\w.@~+-]+(?:\/[\w.@~+-]+)*\.(?:html?|svg|md|markdown|png|jpe?g|gif|webp|avif)$/i;
+const inline = s => esc(s).replace(/`([^`]+)`/g, (_, c) => CVLINK.test(c) ? `<code class="cvlink" data-act="cvopen" data-p="${c}" title="Show in the canvas">${c}</code>` : `<code>${c}</code>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 function md(src) {
   return src.split('```').map((part, i) => {
     if (i % 2) return `<pre><button type="button" class="cpy" data-act="copycode" title="Copy">Copy</button><code>${esc(part.replace(/^[\w+-]*\n/, ''))}</code></pre>`;
@@ -1684,7 +1688,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: []}, renaming: false});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: [], outs: [], outBase: {}}, renaming: false});
   Object.assign(ui, Layout.show(vw(), ui, 'chat')); layout(false);
   if (tm.key !== chatKey()) termClose();
   fx.reset();
@@ -1866,6 +1870,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'figadd') figOpen(st.cv.adding == null);
   else if (a === 'figcancel') figOpen(false);
   else if (a === 'fcard') cvShow(d.f);
+  else if (a === 'cvopen') cvOpenPath(d.p);
   else if (a === 'cvann') cvMode(!cvt.ann);
   else if (a === 'cverrs') cvErrors();
   else if (a === 'cvundo') cvUndo();
@@ -2127,10 +2132,11 @@ function cvList() {
     const seen = new Map();
     for (const e of st.items.values()) if (e.k === 'tool' && e.done && !e.err)
       for (const c of [e, ...(e.nested || [])]) if (c.tool === 'write' || c.tool === 'edit')
-        for (const p of c.paths || []) if (p.startsWith(root) && PREVIEW.test(p) && !p.includes('/.pi/')) { seen.delete(p); seen.set(p, e.id); }
-    for (const [p, ver] of [...seen].reverse()) out.push({key: 'proj:' + p.slice(root.length), label: p.slice(root.length), kind: 'proj', ver});
+        for (const p of c.paths || []) if (p.startsWith('/') && PREVIEW.test(p) && !p.includes('/.pi/')) { seen.delete(p); seen.set(p, e.id); }
+    for (const [p, ver] of [...seen].reverse()) out.push(p.startsWith(root) ? {key: 'proj:' + p.slice(root.length), label: p.slice(root.length), kind: 'proj', ver} : {key: 'out:' + p, label: p, kind: 'out', ver});
   }
   for (const rel of st.cv.extra) if (!out.some(x => x.key === 'proj:' + rel)) out.push({key: 'proj:' + rel, label: rel, kind: 'proj', ver: 0});
+  for (const p of st.cv.outs) if (!out.some(x => x.key === 'out:' + p)) out.push({key: 'out:' + p, label: p, kind: 'out', ver: 0});
   const shown = window.CanvasFiles ? CanvasFiles.shown(out, cvClosed()[chatKey()]) : out;
   return [...shown, ...figList().map(d => ({key: Figma.keyOf(d), label: Figma.label(d), kind: 'figma', ver: 0, d}))];
 }
@@ -2147,13 +2153,21 @@ function cvCloseTab(key) {
   if (i < 0) return;
   if (list[i].kind === 'figma') figSave(Figma.remove(figList(), key)); else cvSetClosed(key, list[i].ver); // a Figma design is not a file that can change: closed, it is gone until you paste its link again
   if (key.startsWith('proj:')) st.cv.extra = st.cv.extra.filter(r => 'proj:' + r !== key);
+  if (key.startsWith('out:')) st.cv.outs = st.cv.outs.filter(p => 'out:' + p !== key);
   if (st.cv.file === key) st.cv.file = (list[i + 1] || list[i - 1])?.key || null;
   st.cv.sig = null; cvCheck(true); drawTabs(); drawPanel();
 }
-// open a page in the canvas, from a File card or the Files tab, even if its tab was closed
+// a path named in the chat: in the chat's folder it is a page of the folder, anywhere else an Outside page
+function cvOpenPath(p) {
+  const root = (st.meta?.cwd || '').replace(/\/+$/, '') + '/';
+  if (!/^~?\//.test(p)) return cvShow('proj:' + p.replace(/^\.\//, ''));
+  cvShow(root !== '/' && p.startsWith(root) ? 'proj:' + p.slice(root.length) : 'out:' + p);
+}
+// open a page in the canvas, from a File card, the Files tab or a path in the chat, even if its tab was closed
 function cvShow(key) {
   cvSetClosed(key);
   if (key.startsWith('proj:') && !st.cv.extra.includes(key.slice(5))) st.cv.extra.push(key.slice(5));
+  if (key.startsWith('out:') && !st.cv.outs.includes(key.slice(4))) st.cv.outs.push(key.slice(4));
   st.cv.file = key; st.cv.sig = null; showTab('canvas'); drawPanel();
 }
 // called after every redraw: notices new or rewritten files. A new one opens in the canvas if the setting says so;
@@ -2200,6 +2214,14 @@ function figAdd(link) {
 $('#panel').addEventListener('submit', e => { if (e.target.id === 'figadd') { e.preventDefault(); figAdd($('#figurl').value); } });
 $('#panel').addEventListener('input', e => { if (e.target.id === 'figurl') st.cv.adding = e.target.value; });
 $('#panel').addEventListener('keydown', e => { if (e.target.id === 'figurl' && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); figOpen(false); } });
+// an Outside page gets its own link from the keeper when it is first shown: {base, rel}, or false when it cannot be read
+async function outBase(p) {
+  if (p in st.cv.outBase) return st.cv.outBase[p];
+  const id = st.id;
+  try { const r = await chatApi('/preview?path=' + encodeURIComponent(p)); if (id === st.id) st.cv.outBase[p] = r.rel ? r : false; } // an older keeper answers without rel
+  catch (e) { if (id === st.id) st.cv.outBase[p] = false; }
+  return st.cv.outBase[p];
+}
 const previewURL = rel => st.cv.base ? cur().base + st.cv.base + rel.split('/').map(encodeURIComponent).join('/') : null;
 const NOPREVIEW = '<div class="empty"><div>This machine runs an older keeper that cannot preview files. Update it first.</div></div>';
 function drawCanvas() {
@@ -2212,14 +2234,27 @@ function drawCanvas() {
   // a Figma design: Figma's own frame, with nothing of Figma's around the design. Not #cvframe: the canvas tools are for pages the keeper serves
   if (it.kind === 'figma') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe class="figframe" src="${esc(Figma.embedUrl(it.d, {theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}))}" title="${esc(it.label)}" allowfullscreen></iframe></div>`; return; }
   if (it.kind === 'monet') { $('#panel').innerHTML = bar + `<div class="cvwrap"><iframe id="cvframe" sandbox="allow-scripts"></iframe></div>`; st.cv.mtime = 0; pollCanvas(); return; }
-  if (/\.(md|markdown)$/i.test(rel)) {
+  if (it.kind === 'proj' && /\.(md|markdown)$/i.test(rel)) {
     $('#panel').innerHTML = bar + `<div class="cvwrap"><div class="cvmd"><div class="m say" id="cvmd"><span class="dim">Loading…</span></div></div></div>`;
     chatApi('/file?path=' + encodeURIComponent(rel)).then(r => { const el = $('#cvmd'); if (el && st.cv.file === it.key) el.innerHTML = md(r.text); }, e => { const el = $('#cvmd'); if (el) el.textContent = e.message; });
     return;
   }
-  if (st.cv.base === false) { $('#panel').innerHTML = bar + NOPREVIEW; return; }
-  if (st.cv.base == null) { $('#panel').innerHTML = bar; previewBase().then(() => st.tab === 'canvas' && drawPanel()); return; }
-  const src = previewURL(rel) + '?v=' + encodeURIComponent(it.ver);
+  let src;
+  if (it.kind === 'out') {
+    const ob = st.cv.outBase[rel];
+    if (ob === undefined) { $('#panel').innerHTML = bar; outBase(rel).then(() => st.tab === 'canvas' && drawPanel()); return; }
+    if (!ob) { $('#panel').innerHTML = bar + `<div class="empty"><div>Cannot show <span class="mono">${esc(rel)}</span>. It is not there, or this machine runs an older keeper that only shows files in the chat's folder.</div></div>`; return; }
+    src = cur().base + ob.base + encodeURIComponent(ob.rel) + '?v=' + encodeURIComponent(it.ver);
+    if (/\.(md|markdown)$/i.test(rel)) {
+      $('#panel').innerHTML = bar + `<div class="cvwrap"><div class="cvmd"><div class="m say" id="cvmd"><span class="dim">Loading…</span></div></div></div>`;
+      fetch(src).then(r => r.ok ? r.text() : Promise.reject(new Error(`Cannot read it (${r.status})`))).then(t => { const el = $('#cvmd'); if (el && st.cv.file === it.key) el.innerHTML = md(t); }, e => { const el = $('#cvmd'); if (el) el.textContent = e.message; });
+      return;
+    }
+  } else {
+    if (st.cv.base === false) { $('#panel').innerHTML = bar + NOPREVIEW; return; }
+    if (st.cv.base == null) { $('#panel').innerHTML = bar; previewBase().then(() => st.tab === 'canvas' && drawPanel()); return; }
+    src = previewURL(rel) + '?v=' + encodeURIComponent(it.ver);
+  }
   $('#panel').innerHTML = bar + `<div class="cvwrap">${/\.html?$/i.test(rel) ? `<iframe id="cvframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(src)}"></iframe>` : `<div class="cvimg"><img src="${esc(src)}" alt="${esc(rel)}"></div>`}</div>`;
 }
 
@@ -2227,7 +2262,7 @@ function drawCanvas() {
    script to every page it shows (errors, element picking); this side shows them and talks to the agent. ---------- */
 const cvt = {ann: false, errs: [], pick: null};
 const cvItem = () => st.id ? cvList().find(x => x.key === st.cv.file) : null;
-const cvIsPage = it => !!it && (it.kind === 'monet' || (it.kind === 'proj' && /\.html?$/i.test(it.label)));
+const cvIsPage = it => !!it && (it.kind === 'monet' || ((it.kind === 'proj' || it.kind === 'out') && /\.html?$/i.test(it.label)));
 const cvPath = it => it.kind === 'monet' ? `.pi/monet/${st.id}/${it.label}` : it.label;
 const cvPost = m => $('#cvframe')?.contentWindow?.postMessage(Object.assign({pd: 1}, m), '*');
 function drawCvTools() {

@@ -130,6 +130,15 @@ test('harness, files and previews of a chat', async () => {
   assert.match(page.headers.get('content-security-policy'), /^sandbox/);
   assert.match(await page.text(), /__pidrassil/);
   assert.equal((await fetch(base + pv + '../a.txt')).status, 404);
+  // an Outside page: a link for its folder is made when it is opened, and reads nothing above it
+  const out = path.join(home, 'diagrams'); fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'map.html'), '<p>map</p>'); fs.writeFileSync(path.join(out, 'map.png'), 'png');
+  const op = (await call('/api/chats/seed-1/preview?path=' + encodeURIComponent(path.join(out, 'map.html')))).body;
+  assert.equal(op.rel, 'map.html');
+  assert.match(await (await fetch(base + op.base + 'map.html')).text(), /<p>map<\/p>/);
+  assert.equal(await (await fetch(base + op.base + 'map.png')).text(), 'png');
+  assert.equal((await fetch(base + op.base + '..%2Fproj%2Fa.txt')).status, 404);
+  assert.equal((await call('/api/chats/seed-1/preview?path=diagrams/map.html')).status, 400);
 });
 
 test('a new chat runs a turn; afterwards the live items and the session file agree', async () => {

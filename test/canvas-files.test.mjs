@@ -20,8 +20,16 @@ test('a page the agent creates gets a card below its group once the run is done'
 
 test('only new pages count: not edits to files that were there, not code, not failed calls', () => {
   const items = [user('u1'), tool('t1', 'edit', '/w/proj/old.html'), tool('t2', 'write', '/w/proj/app.js'), tool('t3', 'write', '/w/proj/x.svg', {err: true}),
-    tool('t4', 'write', '/elsewhere/a.html'), tool('t5', 'write', '/w/proj/.pi/notes.html'), tool('t6', 'write', '/w/proj/b.html', {done: false})];
+    tool('t5', 'write', '/w/proj/.pi/notes.html'), tool('t6', 'write', '/w/proj/b.html', {done: false})];
   assert.deepEqual(flat(cards(items, {...at, live: false})), []);
+});
+
+test('a page created outside the Project folder gets a card too, by its whole path', () => {
+  const items = [user('u1'), tool('t1', 'write', '/home/me/.agent/diagrams/map.html'), tool('t2', 'write', '/home/me/other/.pi/monet/c9/x.html')];
+  const got = cards(items, {...at, live: false});
+  assert.deepEqual(flat(got), [['t1', ['out:/home/me/.agent/diagrams/map.html created']]]);
+  assert.deepEqual([got.get('t1')[0].kind, got.get('t1')[0].label], ['out', '/home/me/.agent/diagrams/map.html']);
+  assert.equal(keyOf('relative/a.html', at), null);
 });
 
 test('each run that changes the page shows it once, below the last group that touched it', () => {

@@ -150,8 +150,14 @@ A shell in a **Chat**'s **Project folder**, shown in the panel beside Files and 
 _Avoid_: console, pty, shell tab
 
 **Canvas**:
-The panel that shows pages and images the agent made in the **Project folder**, and the **Figma designs** you put there.
+The panel that shows pages and images the agent made in the **Project folder**, **Outside pages**, and the **Figma designs** you put there.
 _Avoid_: preview, artifact viewer
+
+**Outside page**:
+A page, Markdown file or image on the **Chat**'s machine but not in its **Project folder**, such as a diagram in
+`~/.agent/diagrams/`. The **Canvas** shows one the agent wrote, or one named in the chat that you click; the
+**Keeper** serves it, and the files beside it, only once someone with the token has opened it.
+_Avoid_: external file, artifact
 
 **Figma design**:
 A Figma file, or one frame of it, shown in the **Canvas** from a link you pasted: the design alone, without Figma's

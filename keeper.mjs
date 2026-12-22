@@ -149,19 +149,21 @@ async function newChat(cwd) {
 }
 
 // ---- canvas previews are served at /p/<key>/<path>: the key stands in for the token (pages can read their own
-// URL), and every response carries a sandbox CSP, so a page the agent wrote runs with no access to the keeper or this origin
+// URL), and every response carries a sandbox CSP, so a page the agent wrote runs with no access to the keeper or this origin.
+// A key reads the chat's folder, or the folder of an Outside page someone with the token opened (docs/adr/0009)
 const DOWNLOAD_CAP = 200e6; // a download is read whole, here or over ssh, so it has a ceiling
-const previewKeys = new Map(), previewOf = new Map(); // key -> cwd, chat id -> key
-function previewKey(chat) {
-  let k = previewOf.get(chat.id);
-  if (!k) { k = crypto.randomBytes(18).toString('base64url'); previewOf.set(chat.id, k); previewKeys.set(k, chat.cwd); }
+const previewKeys = new Map(), previewOf = new Map(); // key -> { cwd, page }, chat id + page -> key
+function previewKey(chat, page = '') {
+  const id = chat.id + '\n' + page;
+  let k = previewOf.get(id);
+  if (!k) { k = crypto.randomBytes(18).toString('base64url'); previewOf.set(id, k); previewKeys.set(k, { cwd: chat.cwd, page }); }
   return k;
 }
 async function servePreview(res, key, rel) {
-  const cwd = previewKeys.get(key);
-  if (!cwd) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('This preview link has expired. Reopen it from pidrassil.'); }
+  const g = previewKeys.get(key);
+  if (!g) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('This preview link has expired. Reopen it from pidrassil.'); }
   try {
-    const { size, data } = await (await folders.of(cwd)).read(decodeURIComponent(rel), 25e6);
+    const f = await folders.of(g.cwd), { size, data } = await (g.page ? f.around(g.page) : f).read(decodeURIComponent(rel), 25e6);
     if (size > data.length) throw bad('Too big to preview', 413);
     const type = mimeOf(rel);
     const body = type.startsWith('text/html') ? Buffer.from(withKit(data.toString('utf8'))) : data; // errors and element comments
@@ -359,7 +361,12 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'skills') return json(res, 200, { skills: await chat.skills() });
     if (m[2] === 'jobs') return json(res, 200, url.searchParams.has('card') ? await chat.jobHistory(url.searchParams.get('card')) : await chat.jobsOutput(url.searchParams.get('open') || ''));
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });
-    if (m[2] === 'preview') return json(res, 200, { base: `/p/${previewKey(chat)}/` });
+    if (m[2] === 'preview') { // ?path=/abs/page for an Outside page: a link for its folder, made when it is opened
+      const page = url.searchParams.get('path');
+      if (!page) return json(res, 200, { base: `/p/${previewKey(chat)}/` });
+      const { cwd, rel } = (await folders.of(chat.cwd)).around(page);
+      return json(res, 200, { base: `/p/${previewKey(chat, path.posix.join(cwd, rel))}/`, rel });
+    }
     if (m[2] === 'download') { // a file of the chat's folder, as an attachment, for the Files tab's Download
       const rel = relOf(url.searchParams.get('path')), { size, data } = await (await folders.of(chat.cwd)).read(rel, DOWNLOAD_CAP);
       if (size > data.length) return json(res, 413, { error: `Too big to download from here (over ${DOWNLOAD_CAP / 1e6} MB)` });

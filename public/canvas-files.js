@@ -3,7 +3,8 @@
 // test/canvas-files.test.mjs. See GLOSSARY.md and docs/adr/0004.
 //
 // A File card stands for a page the agent created in this chat (with `write`, as the first thing that touched the
-// path): an .html or .svg file in the Project folder, or a pi-monet page. A Run that wrote or edited it shows one
+// path): an .html or .svg file in the Project folder, an Outside page (one anywhere else on the chat's machine), or a
+// pi-monet page. A Run that wrote or edited it shows one
 // card, below the last tool group of that Run that touched it. The Run still under way shows none yet.
 // pi-monet pages are often written by a script or a shell command, not by `write`, so the keeper also says when each
 // was saved (pages: [{file, title, saves}], from GET /api/chats/:id/canvas). A save belongs to the last tool call pi
@@ -18,7 +19,8 @@
     // the canvas key for an absolute path, or null when the canvas cannot show it as a page
     keyOf(p, {cwd, chatId}) {
       const top = String(cwd || '').replace(/\/+$/, '') + '/';
-      if (top === '/' || !p.startsWith(top) || !WORTH.test(p)) return null;
+      if (top === '/' || !WORTH.test(p) || !p.startsWith('/')) return null;
+      if (!p.startsWith(top)) return p.includes('/.pi/') ? null : 'out:' + p;
       const rel = p.slice(top.length), monet = '.pi/monet/' + chatId + '/';
       if (chatId && rel.startsWith(monet) && !rel.slice(monet.length).includes('/')) return 'monet:' + rel.slice(monet.length);
       return rel.includes('/.pi/') || rel.startsWith('.pi/') ? null : 'proj:' + rel;
@@ -32,7 +34,7 @@
         const last = new Map(); // key -> card, in the order of their last touch
         for (const t of run) { last.delete(t.key); last.set(t.key, t); }
         for (const t of last.values()) {
-          const card = {key: t.key, path: t.path, label: t.key.slice(t.key.indexOf(':') + 1), title: made.get(t.path).title, kind: t.key.startsWith('monet:') ? 'monet' : 'proj', made: run.some(x => x.path === t.path && x.created) ? 'created' : 'edited'};
+          const card = {key: t.key, path: t.path, label: t.key.slice(t.key.indexOf(':') + 1), title: made.get(t.path).title, kind: t.key.slice(0, t.key.indexOf(':')), made: run.some(x => x.path === t.path && x.created) ? 'created' : 'edited'};
           (out.get(t.at) || out.set(t.at, []).get(t.at)).push(card);
         }
         run = [];

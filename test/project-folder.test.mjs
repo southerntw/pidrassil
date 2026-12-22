@@ -46,6 +46,30 @@ test('a remote workspace\'s folder is listed and read on its machine', async () 
   await assert.rejects(f.read('../../etc/passwd', 5), { code: 400 });
 });
 
+test('an Outside page is read with the files beside it, and nothing above them', async () => {
+  const { folders, local, home } = setup(), out = path.join(home, 'diagrams');
+  fs.mkdirSync(path.join(out, 'img'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'page.html'), '<p>hi'); fs.writeFileSync(path.join(out, 'img/a.png'), 'png');
+  const f = (await folders.of(local)).around(path.join(out, 'page.html'));
+  assert.deepEqual([f.cwd, f.rel], [out, 'page.html']);
+  assert.equal((await f.read('page.html', 100)).data.toString(), '<p>hi');
+  assert.equal((await f.read('img/a.png', 100)).data.toString(), 'png');
+  await assert.rejects(f.read('../secret.txt', 100), { code: 400 });
+});
+
+test('an Outside page right in a home folder or / gets only itself', async () => {
+  const { folders, remote, ssh } = setup(() => `3\n${Buffer.from('<p>').toString('base64')}`);
+  for (const page of ['/home/bob/page.html', '/page.html', '~/page.html']) {
+    const f = (await folders.of(remote)).around(page);
+    assert.equal((await f.read('page.html', 100)).data.toString(), '<p>');
+    const before = ssh.calls.length;
+    await assert.rejects(f.read('.ssh/id_ed25519', 100), { code: 404 });
+    assert.equal(ssh.calls.length, before); // refused before asking the machine
+  }
+  assert.ok(ssh.calls.every(c => c.t.dest === 'box')); // on the workspace's machine
+  await assert.rejects(async () => (await folders.of(remote)).around('rel/page.html'), { code: 400 });
+});
+
 test('a remote file that cannot be read is simply not there', async () => {
   const { folders, remote } = setup(() => { throw new Error('ssh exited with 4'); });
   await assert.rejects((await folders.of(remote)).read('x', 5), { code: 404 });
