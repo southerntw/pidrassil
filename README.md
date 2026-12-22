@@ -32,7 +32,9 @@ parts I liked most from each of them.
 - Chats that keep running on the machine when the browser goes away. A dropped connection replays only what
   was missed.
 - A Files tab and a Terminal tab for the chat's folder, on the remote when the chat works there.
-- A Harness panel with the system prompt, tools, skills and files each chat used, step by step.
+- A Trace panel: the system prompt, tools, skills and files each chat used, step by step; every model call with its
+  tokens, cache, time and cost; and what the next request carries.
+- A Board to draw an idea on, and send to the chat as a picture.
 - A Canvas panel for the HTML pages, images and Markdown the agent writes.
 - A command palette (Ctrl+K) and a shortcut for most things. Press `?` for the list.
 

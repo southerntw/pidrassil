@@ -130,6 +130,19 @@ An **Item** that exists only while the **Keeper** remembers it and is never in t
 What pi was given for a **Chat**: the sections of its system prompt, its tools and its skills, and when they changed.
 _Avoid_: context, config, setup
 
+**Trace**:
+The panel that says what a **Chat** did and what it took, in three views. Lanes: the **Harness** and the files pi
+touched, a dot for each use, step by step. Requests: every model call of every **Run**, with its tokens, how much of
+them came from the provider's cache, how long it took and what it cost. Context: what the next request to the model
+would carry, by kind, as an estimate, beside what the provider counted for the last one.
+_Avoid_: session info, stats, usage, telemetry, Harness panel
+
+**Board**:
+A place in the panel to draw an idea for a **Chat**: a pen, lines, arrows, boxes, text. It is yours: the **Keeper**
+keeps one per chat, outside the **Session file** and the **Project folder**, and pi sees it only when you send it,
+which attaches it to your next message as a picture.
+_Avoid_: whiteboard, blackboard, sketch, drawing, canvas (the **Canvas** shows what the agent made)
+
 **News**:
 A change in a **Chat status** worth telling you about: a chat that needs you, or a **Run** that ended by itself. The
 **Keeper** that sees the run decides it and keeps the latest, so an app that was away asks for what it missed. A
@@ -166,7 +179,7 @@ in; the **Keeper** and pi know nothing of it. Closing its tab forgets it.
 _Avoid_: Figma extension, embed, Figma tab, mockup
 
 **Layout**:
-Which of the sidebar, the **Chat transcript** and the panel (Harness, Canvas, Files, **Terminal**) are on screen, and
+Which of the sidebar, the **Chat transcript** and the panel (**Trace**, Canvas, Files, **Terminal**, **Board**) are on screen, and
 how, for the window's width: three columns on a computer, the chat with the sidebar sliding over it on a tablet, one
 at a time on a phone, where the back button goes from a chat to the chat list. On a touch screen a sideways swipe
 shows and hides the sidebar and the panel, as their buttons do.

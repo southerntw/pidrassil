@@ -24,6 +24,7 @@ import { createProjectFolders, relOf, mimeOf } from './lib/project-folder.mjs';
 import { createMachines, keeperSource } from './lib/machines.mjs';
 import { withKit, monetDir, readHist, restorePage, listPages } from './lib/canvas.mjs';
 import { createNews } from './lib/news.mjs';
+import { createBoards } from './lib/board.mjs';
 import { bad } from './lib/util.mjs';
 
 const PORT = +(process.env.PIDRASSIL_PORT || 4747);
@@ -55,7 +56,7 @@ const summaries = {
   get: id => summaryMap.get(id),
   set(id, s) { summaryMap.set(id, s); fsp.mkdir(path.dirname(SUMMARY_FILE), { recursive: true }).then(() => fsp.writeFile(SUMMARY_FILE, JSON.stringify(Object.fromEntries(summaryMap)))).catch(() => {}); return s; },
 };
-// deleted chats are moved here (session file and canvas) so they can be restored, and purged after 30 days
+// deleted chats are moved here (session file, canvas and Board) so they can be restored, and purged after 30 days
 const TRASH = path.join(DATA, 'trash');
 const TRASH_DAYS = 30;
 const BOOT = Date.now().toString(36); // part of every stream position, so clients start over after a keeper restart
@@ -78,6 +79,7 @@ const workspaces = createWorkspaces({ ssh });
 const folders = createProjectFolders({ workspaces, ssh });
 const machines = createMachines({ ssh, workspaces, file: path.join(CONFIG, 'machines.json'), source: () => keeperSource(HERE) });
 const chats = new Map();
+const boards = createBoards(path.join(DATA, 'boards'));
 // what a notification says about a chat: the machine as the page names it, the chat's title, the gist of pi's reply
 const news = createNews({ boot: BOOT, async describe(c) {
   const m = c.file ? await sessionMeta(c.file).catch(() => null) : null, host = (await workspaces.read()).owner(c.cwd)?.host;
@@ -173,7 +175,7 @@ async function servePreview(res, key, rel) {
   } catch (e) { res.writeHead(e.code === 413 ? 413 : 404, { 'content-type': 'text/plain' }); res.end(e.message); }
 }
 
-// ---- delete: stop the chat's pi, move its session file and canvas pages to the trash; restore moves them back
+// ---- delete: stop the chat's pi, move its session file, canvas pages and Board to the trash; restore moves them back
 async function movePath(from, to) {
   await fsp.mkdir(path.dirname(to), { recursive: true });
   try { await fsp.rename(from, to); }
@@ -182,13 +184,15 @@ async function movePath(from, to) {
 async function deleteChat(c) {
   await c.dispose();
   chats.delete(c.id);
-  const dir = path.join(TRASH, c.id), meta = { id: c.id, cwd: c.cwd, name: c.name || c.firstText(), deleted: Date.now(), file: null, canvas: null };
+  const dir = path.join(TRASH, c.id), meta = { id: c.id, cwd: c.cwd, name: c.name || c.firstText(), deleted: Date.now(), file: null, canvas: null, board: null };
   await fsp.rm(dir, { recursive: true, force: true });
   await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
   if (c.file && fs.existsSync(c.file)) { await movePath(c.file, path.join(dir, 'session.jsonl')); meta.file = c.file; forgetSession(c.file); }
   fileById.delete(c.id);
   const cv = monetDir(c);
   if (fs.existsSync(cv)) { await movePath(cv, path.join(dir, 'canvas')); meta.canvas = cv; }
+  const bd = boards.file(c.id);
+  if (fs.existsSync(bd)) { await movePath(bd, path.join(dir, 'board.json')); meta.board = bd; }
   await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify(meta));
   return { id: c.id };
 }
@@ -198,6 +202,7 @@ async function restoreChat(id) {
   if (!meta) throw bad('That chat is not in the trash');
   if (meta.file) { if (fs.existsSync(meta.file)) throw bad('A chat already exists where this one was'); await movePath(path.join(dir, 'session.jsonl'), meta.file); }
   if (meta.canvas && !fs.existsSync(meta.canvas)) await movePath(path.join(dir, 'canvas'), meta.canvas).catch(() => {});
+  if (meta.board && !fs.existsSync(meta.board)) await movePath(path.join(dir, 'board.json'), meta.board).catch(() => {});
   await fsp.rm(dir, { recursive: true, force: true });
   return { id: meta.id, cwd: meta.cwd };
 }
@@ -272,7 +277,7 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE,
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js',
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js', '/trace.js': 'trace.js', '/board.js': 'board.js',
   // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
   '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 
@@ -310,7 +315,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
 
-    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|skills|jobs|stopjob|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
+    const m = p.match(/^\/api\/chats\/([^/]+)\/(events|terminal|keys|prompt|bash|abort|answer|image|canvas|models|model|harness|board|skills|jobs|stopjob|files|file|download|preview|summary|name|title|delete|compact|fork|unqueue|branch)$/);
     if (!m) return json(res, 404, { error: 'not found' });
     const chat = await getChat(decodeURIComponent(m[1]));
     if (!chat) return json(res, 404, { error: 'no such chat on this machine' });
@@ -358,6 +363,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (m[2] === 'models') return json(res, 200, await chat.models());
     if (m[2] === 'harness') return json(res, 200, await chat.harness());
+    if (m[2] === 'board') return json(res, 200, req.method === 'POST' ? await boards.write(chat.id, await readBody(req)) : await boards.read(chat.id));
     if (m[2] === 'skills') return json(res, 200, { skills: await chat.skills() });
     if (m[2] === 'jobs') return json(res, 200, url.searchParams.has('card') ? await chat.jobHistory(url.searchParams.get('card')) : await chat.jobsOutput(url.searchParams.get('open') || ''));
     if (m[2] === 'files') return json(res, 200, { files: await chat.files(url.searchParams.get('fresh') === '1') });

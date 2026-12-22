@@ -104,13 +104,15 @@ export function turn(userText, blocks, { stopReason = 'stop', errorMessage } = {
     } else out.push({ type: 'message_update', assistantMessageEvent: { type: 'toolcall_start', contentIndex: i, id: b.id, toolName: b.name } },
       { type: 'message_update', assistantMessageEvent: { type: 'toolcall_end', contentIndex: i, toolCall: b } });
   });
-  const message = { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason, errorMessage, timestamp: Date.UTC(2026, 0, 1, 9, 30), usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 20, totalTokens: 15, cost: { total: 0.01 } }, content };
+  const message = { role: 'assistant', model: 'fake-1', provider: 'fake', stopReason, errorMessage, timestamp: Date.UTC(2026, 0, 1, 9, 30), durationMs: 1200, usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 20, totalTokens: 15, cost: { total: 0.01 } }, content };
   out.push({ type: 'message_end', message });
+  const results = [];
   for (const b of blocks) if (typeof b !== 'string') {
-    const res = { role: 'toolResult', toolCallId: b.id, content: [{ type: 'text', text: b.out || '' }] };
+    const res = { role: 'toolResult', toolCallId: b.id, content: [{ type: 'text', text: b.out || '' }], durationMs: 3, timestamp: Date.UTC(2026, 0, 1, 9, 31) };
+    results.push(res);
     out.push({ type: 'tool_execution_start', toolCallId: b.id, toolName: b.tool, args: b.args }, { type: 'tool_execution_end', toolCallId: b.id, result: { content: res.content }, durationMs: 3 },
       { type: 'message_start', message: res }, { type: 'message_end', message: res });
   }
   out.push({ type: 'agent_settled', aborted: stopReason === 'aborted' });
-  return { events: out, user, message, results: blocks.filter(b => typeof b !== 'string').map(b => ({ role: 'toolResult', toolCallId: b.id, content: [{ type: 'text', text: b.out || '' }] })) };
+  return { events: out, user, message, results };
 }

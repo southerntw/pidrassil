@@ -1,4 +1,4 @@
-// Layout: which of the sidebar, the chat and the panel (Harness, Canvas, Files, Terminal) are on screen, and how, for
+// Layout: which of the sidebar, the chat and the panel (Trace, Canvas, Files, Terminal, Board) are on screen, and how, for
 // the window's width. Loaded by index.html as a plain script (Layout is a global there) and imported by
 // test/layout.test.mjs. See GLOSSARY.md and docs/adr/0004.
 //

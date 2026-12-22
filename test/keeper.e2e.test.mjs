@@ -117,6 +117,8 @@ test('removing a project folder puts its chats in the trash, and undo brings the
 test('harness, files and previews of a chat', async () => {
   const h = (await call('/api/chats/seed-1/harness')).body;
   assert.deepEqual([h.tools.map(t => t.name), h.sections, h.cwd], [['bash'], [{ name: 'base', len: 11 }], proj]);
+  assert.deepEqual([h.context.sections, h.context.compacted], [[{ name: 'base', tokens: 3 }], false]); // what the next request would carry, for the Trace
+  assert.ok(h.context.tools > 0 && h.context.messages > 0);
   assert.deepEqual((await call('/api/chats/seed-1/skills')).body.skills, [{ name: 'demo', desc: 'A demo skill', dir: '/skills/demo' }]);
   assert.deepEqual((await call('/api/chats/seed-1/files')).body.files.sort(), ['a.txt', 'page.html']);
   assert.equal((await call('/api/chats/seed-1/file?path=a.txt')).body.text, 'hello file');
@@ -220,13 +222,23 @@ test('a chat\'s terminal: opened, typed in and watched over http, and it says wh
   assert.deepEqual(seen.at(-1).data, { code: 3, error: '' });
 });
 
+test('a chat\'s Board is kept by the keeper, and goes to the trash and back with the chat', async () => {
+  const stroke = { t: 'pen', c: 0, w: 0, p: [1, 2, 3, 4] };
+  assert.deepEqual((await call('/api/chats/seed-1/board')).body, { v: 1, shapes: [] });
+  assert.deepEqual((await call('/api/chats/seed-1/board', { shapes: [stroke] })).body, { shapes: 1 });
+  assert.deepEqual((await call('/api/chats/seed-1/board')).body, { v: 1, shapes: [stroke] });
+  assert.equal((await call('/api/chats/seed-1/board', { shapes: 'no' })).status, 400);
+});
+
 test('deleting a chat moves it to the trash, and it can be put back', async () => {
   const file = path.join(sessions, 'seed-1.jsonl');
   assert.deepEqual((await call('/api/chats/seed-1/delete', {})).body, { id: 'seed-1' });
   assert.equal(fs.existsSync(file), false);
   assert.equal((await call('/api/chats/seed-1/harness')).status, 404);
+  assert.equal((await call('/api/chats/seed-1/board')).status, 404);
   assert.deepEqual((await call('/api/trash/restore', { id: 'seed-1' })).body, { id: 'seed-1', cwd: proj });
   assert.equal(fs.existsSync(file), true);
+  assert.equal((await call('/api/chats/seed-1/board')).body.shapes.length, 1); // its Board came back with it
 });
 
 test('"pi there": the keeper ships itself over ssh, starts, and is reached through a tunnel', async () => {

@@ -305,6 +305,46 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .hxlive.on{background:var(--leafbg);color:var(--forest);border-color:var(--leafline)}.hxlive.on i{background:var(--leaf)}.hxlive.run i{animation:pulse 1.1s infinite}
 .hxl{cursor:pointer}.hxl:hover rect{fill:var(--hx-hover)}
 #hxlanes{touch-action:none}
+/* Trace: the bar that picks a view (lanes, requests, context), and the two views made of numbers */
+.trbar{border-bottom:1px solid var(--line);padding:8px 12px}
+.trv{flex:1;min-height:0;padding:14px 16px 24px}
+.trv h5{margin:18px 0 2px;font-size:13.5px}.trv h5:first-child{margin-top:0}
+.trv .trd{color:var(--dim);font-size:12px;margin:0 0 8px}
+.trstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.trstat{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:6px 9px;min-width:0}
+.trstat small{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--dim);white-space:nowrap}.trstat small i{width:8px;height:8px;border-radius:2px;flex:none}
+.trstat b{display:block;font:600 13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trbars{display:block;border-bottom:1px solid var(--line2)}
+.trrun{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-bottom:6px;overflow:hidden}
+.trrun>button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;text-align:left;font-size:12.5px}
+.trrun>button:hover{background:var(--hover)}
+.trrun>button b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.trrun>button span{flex:none;font:11px var(--mono);color:var(--dim)}.trrun>button .chev{width:10px;color:var(--faint)}
+.trrows{padding:2px 0 6px;border-top:1px solid var(--line)}
+.trrow{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr) 52px;gap:8px;align-items:center;padding:1px 10px;font:11.5px var(--mono);cursor:pointer}
+.trrow:hover,.trrow.sel{background:var(--hx-hover)}.trrow.sel{background:var(--hx-sel)}
+.trrow .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}.trrow .l i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.trrow.nested .l{padding-left:14px;color:var(--dim)}.trrow .l .dim{color:var(--dim)}
+.trrow .t{position:relative;height:9px}.trrow .t i{position:absolute;top:0;bottom:0;min-width:2px;border-radius:2px}
+.trrow .d{text-align:right;color:var(--dim)}.trrow.err .l{color:var(--bad)}
+.trstack{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--side);margin-bottom:8px}.trstack i{min-width:1px}
+.trkv{display:grid;grid-template-columns:auto 1fr;gap:2px 18px;font-size:12.5px;margin-top:10px}.trkv span:nth-child(odd){color:var(--dim)}
+/* Board: a place to draw an idea before it goes to the chat */
+.bdbar{display:flex;align-items:center;gap:4px;padding:8px 12px;flex:none;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.bdbar button{height:26px;min-width:26px;padding:0 6px;border-radius:7px;display:inline-grid;place-items:center;color:var(--dim);font-size:13px}
+.bdbar button:hover:not(:disabled){background:var(--hover);color:var(--ink)}.bdbar button.on{background:var(--side);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.bdbar button:disabled{opacity:.35;cursor:default}.bdbar button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bdbar .sep{width:1px;height:18px;background:var(--line2);margin:0 4px}.bdbar .sp{flex:1}
+.bdbar .sw{min-width:0;width:22px;height:22px;padding:0;border-radius:50%}.bdbar .sw i{width:14px;height:14px;border-radius:50%;display:block}
+.bdbar .sw.on{background:none;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.bdbar .wd i{display:block;width:14px;border-radius:9px;background:currentColor}
+.bdbar .bdgo{margin-left:auto;padding:0 11px;white-space:nowrap;flex:none;background:var(--forest);color:var(--onink);font-weight:500;font-size:12.5px}.bdbar .bdgo:hover:not(:disabled){background:var(--forest2);color:var(--onink)}
+.bdwrap{flex:1;min-height:0;position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:18px 18px}
+.bdwrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.bdwrap canvas.hand{cursor:grab}.bdwrap canvas.text{cursor:text}.bdwrap canvas.eraser{cursor:cell}
+.bdwrap textarea{position:absolute;z-index:2;min-width:120px;padding:0 2px;margin:0;border:1px dashed var(--line2);border-radius:3px;background:var(--surface);outline:0;resize:none;line-height:1.3;font-family:var(--sans);overflow:hidden;white-space:pre}
+.bdhint{position:absolute;left:0;right:0;top:38%;text-align:center;color:var(--dim);font-size:13px;pointer-events:none;padding:0 24px}
+.bdnote{position:absolute;left:12px;bottom:10px;font-size:11.5px;color:var(--dim);pointer-events:none}
 .insp{border-top:1px solid var(--line);padding:14px 16px;flex:none;min-height:64px;max-height:48%}
 .insp h4{margin:0 0 2px;font-size:13px;display:flex;gap:8px;align-items:center;min-width:0}
 .insp h4 .nd{width:20px;height:20px;border-radius:6px;font-size:10px}
@@ -660,6 +700,8 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="reply-details.js"></script>
 <script src="plan.js"></script>
 <script src="jobs.js"></script>
+<script src="trace.js"></script>
+<script src="board.js"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -926,12 +968,12 @@ function signOut() {
 
 /* ---------- state ---------- */
 const pend = {}; // pending messages (public/pending.js) per chat key
-const st = {m: null, id: null, items: new Map(), meta: null, conn: 'idle', lastId: '', gen: 0, es: null, sel: null, tab: 'harness', col: {}, more: {}, open: {}, q: '', cv: {files: [], file: null, mtime: 0, extra: [], outs: [], outBase: {}}};
+const st = {m: null, id: null, items: new Map(), meta: null, conn: 'idle', lastId: '', gen: 0, es: null, sel: null, tab: 'trace', col: {}, more: {}, open: {}, q: '', cv: {files: [], file: null, mtime: 0, extra: [], outs: [], outBase: {}}};
 const cur = () => machines.find(m => m.key === st.m);
 const titleOf = () => st.meta?.name || cur()?.tree?.flatMap(p => p.chats).find(c => c.id === st.id)?.title || 'New chat';
 const short = (p, m) => m?.home && p.startsWith(m.home) ? '~' + p.slice(m.home.length) : p;
 
-/* ---------- layout: which panes are on screen (public/layout.js). On a computer the sidebar and the Harness/Canvas
+/* ---------- layout: which panes are on screen (public/layout.js). On a computer the sidebar and the Trace/Canvas
    panel can be hidden and resized, and the panel can fill the window; a smaller screen brings one up over the chat ---------- */
 // the Panel setting is read here, before prefs is set up further down (its default is 'last')
 const ui = Layout.opening({lw: null, rw: null, ...JSON.parse(localStorage.getItem('pidrassil.ui') || '{}')}, (() => { try { return JSON.parse(localStorage.getItem('pidrassil.prefs')).panel; } catch {} })());
@@ -966,7 +1008,8 @@ window.pidrassilBack = () => {
    going out follows the finger; let go, it goes the rest of the way or springs back ---------- */
 const sw = {on: false};
 function scrollsSideways(el, x) {
-  // the Harness lanes are dragged across to look back; their labels, left of the lanes, are not
+  // the Trace lanes are dragged across to look back; their labels, left of the lanes, are not. The Board is drawn on
+  if (el.closest?.('#bdc')) return true;
   const lanes = el.closest?.('#hxlanes');
   if (lanes && hx.geom && (x - lanes.getBoundingClientRect().left) / ZF() >= hx.geom.x0) return true;
   for (; el && el !== document.body; el = el.parentElement) {
@@ -1330,7 +1373,7 @@ function loadHarness(now) { // the system prompt only lives in the session file,
   clearTimeout(hxT);
   hxT = setTimeout(async () => {
     const key = chatKey(); if (!st.id || locked) return;
-    try { const d = await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/harness`); if (key === chatKey()) { hx.data = d; drawHarness(); if (cpop.open && cpop.mode === 'slash') updateCpop(); } } catch {}
+    try { const d = await api(cur(), `/api/chats/${encodeURIComponent(st.id)}/harness`); if (key === chatKey()) { hx.data = d; drawHarness(); drawTrace(); if (cpop.open && cpop.mode === 'slash') updateCpop(); } } catch {}
   }, now ? 0 : 1500);
 }
 function hxGraph() {
@@ -1461,7 +1504,7 @@ function drawHarness() {
   $('#insp').innerHTML = hxInspHTML(G, c);
   $('#hxtl').innerHTML = `<span class="now">${n ? `<b>${c + 1}</b>/${n} ${esc(hxStepLabel(G.steps[c]))}` : 'No steps yet'}</span>`
     + `<button class="hxlive${hx.cur == null ? ' on' : ''}${run && hx.cur == null ? ' run' : ''}" data-act="hxlive" title="${hx.cur == null ? 'Following the agent as it works' : 'Jump back to now and follow the agent'}"><i></i>${hx.cur == null ? 'live' : 'back to live'}</button>`;
-  const sc = $('#stepcount'); if (sc) sc.textContent = `${n} step${n === 1 ? '' : 's'}`; else if (n) drawTabs();
+  const sc = $('#stepcount'); if (sc) sc.textContent = `${n} step${n === 1 ? '' : 's'}`; else if (n && st.tab === 'trace') drawTabs();
 }
 // click or drag across the lanes to look at an earlier step
 function hxScrub(ev) {
@@ -1475,6 +1518,67 @@ document.addEventListener('pointerdown', ev => {
   const mv = e => hxScrub(e), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
+/* ---------- Trace, the views made of numbers (public/trace.js): Requests is what the chat's Runs asked of the model
+   and what that cost; Context is what the next request would carry, as the keeper estimates it with the Harness ---------- */
+const TR_VIEWS = [['lanes', 'Lanes', 'What pi had and touched, step by step'], ['requests', 'Requests', 'Every model call: tokens, cache, time and cost'], ['context', 'Context', 'What the next request to the model carries']];
+const TR_COL = {system: 'var(--hx-look)', tools: 'var(--hx-edit)', summary: 'var(--hx-cmd)', user: 'var(--hx-mcp)', assistant: 'var(--hx-tool)', results: 'var(--hx-skill)'};
+const tr = {open: {}};
+const trView = () => { const v = LS.get('traceView', 'lanes'); return window.Trace && TR_VIEWS.some(x => x[0] === v) ? v : 'lanes'; };
+const trTok = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n));
+const trMoney = c => !c ? '$0' : c < .01 ? '<$0.01' : c >= 100 ? '$' + Math.round(c) : '$' + c.toFixed(2);
+const trStat = (label, value, o = {}) => `<div class="trstat"${o.tip ? ` title="${esc(o.tip)}"` : ''}><small>${o.col ? `<i style="background:${o.col}"></i>` : ''}${esc(label)}</small><b>${esc(value)}</b></div>`;
+function trRequestsHTML(W) {
+  const runs = Trace.runs([...st.items.values()]), t = Trace.totals(runs), calls = Trace.calls(runs);
+  if (!runs.length) return `<div class="empty"><div>No model calls yet.<br><span class="dim" style="font-size:13px">Each request to the model shows up here with its tokens, time and cost.</span></div></div>`;
+  let h = `<div class="trstats">${[['Runs', t.runs], ['Model calls', t.calls], ['Tool calls', t.tools], ['Errors', t.errors], ['Input', trTok(t.in), 'Everything sent to the model, each request counted whole'], ['Output', trTok(t.out)],
+    ['Cache hit', Math.round(t.hit * 100) + '%', `${trTok(t.cache)} of the input was read from the provider's cache`], ['Cost', trMoney(t.cost)]].map(([l, v, tip]) => trStat(l, String(v), {tip})).join('')}</div>`;
+  // one bar per model call, as tall as what it sent; the darker part came from the cache
+  const H = 64, top = Math.max(1, ...calls.map(c => c.in)), bw = Math.max(1, Math.min(26, W / Math.max(calls.length, 1))), gap = bw > 4 ? 1.5 : 0;
+  h += `<h5>Context per request</h5><p class="trd">Input tokens of each model call; the darker part was read from the provider's cache.${st.meta?.ctxw ? ` The model's window is ${trTok(st.meta.ctxw)}.` : ''}</p>`
+    + `<svg class="trbars" width="${W}" height="${H + 2}">${calls.map((c, i) => {
+      const x = (i * bw).toFixed(1), full = H * c.in / top, hit = H * c.cache / top, w = Math.max(.6, bw - gap).toFixed(1);
+      return `<g data-act="trsel" data-id="${esc(c.id)}" style="cursor:pointer"><title>${esc(`#${i + 1} ${c.model} · ${trTok(c.in)} in, ${c.in ? Math.round(c.cache / c.in * 100) : 0}% from the cache → ${trTok(c.out)} out`)}</title>`
+        + `<rect x="${x}" y="${(H - full).toFixed(1)}" width="${w}" height="${(full - hit).toFixed(1)}" fill="var(--hx-look)" opacity=".5"/><rect x="${x}" y="${(H - hit).toFixed(1)}" width="${w}" height="${hit.toFixed(1)}" fill="var(--hx-look)"/></g>`;
+    }).join('')}</svg>`;
+  h += `<h5>Runs</h5><p class="trd">What pi did for each message of yours, newest first. A click on a line shows what it was.</p>`;
+  const lastId = runs[runs.length - 1].id;
+  for (const r of [...runs].reverse()) {
+    const open = tr.open[r.id] ?? r.id === lastId;
+    h += `<div class="trrun"><button data-act="trrun" data-id="${esc(r.id)}"><span class="chev">${open ? '▾' : '▸'}</span><b>${esc((r.txt || 'pi, by itself').split('\n')[0].slice(0, 200))}</b>`
+      + `<span title="${r.at ? esc(new Date(r.at).toLocaleString()) : ''}">${[hhmm(r.at), r.ms ? dur(r.ms) : '', `${r.calls.length}/${r.tools}`, trMoney(r.cost)].filter(Boolean).join(' · ')}</span></button>`;
+    if (open) h += `<div class="trrows">${Trace.rows(r).map(x => {
+      const col = x.kind === 'call' ? 'var(--hx-look)' : hxCol(x.label), bar = x.to > x.from || x.ms ? `<i style="left:${(x.from * 100).toFixed(2)}%;width:${((x.to - x.from) * 100).toFixed(2)}%;background:${col}"></i>` : '';
+      const label = x.kind === 'call' ? `${esc(x.label.replace(/^claude-/, ''))} <span class="dim">· ${x.pending ? 'working…' : `${trTok(x.in)} → ${trTok(x.out)}`}</span>` : `${esc(x.label)} <span class="dim">${esc(x.arg || '')}</span>`;
+      return `<div class="trrow ${x.kind}${x.err ? ' err' : ''}${st.sel === x.id ? ' sel' : ''}" data-act="trsel" data-id="${esc(x.id)}"><span class="l"><i style="background:${x.err ? 'var(--bad)' : col}"></i>${label}</span><span class="t">${bar}</span><span class="d">${x.run ? '…' : dur(x.ms ?? undefined)}</span></div>`;
+    }).join('')}</div>`;
+    h += '</div>';
+  }
+  return h;
+}
+function trContextHTML() {
+  const ctx = hx.data?.context, m = st.meta;
+  if (!hx.data) return `<div class="empty"><div class="dim">Reading the chat…</div></div>`;
+  if (!ctx) return `<div class="empty"><div>The keeper on ${esc(cur().name)} is an older one and does not estimate this.<br><span class="dim" style="font-size:13px">Restart it to see what a request carries.</span></div></div>`;
+  const c = Trace.context(ctx, m?.ctxw), last = Trace.calls(Trace.runs([...st.items.values()])).pop(), sent = last ? last.in + last.out : 0;
+  let h = `<h5>Context of the next request</h5><p class="trd">Sizes estimated from characters (about 4 a token), so they show what takes the room, not the exact count: code, images and thinking weigh more than this. The last request's tokens are the provider's.</p>`
+    + `<div class="trstack">${c.parts.map(p => `<i style="flex:${p.tokens} 0 0;background:${TR_COL[p.key]}" title="${esc(p.label)} · ~${trTok(p.tokens)} tokens · ${Math.round(p.share * 100)}%"></i>`).join('')}</div>`
+    + `<div class="trstats">${c.parts.map(p => trStat(p.label, `~${trTok(p.tokens)}`, {col: TR_COL[p.key], tip: `About ${p.tokens.toLocaleString()} tokens, ${Math.round(p.share * 100)}% of the request`})).join('')}</div>`
+    + `<div class="trkv"><span>In all</span><span>~${trTok(c.total)} tokens by this estimate${sent ? ` · ${trTok(sent)} by the provider's count after the last request${m?.ctxw ? `, ${Math.round(Math.min(1, sent / m.ctxw) * 100)}% of the model's ${trTok(m.ctxw)} window` : ''}` : ''}</span>`
+    + `<span>Starts at</span><span>${ctx.compacted ? 'The summary of the last compaction' : "The conversation's start"}</span><span>Entries</span><span>${ctx.entries}</span><span>Messages</span><span>${ctx.messages}</span></div>`;
+  if (ctx.sections?.length) h += `<h5>System prompt</h5><p class="trd">Its sections, as pi wrote them for this chat.</p><div class="trstats">${[...ctx.sections].sort((a, b) => b.tokens - a.tokens).map(x => trStat(x.name, `~${trTok(x.tokens)}`)).join('')}</div>`;
+  if (last) h += `<h5>Last request</h5><p class="trd">What the provider counted.</p><div class="trstats">${[['Started', last.at ? new Date(last.at).toLocaleTimeString() : '–', last.at ? new Date(last.at).toLocaleString() : ''], ['Model', last.model.replace(/^claude-/, '') || '–', last.model], ['Input', trTok(last.in - last.cache - last.cw), 'New tokens: neither read from the cache nor written to it'],
+    ['Cache read', trTok(last.cache)], ['Cache write', trTok(last.cw)], ['Output', trTok(last.out)], ['Took', last.ms != null ? dur(last.ms) : '–'], ['Cost', trMoney(last.cost)]].map(([l, v, tip]) => trStat(l, v, {tip})).join('')}</div>`;
+  return h;
+}
+function drawTrace() {
+  const el = $('#trv'); if (!el) return;
+  if (!st.id) { el.innerHTML = `<div class="empty"><div>${markImg()}The open chat's trace shows up here:<br><span class="dim" style="font-size:13px">what each request to the model carried, how long it took and what it cost.</span></div></div>`; $('#insp').hidden = true; return; }
+  if (hx.of !== chatKey()) { hx.of = chatKey(); hx.data = null; loadHarness(true); }
+  el.innerHTML = trView() === 'context' ? trContextHTML() : trRequestsHTML(Math.max(120, el.clientWidth - 32));
+  const insp = $('#insp'), sel = st.sel && st.items.get(st.sel);
+  insp.hidden = !sel; insp.innerHTML = sel ? `<button class="hxback" data-act="hxback">× close</button>` + inspHTML() : '';
+}
+
 function inspHTML() {
   const e = st.items.get(st.sel);
   if (!e) return `<span class="dim" style="font-size:13px">Click a step, or a tool line in the chat, to see what it did. ${st.items.size} steps so far.</span>`;
@@ -1490,7 +1594,7 @@ function drawHead() {
   const m = cur(), s = st.meta, running = s?.status === 'running';
   const dot = st.conn === 'online' ? (s?.status === 'idle' || !s?.status ? 'online' : s.status) : st.conn;
   const lbtn = lay.side === 'col' ? '' : `<button class="icon-btn" data-act="left" title="${lay.form === 'wide' ? 'Show sidebar (Ctrl+B)' : 'Chats'}">${ICO.sideL}</button>`;
-  const ron = lay.panel !== 'off', rbtn = `<button class="icon-btn${ron ? ' on' : ''}" data-act="right" title="${ron ? 'Hide' : 'Show'} the Harness and Canvas panel (Ctrl+Alt+B)">${ICO.sideR}</button>`;
+  const ron = lay.panel !== 'off', rbtn = `<button class="icon-btn${ron ? ' on' : ''}" data-act="right" title="${ron ? 'Hide' : 'Show'} the Trace and Canvas panel (Ctrl+Alt+B)">${ICO.sideR}</button>`;
   const rnOpen = st.renaming && document.activeElement?.id === 'rn';
   if (!rnOpen) $('#head').innerHTML = lbtn + (!st.id ? `<h2>pidrassil</h2><span class="sp"></span>`
     : (st.renaming ? `<input id="rn" class="rn" value="${esc(titleOf())}" spellcheck="false" aria-label="Chat name">` : `<h2 class="rnable" data-act="rename" title="${esc(titleOf())} · click or F2 to rename">${esc(titleOf())}</h2>`)
@@ -1572,18 +1676,21 @@ const pendingHTML = p => `<div class="uwrap pending">${p.text ? `<div class="m u
   + `<div class="pendl"><i class="spin"></i>${esc(Pending.label(p, st.meta?.live))}</div></div>`;
 function drawTabs() {
   const n = [...st.items.values()].filter(e => e.k !== 'note').length;
-  $('#tabs').innerHTML = ['harness', 'canvas', 'files', 'terminal'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
-    + `<span class="sp"></span>${st.id && n ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
+  $('#tabs').innerHTML = ['trace', 'canvas', 'files', 'terminal', 'board'].map((t, i) => `<button class="${st.tab === t ? 'on' : ''}" data-act="tab" data-t="${t}" title="${KEYS('Mod+' + (i + 1))}">${t[0].toUpperCase() + t.slice(1)}${t === 'canvas' && st.id && cvList().length ? '<i class="bul"></i>' : ''}</button>`).join('')
+    + `<span class="sp"></span>${st.id && n && st.tab === 'trace' ? `<span class="chip mono" id="stepcount">${n} step${n === 1 ? '' : 's'}</span>` : ''}`
     + (lay.form === 'narrow' || lay.panel === 'over' ? `<button class="icon-btn" data-act="right" title="Close">${ICO.x}</button>`
       : ui.full ? `<button class="icon-btn" data-act="full" title="Close full view (Esc)">${ICO.x}</button>`
       : `<button class="icon-btn" data-act="full" title="Fill the window">${ICO.expand}</button>` + (lay.form === 'wide' ? `<button class="icon-btn" data-act="right" title="Hide panel (Ctrl+Alt+B)">${ICO.sideR}</button>` : '')); // a tablet hides it from the head
 }
 function drawPanel() {
   drawTabs();
-  if (st.tab === 'harness') {
-    $('#panel').innerHTML = `<div id="hxmap" class="hxmap scroll"></div><div id="hxtl" class="hxtl"></div><div id="insp" class="insp scroll"></div>`;
-    drawHarness();
-  } else if (st.tab === 'files') drawFiles();
+  if (st.tab === 'trace') {
+    const v = trView(), bar = `<div class="cvbar trbar">${TR_VIEWS.map(([k, t, tip]) => `<button class="${v === k ? 'on' : ''}" data-act="trview" data-v="${k}" title="${tip}">${t}</button>`).join('')}</div>`;
+    $('#panel').innerHTML = bar + (v === 'lanes' ? `<div id="hxmap" class="hxmap scroll"></div><div id="hxtl" class="hxtl"></div><div id="insp" class="insp scroll"></div>`
+      : `<div id="trv" class="trv scroll"></div><div id="insp" class="insp scroll" hidden></div>`);
+    drawHarness(); drawTrace();
+  } else if (st.tab === 'board') drawBoard();
+  else if (st.tab === 'files') drawFiles();
   else if (st.tab === 'terminal') drawTerminal();
   else { cvt.errs = []; cvt.pick = null; drawCanvas(); drawCvTools(); }
 }
@@ -1664,7 +1771,7 @@ function drawChat() {
 }
 const drawAll = () => { drawSide(); drawHead(); drawPanel(); drawChat(); };
 let queued = false;
-const draw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawChat(); drawHarness(); cvCheck(); }); };
+const draw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawChat(); drawHarness(); drawTrace(); cvCheck(); }); };
 // The chime (public/chime.js) when the open chat finishes. Browsers keep audio locked until the first click or key
 // press, so the context is resumed then; after that it plays in background tabs too.
 let audio;
@@ -1849,12 +1956,22 @@ document.addEventListener('click', async ev => {
   else if (a === 'dlgclose') $('#dlg').style.display = 'none';
   else if (a === 'rm') { ev.stopPropagation(); if (confirm(d.m.startsWith('ws:') ? `Remove ${d.m.slice(3)} from the sidebar? Its folders and chats are kept.` : `Remove ${d.m}? Its keeper and chats stay on that machine.`)) { if (st.m === d.m) { st.es?.close(); st.m = st.id = null; drawHead(); drawChat(); drawPanel(); } hub('/api/machines', {remove: d.m}).then(pollAll, e => toast(e.message, true)); } }
   else if (a === 'grp') { if (!d.k) return; st.open[d.k] = !t.parentElement.classList.contains('open'); st.sel = null; draw(); }
-  else if (a === 'node') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; showPane('panel', {auto: true}); if (st.tab !== 'harness') { st.tab = 'harness'; drawPanel(); } draw(); }
+  else if (a === 'node') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; showPane('panel', {auto: true}); if (st.tab !== 'trace') { st.tab = 'trace'; drawPanel(); } draw(); }
   else if (a === 'hxn') { hx.sel = hx.lane || hx.sel !== d.id ? d.id : null; hx.lane = false; st.sel = null; draw(); } // a click on the dots selects; on the name it toggles
   else if (a === 'hxstep') { st.sel = d.id; const i = [...st.items.values()].filter(e => e.k !== 'note').findIndex(e => e.id === d.id); hx.cur = i < 0 ? null : i; draw(); }
   else if (a === 'hxback') { st.sel = null; draw(); }
   else if (a === 'hxmore') { hx.open[d.id] = !hx.open[d.id]; drawHarness(); }
   else if (a === 'hxlive') { hx.cur = null; drawHarness(); }
+  else if (a === 'trview') { LS.set('traceView', d.v); st.sel = null; if (d.v === 'context') loadHarness(true); drawPanel(); }
+  else if (a === 'trrun') { tr.open[d.id] = !t.closest('.trrun').querySelector('.trrows'); drawTrace(); }
+  else if (a === 'trsel') { st.sel = st.sel === d.id ? null : d.id; hx.sel = null; draw(); }
+  else if (a === 'bdtool') { bdCommitText(); bd.tool = d.t; drawBoardBar(); }
+  else if (a === 'bdcolor') { bd.color = +d.c; drawBoardBar(); $('#bdtext')?.focus(); }
+  else if (a === 'bdwidth') { bd.width = +d.w; drawBoardBar(); }
+  else if (a === 'bdundo') bdChange(Board.undo(bd.b));
+  else if (a === 'bdredo') bdChange(Board.redo(bd.b));
+  else if (a === 'bdclear') bdChange(Board.clear(bd.b));
+  else if (a === 'bdsend') bdSend();
   else if (a === 'left' || a === 'right' || a === 'full') toggle(a);
   else if (a === 'scrim') relayout(Layout.back(vw(), ui, !!st.id));
   else if (a === 'pal') openPal('cmd');
@@ -1934,7 +2051,7 @@ $('#q').addEventListener('input', e => { st.q = e.target.value.trim(); drawSide(
 window.addEventListener('resize', draw);
 // the lanes are drawn at the panel's width: redraw when it is shown (it is 0 wide while hidden) or dragged wider
 let panelW = 0;
-new ResizeObserver(() => { const w = $('#panel').clientWidth; if (w && w !== panelW && st.tab === 'harness') drawHarness(); panelW = w; if (st.tab === 'terminal') termFit(); }).observe($('#panel'));
+new ResizeObserver(() => { const w = $('#panel').clientWidth; if (w && w !== panelW && st.tab === 'trace') { drawHarness(); drawTrace(); } panelW = w; if (st.tab === 'terminal') termFit(); if (st.tab === 'board') bdPaint(); }).observe($('#panel'));
 
 // model picker search: type to filter, arrows to move, Enter to pick
 $('#mpop').addEventListener('input', e => { if (e.target.id === 'mq') { mp.q = e.target.value; mp.kb = 0; drawModels(); } });
@@ -2055,7 +2172,7 @@ function drawPrefs(keep) {
     + grp('Appearance', [
       `<div class="pset"><span>Theme<small>Match system follows your OS and changes with it.</small></span><div class="seg" role="radiogroup" aria-label="Theme">${[['light', '☀ Light'], ['dark', '☾ Dark'], ['system', '◐ Match system']].map(([v, t]) => `<label><input type="radio" name="theme" data-pref="theme" value="${v}"${prefs.theme === v ? ' checked' : ''}>${t}</label>`).join('')}</div></div>`,
       row('Interface size', 'Everything, including the sidebar and panels.', sel('zoom', [80, 90, 100, 110, 120, 135, 150].map(z => [z, z + '%']))),
-      row('Harness panel when pidrassil opens', 'On a computer or a wide tablet. The panel button shows and hides it any time.', sel('panel', [['last', 'As you left it'], ['shown', 'Shown'], ['hidden', 'Hidden']])),
+      row('Side panel when pidrassil opens', 'On a computer or a wide tablet. The panel button shows and hides it any time.', sel('panel', [['last', 'As you left it'], ['shown', 'Shown'], ['hidden', 'Hidden']])),
       row('Chat text size', 'The messages in the chat.', sel('chatSize', [13, 14, 15, 16, 17, 18, 20].map(s => [s, s + ' px' + (s === 15 ? ' (default)' : '')]))),
     ])
     + grp('Message box', [
@@ -2659,6 +2776,151 @@ function showTab(t) {
   (t === 'files' && ($('#fxview') || $('#fxlist .fxrow') || $('#fxq')) || $('#panel')).focus();
 }
 
+/* ---------- Board: a place to draw an idea, then send it to the chat as a picture (public/board.js). One per chat,
+   kept by the chat's keeper (lib/board.mjs) a moment after each change. pi sees it only when you send it ---------- */
+const bd = {key: '', b: null, tool: 'pen', color: 0, width: 0, ox: 0, oy: 0, cur: null, rub: null, text: null, saveT: 0, state: ''}; // state: '' | 'loading' | 'old' (a keeper from before Boards)
+const BD_ICO = {pen: '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M11 5h8v8"/>', box: '<rect x="4.5" y="6" width="15" height="12" rx="1"/>', text: '<path d="M6 6h12M12 6v13"/>',
+  eraser: '<path d="M8 19l-4-4L14 5l6 6-8 8H8zM10 9l6 6"/>', hand: '<path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
+  undo: '<path d="M8 7L4 11l4 4M4 11h10a5 5 0 010 10h-3"/>', redo: '<path d="M16 7l4 4-4 4M20 11H10a5 5 0 000 10h3"/>', clear: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>'};
+const BD_TIP = {pen: 'Pen (P)', line: 'Line (L)', arrow: 'Arrow (A)', box: 'Box (B)', text: 'Text (T)', eraser: 'Eraser (E)', hand: 'Move the board (H), or scroll'};
+const bdIco = k => `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`;
+const bdInk = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#222';
+const bdColor = (c, ink = bdInk()) => Board.COLORS[c] === 'ink' ? ink : Board.COLORS[c];
+function drawBoardBar() {
+  const el = $('#bdbar'); if (!el) return;
+  const b = bd.b, has = !!b?.shapes.length;
+  el.innerHTML = Board.TOOLS.map(t => `<button class="${bd.tool === t ? 'on' : ''}" data-act="bdtool" data-t="${t}" title="${BD_TIP[t]}">${bdIco(t)}</button>`).join('') + '<span class="sep"></span>'
+    + Board.COLORS.map((c, i) => `<button class="sw${bd.color === i ? ' on' : ''}" data-act="bdcolor" data-c="${i}" title="Colour"><i style="background:${bdColor(i)}"></i></button>`).join('') + '<span class="sep"></span>'
+    + Board.WIDTHS.map((w, i) => `<button class="wd${bd.width === i ? ' on' : ''}" data-act="bdwidth" data-w="${i}" title="Line width"><i style="height:${Math.max(1.5, w * .8)}px"></i></button>`).join('') + '<span class="sep"></span>'
+    + `<button data-act="bdundo" title="Undo (${KEYS('Mod+Z')})"${b?.past.length ? '' : ' disabled'}>${bdIco('undo')}</button><button data-act="bdredo" title="Redo (${KEYS('Mod+Shift+Z')})"${b?.future.length ? '' : ' disabled'}>${bdIco('redo')}</button>`
+    + `<button data-act="bdclear" title="Clear the board (undo brings it back)"${has ? '' : ' disabled'}>${bdIco('clear')}</button>`
+    + `<button class="bdgo" data-act="bdsend" title="Attach the board to your next message as a picture"${has ? '' : ' disabled'}>Send to chat</button>`;
+  const c = $('#bdc'); if (c) c.className = bd.tool;
+  const hint = $('#bdhint'); if (hint) hint.hidden = has || !!bd.cur || !!bd.text || bd.state === 'loading';
+  const note = $('#bdnote'); if (note) note.textContent = bd.state === 'old' ? `Not saved: the keeper on ${cur().name} is from before Boards. Restart it to keep what you draw.` : '';
+}
+function drawBoard() {
+  if (!window.Board) { $('#panel').innerHTML = `<div class="empty"><div class="dim">The Board needs a newer page. Reload.</div></div>`; return; }
+  if (!st.id) { $('#panel').innerHTML = `<div class="empty"><div>${markImg()}A chat's board shows up here:<br><span class="dim" style="font-size:13px">draw what you mean, then send it to pi with your message.</span></div></div>`; return; }
+  $('#panel').innerHTML = `<div id="bdbar" class="bdbar"></div><div class="bdwrap"><canvas id="bdc"></canvas><div id="bdhint" class="bdhint">Draw what you mean: a layout, a flow, an arrow at the thing.<br>Send to chat attaches it to your next message.</div><div id="bdnote" class="bdnote"></div></div>`;
+  if (bd.key !== chatKey()) bdLoad();
+  drawBoardBar(); bdPaint();
+}
+async function bdLoad() {
+  const key = bd.key = chatKey(), m = cur(), id = st.id;
+  Object.assign(bd, {b: Board.open(), ox: 0, oy: 0, cur: null, rub: null, text: null, state: 'loading'});
+  let doc = null, state = '';
+  try { doc = await api(m, `/api/chats/${encodeURIComponent(id)}/board`); } catch { state = 'old'; }
+  if (bd.key !== key) return;
+  if (!bd.b.shapes.length && !bd.b.past.length) bd.b = Board.open(doc); // you may have drawn while it loaded: that wins
+  bd.state = state; drawBoardBar(); bdPaint();
+}
+// a change to the board: show it, and save it a moment later, to the chat it was made in
+function bdChange(b) {
+  if (!b || b === bd.b) return;
+  bd.b = b; drawBoardBar(); bdPaint();
+  if (bd.state === 'old') return;
+  const m = cur(), id = st.id, doc = Board.doc(b);
+  clearTimeout(bd.saveT);
+  bd.saveT = setTimeout(() => api(m, `/api/chats/${encodeURIComponent(id)}/board`, doc).catch(e => toast(`The board was not saved: ${e.message}`, true)), 500);
+}
+function bdDraw(x, shapes, ink) {
+  x.lineCap = x.lineJoin = 'round';
+  for (const s of shapes) {
+    const col = bdColor(s.c, ink);
+    if (s.t === 'text') { x.fillStyle = col; x.font = `${s.s}px Inter, system-ui, sans-serif`; x.textBaseline = 'top'; s.txt.split('\n').forEach((l, i) => x.fillText(l, s.x, s.y + i * s.s * 1.3 + s.s * .15)); continue; }
+    x.strokeStyle = x.fillStyle = col; x.lineWidth = Board.WIDTHS[s.w]; x.beginPath();
+    if (s.t === 'box') x.rect(Math.min(s.p[0], s.p[2]), Math.min(s.p[1], s.p[3]), Math.abs(s.p[2] - s.p[0]), Math.abs(s.p[3] - s.p[1]));
+    else if (s.p.length === 2) { x.arc(s.p[0], s.p[1], Board.WIDTHS[s.w] / 2, 0, 7); x.fill(); continue; }
+    else { x.moveTo(s.p[0], s.p[1]); for (let i = 2; i < s.p.length; i += 2) x.lineTo(s.p[i], s.p[i + 1]); }
+    if (s.t === 'arrow') for (const h of Board.head(s)) { x.moveTo(h[0], h[1]); x.lineTo(h[2], h[3]); }
+    x.stroke();
+  }
+}
+function bdPaint() {
+  const c = $('#bdc'); if (!c || !bd.b) return;
+  const k = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  const x = c.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  x.setTransform(k, 0, 0, k, bd.ox * k, bd.oy * k);
+  bdDraw(x, bd.rub || (bd.cur ? [...bd.b.shapes, bd.cur] : bd.b.shapes), bdInk());
+}
+// where on the board a pointer is
+const bdAt = ev => { const r = $('#bdc').getBoundingClientRect(); return [(ev.clientX - r.left) / ZF() - bd.ox, (ev.clientY - r.top) / ZF() - bd.oy]; };
+function bdCommitText() {
+  const t = bd.text; if (!t) return;
+  bd.text = null; const txt = t.el.value; t.el.remove();
+  bdChange(Board.add(bd.b, Board.text(t.c, t.x, t.y, txt)));
+  drawBoardBar();
+}
+function bdAskText(x, y) {
+  const el = document.createElement('textarea'); el.id = 'bdtext'; el.rows = 1; el.spellcheck = false;
+  Object.assign(el.style, {left: x + bd.ox - 3 + 'px', top: y + bd.oy - 1 + 'px', fontSize: Board.TEXT + 'px', color: bdColor(bd.color), height: Board.TEXT * 1.3 + 2 + 'px'});
+  const fit = () => { el.style.height = el.value.split('\n').length * Board.TEXT * 1.3 + 2 + 'px'; el.style.width = Math.max(120, Math.max(...el.value.split('\n').map(l => l.length)) * Board.TEXT * .62 + 16) + 'px'; };
+  el.addEventListener('input', fit);
+  el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { el.value = ''; bdCommitText(); } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); bdCommitText(); } });
+  el.addEventListener('blur', () => setTimeout(() => { if (bd.text?.el === el && document.activeElement !== el) bdCommitText(); }, 150)); // a click on a colour gives the focus back
+  $('.bdwrap').append(el); bd.text = {el, x, y, get c() { return bd.color; }};
+  drawBoardBar(); setTimeout(() => el.focus(), 0);
+}
+document.addEventListener('pointerdown', ev => {
+  const c = ev.target.closest('#bdc'); if (!c || !bd.b || (ev.button && ev.button !== 1)) return;
+  ev.preventDefault();
+  if (bd.text) { bdCommitText(); return; }
+  const [x, y] = bdAt(ev), tool = ev.button === 1 ? 'hand' : bd.tool, r = 8;
+  if (tool === 'text') return bdAskText(x, y);
+  const from = {x: ev.clientX, y: ev.clientY, ox: bd.ox, oy: bd.oy};
+  if (tool === 'eraser') bd.rub = Board.rub(bd.b.shapes, x, y, r); // what is left so far: the board changes once, when the eraser lifts
+  else if (tool !== 'hand') bd.cur = Board.start(tool, bd.color, bd.width, x, y);
+  else c.style.cursor = 'grabbing';
+  c.setPointerCapture?.(ev.pointerId); drawBoardBar(); bdPaint();
+  const mv = e => {
+    const [px, py] = bdAt(e);
+    if (tool === 'hand') { bd.ox = from.ox + (e.clientX - from.x) / ZF(); bd.oy = from.oy + (e.clientY - from.y) / ZF(); }
+    else if (tool === 'eraser') bd.rub = Board.rub(bd.rub, px, py, r);
+    else if (bd.cur) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) bd.cur = Board.extend(bd.cur, ...bdAt(q));
+    bdPaint();
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); c.style.cursor = '';
+    if (tool === 'eraser') { const left = bd.rub; bd.rub = null; bdChange(Board.put(bd.b, left)); }
+    else if (bd.cur) { const s = bd.cur; bd.cur = null; bdChange(Board.add(bd.b, s)); }
+    drawBoardBar(); bdPaint();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+document.addEventListener('wheel', ev => { // scrolling moves the board
+  if (!ev.target.closest?.('#bdc') || ev.ctrlKey || bd.text) return;
+  bd.ox -= ev.deltaX / ZF(); bd.oy -= ev.deltaY / ZF(); bdPaint();
+}, {passive: true});
+function bdKey(e) {
+  if (typing() || !bd.b) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.stopPropagation(); return bdChange(e.shiftKey ? Board.redo(bd.b) : Board.undo(bd.b)); }
+  if (mod && k === 'y') { e.preventDefault(); return bdChange(Board.redo(bd.b)); }
+  const tool = !mod && !e.altKey && {p: 'pen', l: 'line', a: 'arrow', b: 'box', t: 'text', e: 'eraser', h: 'hand'}[k];
+  if (tool) { e.preventDefault(); bd.tool = tool; drawBoardBar(); }
+}
+// the board as a picture on the message you are writing: everything drawn, on the page's background
+async function bdSend() {
+  bdCommitText();
+  const f = bd.b && Board.frame(bd.b.shapes);
+  if (!f) return toast('Nothing on the board yet.', true);
+  if (st.meta?.vision === false) return toast(`${st.meta.model} cannot read images. Pick another model first.`, true);
+  const c = document.createElement('canvas'), x = c.getContext('2d'), css = getComputedStyle(document.documentElement);
+  c.width = f.width; c.height = f.height;
+  x.fillStyle = css.getPropertyValue('--bg').trim() || '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.setTransform(f.scale, 0, 0, f.scale, f.ox * f.scale, f.oy * f.scale);
+  bdDraw(x, bd.b.shapes, bdInk());
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  if (!blob) return toast('This browser could not make a picture of the board.', true);
+  const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+  att.push({name: 'board.png', mimeType: 'image/png', data, url: URL.createObjectURL(blob)});
+  drawAtts(); showPane('chat'); $('#msg').focus();
+  toast('The board is attached to your message. Say what you want done with it.');
+}
+
 /* ---------- terminal: a shell in the chat's folder, kept by the keeper (lib/terminal.mjs), shown with xterm.js ---------- */
 const tm = {key: null, m: null, id: null, xt: null, fit: null, el: null, es: null, q: '', sending: false, exited: false, size: '', lib: null};
 const loadXterm = () => tm.lib ||= new Promise((res, rej) => {
@@ -2862,7 +3124,8 @@ function showHelp() {
     'In the chat': [['Answer a question', '1–9 Y N'], ['Scroll', 'PgUp PgDn'], ['Undo a delete', 'Mod+Z']],
     'Files panel': [['Move', '↑ ↓'], ['Open · fold', 'Enter ← →'], ['Filter', '/'], ['Mention in the message', '@'], ['Back to the list', 'Esc Backspace']],
     'Canvas': [['Comment on an element', 'A'], ['Comment, any time', 'Alt+click'], ['Bigger or smaller element', 'Alt+↑ Alt+↓'], ['Send the comment', 'Enter'], ['Stop commenting', 'Esc']],
-    'Harness panel': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
+    'Trace lanes': [['Step back · forward', '← →'], ['Ten steps', 'Shift+← Shift+→'], ['First step · live', 'Home End']],
+    'Board': [['Pen · line · arrow · box · text', 'P L A B T'], ['Eraser · move the board', 'E H'], ['Undo · redo', 'Mod+Z Mod+Shift+Z'], ['Finish text', 'Mod+Enter']],
   };
   for (const [g, rows] of Object.entries(extra)) (groups[g] ||= []).push(...rows);
   $('#help').hidden = false;
@@ -2932,8 +3195,8 @@ const CMDS = [
   {g: 'Layout', t: 'Toggle the sidebar', k: 'Mod+B', run: () => toggle('left')},
   {g: 'Layout', t: 'Switch to the dark theme', when: () => Theme.current === 'light', run: () => setPref('theme', 'dark')},
   {g: 'Layout', t: 'Switch to the light theme', when: () => Theme.current === 'dark', run: () => setPref('theme', 'light')},
-  {g: 'Layout', t: 'Toggle the Harness/Canvas panel', k: 'Mod+Alt+B', run: () => toggle('right')},
-  {g: 'Layout', t: 'Show Harness', k: 'Mod+1', run: () => showTab('harness')},
+  {g: 'Layout', t: 'Toggle the Trace/Canvas panel', k: 'Mod+Alt+B', run: () => toggle('right')},
+  {g: 'Layout', t: 'Show Trace', k: 'Mod+1', run: () => showTab('trace')},
   {g: 'Layout', t: 'Show Canvas', k: 'Mod+2', run: () => showTab('canvas')},
   {g: 'Layout', t: 'Comment on the canvas page', when: () => cvIsPage(cvItem()), run: () => { showTab('canvas'); cvMode(true); }},
   {g: 'Layout', t: 'Canvas: undo the last change to this page', when: () => cvItem()?.kind === 'monet', run: cvUndo},
@@ -2942,6 +3205,8 @@ const CMDS = [
   {g: 'Layout', t: 'Canvas: show a Figma design…', when: () => !!window.Figma && has(), run: () => figOpen(true)},
   {g: 'Layout', t: 'Show Files', k: 'Mod+3', run: () => showTab('files')},
   {g: 'Layout', t: 'Show Terminal', k: 'Mod+4', run: () => showTab('terminal')},
+  {g: 'Layout', t: 'Show Board', k: 'Mod+5', run: () => showTab('board')},
+  {g: 'This chat', t: 'Send the Board to the chat', when: () => has() && bd.b?.shapes.length > 0, run: () => bdSend()},
   {g: 'This chat', t: 'Find a file…', k: 'Mod+O', when: has, run: () => { showTab('files'); fx.view = null; drawPanel(); $('#fxq')?.focus(); }},
   {g: 'This chat', t: 'Summarize this chat', when: has, run: () => summarize(true)},
   {g: 'Layout', t: 'Panel fills the window', k: 'Mod+Shift+F', run: () => toggle('full')},
@@ -3009,9 +3274,10 @@ function answerKey(e) {
 }
 $('#chat').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ask input')) { e.preventDefault(); e.target.closest('.ask').querySelector('.btn.go')?.click(); } });
 $('#chat').addEventListener('scroll', () => { const c = $('#chat'); if (c.scrollHeight - c.scrollTop - c.clientHeight < 60) $('#newpill').hidden = true; }, {passive: true});
-// the harness timeline, while the panel has the keyboard
+// the Trace lanes' timeline, or the Board's keys, while the panel has the keyboard
 $('#panel').addEventListener('keydown', e => {
-  if (typing() || e.ctrlKey || e.metaKey || e.altKey || st.tab !== 'harness') return;
+  if (st.tab === 'board') return bdKey(e);
+  if (typing() || e.ctrlKey || e.metaKey || e.altKey || st.tab !== 'trace' || trView() !== 'lanes') return;
   const n = [...st.items.values()].filter(x => x.k !== 'note').length; if (!n) return;
   const c = hx.cur ?? n - 1, step = e.shiftKey ? 10 : 1;
   const to = e.key === 'ArrowLeft' ? c - step : e.key === 'ArrowRight' ? c + step : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;

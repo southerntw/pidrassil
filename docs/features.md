@@ -13,10 +13,17 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
   so a dropped link replays only what was missed.
 - Tool calls collapse into one summary line per stretch of work; a whimsical status shows while the agent works.
 - Images the agent reads show up inline.
-- Harness panel, per chat: the system prompt sections, tools (built-in, extension, MCP) and skills the agent was given,
+- Trace panel, per chat, in three views. Lanes: the system prompt sections, tools (built-in, extension, MCP) and skills the agent was given,
   and the files it touched, with lines from each tool to the folders it used. Recent use glows and fades over the next
   steps; a timeline replays the chat. Click a node for every use, or a tool line in the chat for its arguments and
   output. The keeper reads the harness from the session file (`/api/chats/<id>/harness`); paths come with each step.
+  Requests: runs, model calls, tool calls, errors, tokens in and out, cache hit and cost for the chat; a bar per model
+  call for what it sent (the darker part came from the provider's cache); and each run as a waterfall of its model
+  calls and tool calls. Context: an estimate of what the next request carries (system prompt, tools, your messages,
+  pi's, tool results), from characters at about 4 a token, beside the provider's own count for the last request.
+- Board panel, per chat: a pen, lines, arrows, boxes, text, an eraser, eight colours, undo. The keeper keeps it
+  (`/api/chats/<id>/board`), so it is there after a reload and on your phone, and it goes to the trash with the chat.
+  "Send to chat" attaches it to your next message as a picture; pi does not see it otherwise.
 - A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page), but not
   when the run was stopped or its pi exited; the same goes for the "Chat finished" notification.
 - Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`. pi-monet's own viewer only runs on the
@@ -28,7 +35,7 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
     on every save while the chat is open (pi-monet's daemon does it too, when it runs), and pages reload at once.
   The keeper adds a small script to each page it shows for this; pages stay sandboxed and talk to pidrassil only
   through postMessage.
-- The sidebar and the Harness/Canvas panel can be hidden (Ctrl+B, Ctrl+Alt+B) and resized by dragging their edge
+- The sidebar and the Trace/Canvas panel can be hidden (Ctrl+B, Ctrl+Alt+B) and resized by dragging their edge
   (double-click the edge to reset, drag it nearly shut to hide). The panel can also fill the window (Esc closes).
 - Model picker under the message box: every model pi has credentials for on that machine, plus the thinking
   level. Starts the chat's pi process if it is not running. The choice is saved in the session, like `/model` in pi.

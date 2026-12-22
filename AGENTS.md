@@ -35,6 +35,11 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
 - Which links are Figma designs, what the canvas calls them, and the address that shows one: `public/figma.js`.
 - Which Cat a chat gets, what it does, and the line beside it: `public/cats.js`.
 - Where the Reply details of a Run go and what they add up: `public/reply-details.js`.
+- What a Run's model calls and tool calls are, how long each took and what the Trace adds up: `public/trace.js`. What
+  each item knows of its model call (tokens, time, model) and the estimate of the next request's context (`contextOf`)
+  come from `lib/transcript.mjs`.
+- What is on a Board and what each drawing tool does to it: `public/board.js`. Where the keeper keeps a chat's Board:
+  `lib/board.mjs`.
 - Which Plan is on screen: `public/plan.js`. The `plan` tool pi calls to make one: `pi-extensions/plan.mjs`, which the
   keeper gives the pi it starts (`-e`) while its Plan setting is on. Change the tool's arguments and `Plan.read` together.
 - Which Background jobs the strip on the composer lists, and what a Job card says: `public/jobs.js`. When a job starts

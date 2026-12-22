@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Transcript, harnessOf } from '../lib/transcript.mjs';
+import { Transcript, harnessOf, contextOf } from '../lib/transcript.mjs';
 import { sessionBuilder, turn } from './helpers.mjs';
 
 const fresh = () => new Transcript({ cwd: '/work', exists: () => true });
@@ -45,9 +45,13 @@ test('a live run and the session file it leaves behind give the same items with 
   // and each learns the same from its reply: when pi wrote it, and on the reply's first item only, what it used
   const learnt = it => ({ id: it.id, tok: it.tok, at: it.at, use: it.use });
   assert.deepEqual([...live.values()].map(learnt), [...saved.values()].map(learnt));
-  const use = { in: 130, out: 5, cache: 100, cost: 0.01 }, at = Date.UTC(2026, 0, 1, 9, 30);
+  const use = { in: 130, out: 5, cache: 100, cw: 20, cost: 0.01, ms: 1200, model: 'fake-1' }, at = Date.UTC(2026, 0, 1, 9, 30);
   assert.deepEqual(['a2:0', 'call-1', 'a2:2', 'a4:0'].map(id => learnt(live.get(id))),
     [{ id: 'a2:0', tok: 15, at, use }, { id: 'call-1', tok: 15, at, use: undefined }, { id: 'a2:2', tok: 15, at, use: undefined }, { id: 'a4:0', tok: 15, at, use }]);
+  // and a tool call learns from its result how long it ran and when it ended, for the Trace
+  const ran = it => ({ ms: it.ms, end: it.end });
+  assert.deepEqual(ran(live.get('call-1')), ran(saved.get('call-1')));
+  assert.deepEqual(ran(saved.get('call-1')), { ms: 3, end: Date.UTC(2026, 0, 1, 9, 31) });
 });
 
 test('live continues the numbering of the history it was loaded from', () => {
@@ -100,7 +104,7 @@ test('a reply stopped before it said anything still counts: its error note carri
   const b = sessionBuilder(); b.e('message', { message: x.user }); b.e('message', { message: x.message });
   const { items } = fresh().replay(b.entries());
   assert.deepEqual(live.get('a2:x'), items.get('a2:x'));
-  assert.deepEqual(items.get('a2:x').use, { in: 130, out: 5, cache: 100, cost: 0.01 });
+  assert.deepEqual(items.get('a2:x').use, { in: 130, out: 5, cache: 100, cw: 20, cost: 0.01, ms: 1200, model: 'fake-1' });
 });
 
 test('notes and questions are live-only; everything from the file is durable', () => {
@@ -133,6 +137,32 @@ test('harness: changes point at item ids the transcript gives', () => {
   assert.deepEqual(h.changes, [{ after: 'a2:0', added: ['canvas'], removed: ['mcp__x'] }]);
   assert.equal(h.sections.find(s => s.name === 'base').changedAfter, 'a2:0');
   assert.ok(items.has(h.changes[0].after));
+});
+
+test('context: what the next request would carry, by kind, in estimated tokens', () => {
+  const b = sessionBuilder(), x = n => 'x'.repeat(n);
+  const sys = (sections, toolsAdded = [], toolsRemoved = []) => b.e('message', { message: { role: 'system', sections, toolsAdded, toolsRemoved } });
+  sys({ base: x(400), rules: x(40) }, [{ name: 'bash', description: x(100) }, { name: 'gone', description: x(4000) }]);
+  b.user(x(80));
+  b.say([{ type: 'thinking', thinking: x(40) }, { type: 'text', text: x(120) }, { type: 'toolCall', id: 'call-1', name: 'bash', arguments: { command: x(20) } }]);
+  b.result('call-1', x(2000));
+  sys({ base: x(800) }, [], [{ name: 'gone' }]); // the latest of each section and the tools still there count
+  const c = contextOf(b.entries());
+  assert.deepEqual([c.system, c.user, c.results, c.summary, c.compacted], [210, 20, 500, 0, false]);
+  assert.deepEqual(c.sections, [{ name: 'base', tokens: 200 }, { name: 'rules', tokens: 10 }]);
+  assert.ok(c.tools > 25 && c.tools < 60, 'only bash is left');
+  assert.ok(c.assistant >= 45 && c.assistant < 60, 'thinking, text and the call');
+  assert.deepEqual([c.messages, c.entries], [3, 3]);
+});
+
+test('context: after a compaction it is the summary and what was kept', () => {
+  const b = sessionBuilder(), x = n => 'x'.repeat(n);
+  b.user(x(4000)); b.say(x(4000));
+  const kept = b.user(x(400)); b.say(x(40));
+  b.e('compaction', { summary: x(200), firstKeptEntryId: kept });
+  b.user(x(40));
+  const c = contextOf(b.entries());
+  assert.deepEqual([c.summary, c.user, c.assistant, c.messages, c.compacted], [50, 110, 10, 3, true]);
 });
 
 test('a `!` command: the same item live and saved, numbered among the others', () => {
