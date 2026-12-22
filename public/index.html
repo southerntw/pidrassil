@@ -2144,14 +2144,24 @@ function setPref(k, v) {
   if (k === 'notify' && v) askNotify();
   if (k === 'panel' && v !== 'last') relayout(Layout.opening(ui, v)); // and now, not only next time
 }
-const kset = {m: null, data: null, err: ''};
+const kset = {m: null, data: null, err: '', restart: false};
 async function loadKset() {
-  const m = cur() || machines.find(x => !x.key); Object.assign(kset, {m, data: null, err: ''});
+  const m = cur() || machines.find(x => !x.key); Object.assign(kset, {m, data: null, err: '', restart: false});
   try { kset.data = await api(m, '/api/settings'); } catch (e) { kset.err = e.message; }
+  // only a keeper that something starts again offers it; an older one has no such route
+  try { kset.restart = (await api(m, '/api/restart')).can; } catch {}
   if (!$('#prefs').hidden) drawPrefs(true);
 }
 async function saveKset(k, v) {
   try { kset.data = await api(kset.m, '/api/settings', {[k]: v}); toast(`Saved on ${kset.m.name}.`); } catch (e) { toast(e.message, true); }
+}
+async function restartKeeper() {
+  const m = kset.m;
+  try {
+    if (!confirm((await api(m, '/api/restart')).warning)) return;
+    await api(m, '/api/restart', {});
+    closePrefs(); toast(`Restarting the keeper on ${m.name}…`);
+  } catch (e) { toast(e.message, true); }
 }
 function openPrefs() {
   closePal(true); closeHelp();
@@ -2199,6 +2209,7 @@ function drawPrefs(keep) {
       row('Name new chats after their first reply', '', chk('autoTitle', kd.autoTitle, 'kset')),
       row('Give pi the Plan tool', 'So the agent can show its plan for work with several steps. A few hundred tokens of prompt per chat; changes chats whose pi starts after this.', chk('plan', kd.plan !== false, 'kset')),
       row('Model for titles and summaries', 'provider/model, such as anthropic/claude-haiku-4-5. Empty: the chat\'s own model.', `<input type="text" data-kset="titleModel" value="${esc(kd.titleModel)}" placeholder="the chat's model" spellcheck="false">`),
+      ...(kset.restart ? [`<div class="pset"><span>Restart the keeper<small>To run new keeper code. Asks first, and says what would end.</small></span><button class="btn" data-act="restart">Restart</button></div>`] : []),
     ])
     + `<p class="pnote">Saved in this browser, except the keeper's. <button class="btn" data-act="prefsreset" style="margin-left:6px;padding:2px 9px;font-size:12px">Reset to defaults</button> · <kbd>Esc</kbd> closes</p></div>`;
   if (foc) $(`#prefs [data-pref="${foc}"]:is(:checked, :not([type=radio])), #prefs [data-kset="${foc}"]`)?.focus();
@@ -2212,6 +2223,7 @@ $('#prefs').addEventListener('change', e => {
 $('#prefs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.kset === 'titleModel') { e.preventDefault(); e.target.blur(); } });
 $('#prefs').addEventListener('click', e => {
   if (e.target.id === 'prefs') closePrefs();
+  else if (e.target.closest('[data-act=restart]')) restartKeeper();
   else if (e.target.closest('[data-act=prefsreset]')) { Object.assign(prefs, PREFS0); LS.set('prefs', prefs); applyPrefs(); drawAll(); drawPrefs(); }
 });
 

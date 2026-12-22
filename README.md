@@ -87,6 +87,7 @@ The keeper remembers added machines in `~/.config/pidrassil/machines.json`.
 |---|---|---|
 | `PIDRASSIL_PORT` | `4747` | |
 | `PIDRASSIL_HOST` | `127.0.0.1` | bind address |
+| `PIDRASSIL_RESTART` | unset | `1` when something starts the keeper again after it exits |
 | `PIDRASSIL_TOKEN` | generated, stored in `~/.config/pidrassil/token` | required for everything under `/api` |
 | `PI_BIN` | `pi` | |
 | `PIDRASSIL_SSH` | `ssh` | ssh binary used to reach other machines |
@@ -117,6 +118,9 @@ PIDRASSIL_PORT=4848 node keeper.mjs   # a second keeper to try changes on
 ```
 
 Restarting a keeper ends the chats it is running, so try changes on a second one.
+
+To restart from the page (Settings → Restart the keeper), run the keeper under something that starts it again
+and set `PIDRASSIL_RESTART=1` there, such as a systemd user service with `Restart=always`.
 
 | | |
 |---|---|

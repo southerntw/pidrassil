@@ -72,6 +72,11 @@ test('the page and its scripts load without a token; the API does not', async ()
   assert.equal((await fetch(base + '/keeper.mjs')).status, 404);
 });
 
+test('a keeper that nothing would start again says so and refuses to restart', async () => {
+  assert.equal((await call('/api/restart')).body.can, false);
+  assert.equal((await call('/api/restart', {})).status, 409);
+});
+
 test('the keeper tells the page its version, from package.json', async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.deepEqual((await call('/api/version')).body, { version: pkg.version });

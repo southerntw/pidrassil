@@ -25,12 +25,17 @@ import { createMachines, keeperSource } from './lib/machines.mjs';
 import { withKit, monetDir, readHist, restorePage, listPages } from './lib/canvas.mjs';
 import { createNews } from './lib/news.mjs';
 import { createBoards } from './lib/board.mjs';
+import { createRestart } from './lib/restart.mjs';
 import { bad } from './lib/util.mjs';
 
 const PORT = +(process.env.PIDRASSIL_PORT || 4747);
 const HOST = process.env.PIDRASSIL_HOST || '127.0.0.1';
 const PI = process.env.PI_BIN || 'pi';
 const SOCK = process.env.PIDRASSIL_SOCK; // set when this keeper was started on a remote machine by another keeper
+const CHECK = process.env.PIDRASSIL_CHECK; // only see whether this code starts, then exit (lib/restart.mjs)
+// something starts this keeper again when it exits; not true of anything this one starts, so it is not passed on
+const SUPERVISED = process.env.PIDRASSIL_RESTART === '1';
+delete process.env.PIDRASSIL_RESTART;
 const SESS_DIR = process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir(), '.pi/agent/sessions');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = path.join(os.homedir(), '.config/pidrassil');
@@ -311,6 +316,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
+    if (p === '/api/restart') return json(res, 200, req.method === 'POST' ? await restart.restart() : restart.info());
     if (p === '/api/projects/remove' && req.method === 'POST') return json(res, 200, await removeProject(String((await readBody(req)).cwd || '')));
     if (p === '/api/projects/restore' && req.method === 'POST') return json(res, 200, await restoreProject(await readBody(req)));
     if (p === '/api/trash/restore' && req.method === 'POST') return json(res, 200, await restoreChat((await readBody(req)).id || ''));
@@ -413,7 +419,9 @@ const server = http.createServer(async (req, res) => {
     json(res, [400, 404, 409, 413].includes(e.code) ? e.code : 500, { error: e.message });
   }
 });
-if (SOCK) {
+if (CHECK) {
+  server.listen(0, '127.0.0.1', () => process.exit(0));
+} else if (SOCK) {
   // started over ssh by another keeper: one instance per machine, reachable only through its socket
   const alive = await new Promise(r => { const q = http.get({ socketPath: SOCK, path: '/api/ping', timeout: 1500 }, x => { x.resume(); r(true); }); q.on('error', () => r(false)); q.on('timeout', () => { q.destroy(); r(false); }); });
   if (alive) process.exit(0);
@@ -425,3 +433,4 @@ if (SOCK) {
 }
 const bye = () => { machines.close(); for (const c of chats.values()) { c.stopPi(); c.closeTerminal(); } setTimeout(() => process.exit(0), 1500).unref(); server.close(); };
 process.on('SIGINT', bye); process.on('SIGTERM', bye);
+const restart = createRestart({ entry: fileURLToPath(import.meta.url), supervised: SUPERVISED, chats: () => chats.values(), exit: bye });
