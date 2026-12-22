@@ -377,3 +377,18 @@ test('a chat\'s terminal: started in its folder when first opened, resized after
   await gone;
   assert.equal(term.alive, false);
 });
+
+test('a new chat left empty is abandoned once no one has had it open for a while; one with a message is not', async () => {
+  const chat = await Chat.create('/work', chatDeps()), res = { write() {}, end() {} };
+  chat.join(res);
+  assert.equal(chat.abandoned(0), false); // open
+  chat.leave(res);
+  assert.equal(chat.abandoned(60000), false); // just left: a reload may still come back for it
+  chat.seen = chat.active = Date.now() - 61000;
+  assert.equal(chat.abandoned(60000), true);
+  await chat.prompt('hello'); chat.pi.emit({ type: 'agent_start' });
+  chat.seen = chat.active = Date.now() - 61000;
+  assert.equal(chat.abandoned(60000), false);
+  const { chat: old } = saved(); old.seen = old.active = 0;
+  assert.equal(old.abandoned(60000), false); // saved on disk
+});

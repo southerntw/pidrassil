@@ -43,6 +43,8 @@ const CONFIG = path.join(os.homedir(), '.config/pidrassil');
 const DATA = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'pidrassil');
 const IDLE_KILL_MS = 10 * 60 * 1000;
 // a chat without a name gets one generated after its first reply, with the chat's own model
+// a new chat left empty leaves the sidebar at once, and the keeper after a while: long enough for a reload to find it
+const ABANDONED_HIDE_MS = 3000, ABANDONED_DROP_MS = 60 * 1000;
 // the env vars are the defaults; the settings page writes ~/.config/pidrassil/settings.json, which wins
 const SETTINGS_FILE = path.join(CONFIG, 'settings.json');
 const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '', plan: process.env.PIDRASSIL_PLAN !== '0' };
@@ -124,7 +126,7 @@ async function allChats() {
     const guessed = !live?.live, status = !guessed ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
     out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, ended: live?.ended || undefined, guessed: guessed || undefined, gist: m.gist || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
   }
-  for (const c of chats.values()) if (!fileById.has(c.id)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
+  for (const c of chats.values()) if (!fileById.has(c.id) && !c.abandoned(ABANDONED_HIDE_MS)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
   return out;
 }
 const byRecent = list => list.sort((a, b) => b.mtime - a.mtime);
@@ -240,7 +242,12 @@ purgeTrash(); setInterval(purgeTrash, 6 * 3600 * 1000).unref();
 
 // tail session files that some other pi (a terminal) is writing, and retire idle processes
 setInterval(() => { for (const c of chats.values()) if (c.subs.size) { c.watchCanvas(); if (!c.live) c.ensureLoaded().catch(() => {}); } }, 1500);
-setInterval(() => { for (const c of chats.values()) if (c.retirable(IDLE_KILL_MS)) c.stopPi(); }, 60000);
+setInterval(() => {
+  for (const c of chats.values()) {
+    if (c.abandoned(ABANDONED_DROP_MS)) { chats.delete(c.id); c.dispose(); } // nothing to keep, so no trash
+    else if (c.retirable(IDLE_KILL_MS)) c.stopPi();
+  }
+}, 15000);
 
 // ---- other machines
 async function tailnetPeers() {
@@ -345,9 +352,9 @@ const server = http.createServer(async (req, res) => {
       ev('meta', chat.meta());
       for (const it of chat.items.values()) if (it.seq > from) { ev('item', it); sent++; }
       ev('synced', { replayed: sent, resumed: from > 0 }, `${chat.epoch}.${chat.seq}`); // the id only moves once the whole replay is out
-      chat.subs.add(res); chat.watchCanvas();
+      chat.join(res);
       const beat = setInterval(() => res.write(': beat\n\n'), 20000);
-      req.on('close', () => { clearInterval(beat); chat.subs.delete(res); chat.unwatchCanvas(); });
+      req.on('close', () => { clearInterval(beat); chat.leave(res); });
       return;
     }
     if (m[2] === 'terminal' && req.method === 'GET') { // the terminal's screen: what it printed so far, then as it prints
