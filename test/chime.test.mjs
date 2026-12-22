@@ -51,3 +51,17 @@ test('an unknown chime, as from a newer or older page, is none', () => {
   assert.equal(Chime.resolve(undefined), '');
   for (const [id] of Chime.CHOICES) assert.equal(Chime.resolve(id), id);
 });
+
+test('a Dictation\'s cues: up when it starts listening, down when it stops, short and heard', () => {
+  const notes = name => {
+    const ac = fakeAudio(), freqs = [], make = ac.createOscillator;
+    ac.createOscillator = () => { const o = make(); o.frequency.setValueAtTime = f => freqs.push(f); return o; };
+    Chime.cue(ac, name);
+    assert.ok(ac.started.length && ac.started.every(s => s.heard && s.t >= ac.currentTime && s.t < ac.currentTime + .3), name);
+    return freqs;
+  };
+  assert.deepEqual(Chime.CUES, ['listen', 'stop']);
+  const up = notes('listen'), down = notes('stop');
+  assert.ok(up[0] < up.at(-1), 'listen rises');
+  assert.ok(down[0] > down.at(-1), 'stop falls');
+});

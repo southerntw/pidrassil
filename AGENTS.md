@@ -52,6 +52,8 @@ Each kind of knowledge has one home. Put new behaviour in its home and keep it o
   and ends, and the Job card item, are read from what the pi-background extension says, in `lib/transcript.mjs` (ADR 0008).
 - Which panes are on screen for the window's width, and what back does: `public/layout.js`; what a swipe does with
   them: `public/swipe.js`.
+- Dictation: where a Phrase ends and the sound it is sent as, `public/dictation.js`; passing it to the Speech service,
+  `lib/voice.mjs`; the Speech service itself (its own npm package, never copied to other machines), `voice/` (ADR 0011).
 - The Android app (the WebView, the Watcher, notifications): `android/`, built with `android/build-android.sh`, which
   runs its own tests in Docker. It shows the keeper's page, so most phone work is a page change, not an app change.
 - `keeper.mjs` is wiring: configuration, the chat list, the trash, and http routes that each call one method.

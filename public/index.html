@@ -55,6 +55,20 @@ b,h1,h2,h3,h4,h5,h6,th{font-weight:600}
 .dot.needs-you{background:var(--bad);box-shadow:0 0 0 3px var(--badbg)}
 .dot.connecting,.dot.reconnecting{background:var(--gold);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.35}}
+/* Dictation: listening, hearing you, and a Phrase being read (public/dictation.js) */
+.icon-btn.mic.rec{color:var(--bad);background:var(--badbg)}
+.icon-btn.mic.rec svg{animation:pulse 1.6s ease-in-out infinite}
+.icon-btn.mic.rec.hear svg{animation:none}
+.icon-btn.mic.rec.hear{box-shadow:0 0 0 2px var(--badline)}
+.dictbar{display:flex;align-items:center;gap:10px;padding:10px 16px 0;font-size:12px;color:var(--dim)}
+.dictbar .wave{display:flex;align-items:center;gap:2px;height:24px}
+.dictbar .wave i{width:3px;border-radius:2px;background:var(--dim);opacity:.45;height:calc(3px + var(--h,0) * 21px);transition:height .07s linear,background .2s,opacity .2s}
+.dictbar.hear .wave i{background:var(--bad);opacity:1}
+.dictbar.hear .dl{color:var(--ink)}
+.dictbar.wait .dl::after{content:'';display:inline-block;width:6px;height:6px;margin-left:7px;border-radius:50%;background:var(--gold);vertical-align:1px;animation:pulse 1s infinite}
+.dictbar .dk{margin-left:auto;font-size:11px;opacity:.8}
+.icon-btn.mic.wait{position:relative}
+.icon-btn.mic.wait::after{content:'';position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 1s infinite}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--side);border:1px solid var(--line);font-size:12px;color:var(--dim);white-space:nowrap}
 .chip.mono{font-size:11.5px}
 .tag{font:500 10.5px var(--sans);color:var(--dim);background:var(--surface);border:1px solid var(--line2);border-radius:999px;padding:0 6px;text-transform:none;letter-spacing:0}
@@ -69,20 +83,6 @@ b,h1,h2,h3,h4,h5,h6,th{font-weight:600}
 .brand b{font:600 17px var(--serif);letter-spacing:-.01em}
 .empty{display:grid;place-items:center;height:100%;color:var(--dim);text-align:center;padding:30px}
 .empty .mark{width:44px;height:44px;border-radius:12px;margin:0 auto 14px}
-
-/* layout (public/layout.js sets data-form, data-side and data-panel): on a computer both side panels can be hidden and
-   resized and the right one can fill the window; on a tablet the sidebar slides over the chat; on a phone one pane at a time */
-#app{--lw:272px;--rw:max(320px,34vw);height:100%;display:grid;grid-template-columns:var(--lw) minmax(0,1fr) min(var(--rw),max(280px,calc(100vw - var(--lw) - 360px)))}
-#app>*{min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
-#app>.side{grid-column:1}#app>main{grid-column:2}#app>.rp{grid-column:3}
-#app[data-side=off]>.side,#app[data-panel=off]>.rp{display:none}
-#app[data-panel=full]>.rp{position:fixed;inset:0;z-index:60;border-left:0}
-#app[data-side=over]>.side{position:fixed;left:0;top:0;bottom:0;width:min(320px,86vw);z-index:70;box-shadow:var(--sh2)}
-#app[data-side=full]>.side{position:fixed;inset:0;z-index:70;border-right:0;box-shadow:var(--sh2)}
-#app[data-panel=over]>.rp{position:fixed;right:0;top:0;bottom:0;width:min(560px,92vw);z-index:65;box-shadow:var(--sh2)}
-#app:not([data-form=wide]) .rz{display:none}
-#scrim{display:none;position:fixed;inset:0;z-index:64;background:var(--scrim)}
-#app[data-side=over] #scrim,#app[data-panel=over] #scrim{display:block}
 /* Start (public/start.js): no chat open, so the box sits in the middle under a question and starts one in the folder picked */
 main.start #chat{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;overflow:visible}
 main.start .composer{flex:1 1 0}
@@ -100,6 +100,20 @@ button.sfbtn:hover,.sfbtn.on{background:var(--hover);color:var(--ink)}
 .sfmenu button:hover{background:var(--hover)}.sfmenu button.on{background:var(--side);font-weight:600}
 .sfmenu button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--mono);color:var(--faint);text-align:right}
 .sfmenu .other{color:var(--dim)}
+
+/* layout (public/layout.js sets data-form, data-side and data-panel): on a computer both side panels can be hidden and
+   resized and the right one can fill the window; on a tablet the sidebar slides over the chat; on a phone one pane at a time */
+#app{--lw:272px;--rw:max(320px,34vw);height:100%;display:grid;grid-template-columns:var(--lw) minmax(0,1fr) min(var(--rw),max(280px,calc(100vw - var(--lw) - 360px)))}
+#app>*{min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
+#app>.side{grid-column:1}#app>main{grid-column:2}#app>.rp{grid-column:3}
+#app[data-side=off]>.side,#app[data-panel=off]>.rp{display:none}
+#app[data-panel=full]>.rp{position:fixed;inset:0;z-index:60;border-left:0}
+#app[data-side=over]>.side{position:fixed;left:0;top:0;bottom:0;width:min(320px,86vw);z-index:70;box-shadow:var(--sh2)}
+#app[data-side=full]>.side{position:fixed;inset:0;z-index:70;border-right:0;box-shadow:var(--sh2)}
+#app[data-panel=over]>.rp{position:fixed;right:0;top:0;bottom:0;width:min(560px,92vw);z-index:65;box-shadow:var(--sh2)}
+#app:not([data-form=wide]) .rz{display:none}
+#scrim{display:none;position:fixed;inset:0;z-index:64;background:var(--scrim)}
+#app[data-side=over] #scrim,#app[data-panel=over] #scrim{display:block}
 #app[data-side=over] #scrim{z-index:69}
 .rz{position:absolute;top:0;bottom:0;width:9px;z-index:6;cursor:col-resize;touch-action:none}
 .side>.rz{right:-5px}.rp>.rz{left:-5px}
@@ -688,6 +702,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
       <div id="branchbar" class="queue" hidden></div>
       <div id="atts" class="atts" hidden></div>
       <div id="shtag" class="shtag" hidden></div>
+      <div id="dictbar" class="dictbar" hidden aria-live="polite"><span class="wave"></span><span class="dl"></span><span class="dk"></span></div>
       <textarea id="msg" placeholder="Pick a chat first" disabled></textarea>
       <div class="cbar" id="cbar"></div>
     </div><input type="file" id="file" accept="image/*" multiple hidden><div class="hint" id="hint"></div></form></main>
@@ -721,7 +736,6 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
     <button class="primary" id="lgo">Connect</button>
     <div class="lmsg" id="lmsg"></div>
     <div class="lhelp">On the keeper's machine the token is in <code>~/.config/pidrassil/token</code>, or set with <code>PIDRASSIL_TOKEN</code>.</div>
-<script src="start.js"></script>
   </form></div>
 </div>
 <script src="chat-status.js"></script>
@@ -739,6 +753,9 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="trace.js"></script>
 <script src="board.js"></script>
 <script src="extensions.js"></script>
+<script src="start.js"></script>
+<!-- ?v=1: Cloudflare kept a 404 for dictation.js from before the keeper served it; a new address goes around it -->
+<script src="dictation.js?v=1"></script>
 <script>
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -765,6 +782,7 @@ const ICO = {
   sideR: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14.5 4v16"/></svg>',
   expand: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
   x: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  mic: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   clip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg>',
   down: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>',
@@ -962,6 +980,7 @@ async function pollAll() {
   } catch (e) { if (locked) return; machines.forEach(m => { m.link = 'offline'; m.err = e.message; }); }
   await Promise.all(machines.map(pollMachine));
   watchChats(); drawSide();
+  if (!st.id) { drawChat(); if (!sv.busy) drawHead(); } // the folders to start in may have changed
 }
 
 /* ---------- login: shown when there is no token, or the keeper rejects it ---------- */
@@ -980,7 +999,6 @@ function showLogin(err) {
   }
 }
 $('#lform').addEventListener('submit', async e => {
-  if (!st.id) { drawChat(); if (!sv.busy) drawHead(); } // the folders to start in may have changed
   e.preventDefault();
   const tok = $('#ltoken').value.trim(), msg = $('#lmsg'), btn = $('#lgo'), form = $('#lform');
   if (!tok) return $('#ltoken').focus();
@@ -1265,24 +1283,6 @@ function newTarget() {
   return m && {m: m.key, cwd: m.tree[0].cwd, label: m.tree[0].label || short(m.tree[0].cwd, m)};
 }
 
-/* ---------- chat ---------- */
-const LOOK = ['read', 'grep', 'find', 'ls'];
-const kindOf = e => e.k !== 'tool' ? e.k : LOOK.includes(e.tool) ? 'look' : e.tool === 'bash' ? 'cmd' : ['edit', 'write'].includes(e.tool) ? 'edit' : 'tool';
-const glyph = e => ({user: 'U', say: 'A', ask: '?', shell: '!', cmd: '$', edit: '±', tool: '·'})[kindOf(e)] || (e.tool === 'read' ? 'R' : 'S');
-const badge = (e, extra = '') => `<span class="nd k-${kindOf(e)}${e.run ? ' run' : ''}${e.err ? ' err' : ''}${e.img ? ' img' : ''}${extra}">${glyph(e)}</span>`;
-// the working indicator: the chat's Cat (public/cats.js) and a line beside it. Each cat is a small canvas that one
-// loop paints a frame at a time from a shared clock, so redrawing the chat never restarts it. A sprite sheet as a
-// scaled CSS background blinked in the Android WebView.
-const catOf = () => Cats.of(st.id || '');
-const whim = () => Cats.line(catOf(), Math.floor(st.items.size / 2));
-const catLook = new WeakMap(); // what each canvas shows now, so a frame is painted once
-const catLoop = {on: false, still: matchMedia('(prefers-reduced-motion: reduce)'), canvases: document.getElementsByClassName('cat')};
-function catTick(now) {
-  if (!catLoop.canvases.length) { catLoop.on = false; return; }
-  for (const cv of catLoop.canvases) {
-    const cat = Cats.ALL[cv.dataset.cat], f = catLoop.still.matches ? 0 : Cats.frameAt(cat, now), look = f + Theme.current;
-    if (catLook.get(cv) === look) continue;
-    catLook.set(cv, look);
 /* ---------- Start: the view with no chat open (public/start.js). Your first message goes in the box, and sending it
    starts a chat in the folder picked above it. ---------- */
 const sv = {open: false, other: null, busy: false, html: null};
@@ -1343,6 +1343,24 @@ async function startSend(mode) {
   } finally { sv.busy = false; drawHead(); }
 }
 
+/* ---------- chat ---------- */
+const LOOK = ['read', 'grep', 'find', 'ls'];
+const kindOf = e => e.k !== 'tool' ? e.k : LOOK.includes(e.tool) ? 'look' : e.tool === 'bash' ? 'cmd' : ['edit', 'write'].includes(e.tool) ? 'edit' : 'tool';
+const glyph = e => ({user: 'U', say: 'A', ask: '?', shell: '!', cmd: '$', edit: '±', tool: '·'})[kindOf(e)] || (e.tool === 'read' ? 'R' : 'S');
+const badge = (e, extra = '') => `<span class="nd k-${kindOf(e)}${e.run ? ' run' : ''}${e.err ? ' err' : ''}${e.img ? ' img' : ''}${extra}">${glyph(e)}</span>`;
+// the working indicator: the chat's Cat (public/cats.js) and a line beside it. Each cat is a small canvas that one
+// loop paints a frame at a time from a shared clock, so redrawing the chat never restarts it. A sprite sheet as a
+// scaled CSS background blinked in the Android WebView.
+const catOf = () => Cats.of(st.id || '');
+const whim = () => Cats.line(catOf(), Math.floor(st.items.size / 2));
+const catLook = new WeakMap(); // what each canvas shows now, so a frame is painted once
+const catLoop = {on: false, still: matchMedia('(prefers-reduced-motion: reduce)'), canvases: document.getElementsByClassName('cat')};
+function catTick(now) {
+  if (!catLoop.canvases.length) { catLoop.on = false; return; }
+  for (const cv of catLoop.canvases) {
+    const cat = Cats.ALL[cv.dataset.cat], f = catLoop.still.matches ? 0 : Cats.frameAt(cat, now), look = f + Theme.current;
+    if (catLook.get(cv) === look) continue;
+    catLook.set(cv, look);
     const x = cv.getContext('2d'), img = x.createImageData(Cats.W, Cats.H);
     Cats.pixels(cat, f, Theme.current).flat().forEach((c, i) => { if (c) img.data.set([parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), 255], i * 4); });
     x.putImageData(img, 0, 0);
@@ -1710,6 +1728,7 @@ function drawHead() {
   const at = !st.id && startAt(), can = !!st.id || (!!at && !sv.busy); // with no chat open, the box starts one in the Start folder
   $('#msg').disabled = !can;
   const sk = prefs.sendKey === 'mod' ? KEYS('Mod+Enter') : 'Enter';
+  $('#msg').enterKeyHint = prefs.sendKey === 'mod' ? 'enter' : 'send'; // a phone keyboard's Enter key shows which it does
   drawBranchBar();
   $('#msg').placeholder = !st.id ? (sv.busy ? `Starting pi in ${startWhere(at)}…` : at ? `Message pi in ${at.name}…` : window.Start ? 'Open a folder to start a chat' : 'Pick a chat first') : TOUCH ? (s?.viewing ? 'Reply to continue this branch' : running ? 'Queue a message for when pi is done' : `Message pi on ${m.name}…`) : s?.viewing ? `Reply here to continue this branch (${sk})` : running ? `Queue a message for when the agent finishes (${sk}) · Alt+Enter steers it now` : `Message pi on ${m.name}…  (${sk} to send · / for commands · @ for files · ! to run a command)`;
   drawSum(); shellMode();
@@ -1720,9 +1739,10 @@ function drawHead() {
     + (pct != null ? `<button type="button" class="ctx${pct >= 85 ? ' hot' : pct >= 65 ? ' warm' : ''}" data-act="compact" style="--p:${pct}%" title="Context: ${Math.round(s.tok / 1000)}k of ${Math.round(s.ctxw / 1000)}k tokens. Click to compact."><i></i>${pct}%</button>` : '')
     + (prefs.cost && s?.spent?.replies ? `<span class="cost" title="${esc(spentText(s.spent))}">${money(s.spent.cost)}</span>` : '')
     + `<span class="sp"></span>`
-    + (running || s?.shell ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '') + `<button class="send" id="send"${st.id ? '' : ' disabled'} title="Send">${ICO.up}</button>`;
-  $('#hint').innerHTML = st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
-  setTitle();
+    + (running || s?.shell ? `<button type="button" class="stopb" data-act="stop">${ICO.stop}Stop</button>` : '')
+    + (canDictate() ? `<button type="button" id="mic" class="icon-btn mic" data-act="dictate" aria-pressed="false"${can ? '' : ' disabled'}>${ICO.mic}</button>` : '') + `<button class="send" id="send"${can ? '' : ' disabled'} title="${st.id ? 'Send' : 'Start a chat with this message'}">${ICO.up}</button>`;
+  $('#hint').innerHTML = !st.id ? (at ? `a new chat · tools in <b>${esc(startWhere(at))}</b>${machines.filter(m => m.status === 'online').length > 1 ? ` on <b>${esc(machines.find(m => m.key === at.m)?.name || '')}</b>` : ''}` : '') : st.id ? `pi runs on <b>${esc(m.kind === 'workspace' ? (machines.find(x => !x.key)?.host || 'this keeper') : m.name)}</b> · tools in <b>${esc(s?.where || short(s?.cwd || '', m))}</b>` : '';
+  setTitle(); drawMic();
   drawQueue(); drawJobs();
   $('#newchat').disabled = !newTarget();
 }
@@ -1903,6 +1923,7 @@ function hideToast() { $('#toast').style.display = 'none'; toast.act = null; }
 /* ---------- the event stream: resumable, so a dropped link only costs a replay ---------- */
 function openChat(mi, id, {keepFocus} = {}) {
   if (!machines.some(m => m.key === mi)) return toast('That machine is not connected.', true);
+  stopDictation(); // what you said last still goes to the chat you said it in
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
@@ -1921,6 +1942,7 @@ function openChat(mi, id, {keepFocus} = {}) {
 }
 // back to the empty view, as after deleting the open chat
 function closeChat() {
+  stopDictation();
   st.es?.close(); closeModels(); closeCpop(); termClose();
   Object.assign(st, {m: null, id: null, items: new Map(), meta: null, sel: null, renaming: false});
   att = []; $('#msg').value = ''; drawAtts(); layout(false);
@@ -1981,6 +2003,110 @@ async function pollCanvas() {
   } catch {}
 }
 
+/* ---------- Dictation: speak into the message box, a Phrase at a time (public/dictation.js, docs/adr/0011) ---------- */
+// The keeper this page came from reads every Phrase, whichever machine the chat is on. Each Phrase's text goes to the
+// chat that was open when you started: into the box while it is still open, into its draft once you have moved on.
+const dict = {can: false, why: '', on: false, hearing: false, waiting: 0, key: '', stop: null, chain: Promise.resolve(), wave: []};
+const WAVE = 32; // bars in the wave, one for each 70 ms: the last two seconds or so
+const canDictate = () => dict.can && prefs.voice !== false;
+async function checkVoice() {
+  if (locked || !TOKEN) return;
+  try { const s = await hub('/api/voice', null, 5000); Object.assign(dict, {can: !!s.on, why: s.error || ''}); } catch (e) { Object.assign(dict, {can: false, why: e.message}); }
+  if (!dict.can) stopDictation();
+  drawHead();
+}
+// the strip on the message box while you dictate: your voice as a wave, and what is happening to it
+function drawDictBar() {
+  const bar = $('#dictbar'), show = dict.on || dict.waiting > 0;
+  bar.hidden = !show; if (!show) return;
+  const wave = bar.querySelector('.wave');
+  if (wave.children.length !== WAVE) wave.innerHTML = '<i></i>'.repeat(WAVE);
+  bar.classList.toggle('hear', dict.on && dict.hearing); bar.classList.toggle('wait', dict.waiting > 0);
+  bar.querySelector('.dl').textContent = dict.on ? (dict.hearing ? 'Hearing you' : dict.waiting ? 'Listening · reading what you said' : 'Listening') : 'Reading what you said';
+  bar.querySelector('.dk').textContent = dict.on && !TOUCH ? 'Esc to stop' : '';
+  if (!dict.on) drawWave();
+}
+// one more moment of the wave, 0..1 (Dictation.level), and the bars moved along
+function waveStep(level) {
+  dict.wave.push(level); if (dict.wave.length > WAVE) dict.wave.shift();
+  drawWave();
+}
+function drawWave() {
+  const bars = $('#dictbar .wave')?.children; if (!bars) return;
+  const w = dict.on ? dict.wave : [], pad = WAVE - w.length;
+  for (let i = 0; i < bars.length; i++) bars[i].style.setProperty('--h', i < pad ? 0 : w[i - pad].toFixed(2));
+}
+function drawMic() {
+  drawDictBar();
+  const b = $('#mic'); if (!b) return;
+  b.classList.toggle('rec', dict.on); b.classList.toggle('hear', dict.hearing); b.classList.toggle('wait', dict.waiting > 0);
+  b.setAttribute('aria-pressed', String(dict.on));
+  b.title = (dict.on ? `Stop dictating (${KEYS('Mod+Shift+Space')} or Esc)` : `Dictate: speak, and the text goes in at each pause (${KEYS('Mod+Shift+Space')})`) + (dict.waiting ? ' · reading what you said…' : '');
+}
+async function dictate() {
+  if (dict.on) return stopDictation();
+  if (!canDictate() || $('#msg').disabled) return;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return toast('The microphone only works on a secure page: open pidrassil over https (tailscale serve), or on localhost.', true);
+  // made in the click, before the permission prompt: one made later stays suspended in Chrome, and hears nothing
+  const ctx = new AudioContext();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
+  catch (e) { ctx.close(); return toast(e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser\'s site settings.' : `No microphone: ${e.message}`, true); }
+  await ctx.resume().catch(() => {});
+  if (ctx.state !== 'running') { stream.getTracks().forEach(t => t.stop()); ctx.close(); return toast('The browser would not start the microphone\'s sound. Press the microphone again.', true); }
+  try { listen(ctx, stream); }
+  catch (e) { stream.getTracks().forEach(t => t.stop()); ctx.close(); toast(`Dictation could not start: ${e.message}`, true); }
+}
+// the microphone's sound, cut into Phrases, each sent as it ends
+function listen(ctx, stream) {
+  const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+  const key = st.id ? chatKey() : '', down = Dictation.resampler(ctx.sampleRate);
+  const phrases = Dictation.phrases({onPhrase: s => sendPhrase(key, s), onHearing: h => { dict.hearing = h; drawMic(); }});
+  // the cue that says it listens, and nothing of the microphone until it has played, so it is not in the first Phrase
+  const cues = prefs.dictSound !== false, from = ctx.currentTime + (cues ? .3 : 0);
+  if (cues) Chime.cue(ctx, 'listen');
+  node.onaudioprocess = e => { if (ctx.currentTime >= from) phrases.push(down(e.inputBuffer.getChannelData(0))); };
+  mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination); // a processor only runs when it leads somewhere
+  // the wave: how loud you are, read 14 times a second while the page is on screen
+  const meter = ctx.createAnalyser(), samples = new Float32Array(1024); meter.fftSize = 1024; src.connect(meter);
+  let raf = 0, at = 0;
+  const tick = t => {
+    raf = requestAnimationFrame(tick); if (t - at < 70) return; at = t;
+    meter.getFloatTimeDomainData(samples); let sum = 0; for (const v of samples) sum += v * v;
+    waveStep(Dictation.level(Math.sqrt(sum / samples.length)));
+  };
+  raf = requestAnimationFrame(tick);
+  stream.getAudioTracks()[0]?.addEventListener('ended', stopDictation); // the microphone went away
+  dict.wave = [];
+  Object.assign(dict, {on: true, key, stop() { cancelAnimationFrame(raf); phrases.end(); node.onaudioprocess = null; src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop());
+    if (cues) { Chime.cue(ctx, 'stop'); setTimeout(() => ctx.close(), 500); } else ctx.close(); }});
+  drawMic();
+}
+function stopDictation() {
+  if (!dict.on) return;
+  const stop = dict.stop; Object.assign(dict, {on: false, hearing: false, stop: null}); stop();
+  drawMic();
+}
+// stop listening, and wait for the Phrases still being read to be in the box (but not for ever)
+async function finishDictation() {
+  stopDictation();
+  await Promise.race([dict.chain, new Promise(r => setTimeout(r, 10000))]);
+}
+function sendPhrase(key, samples) {
+  dict.waiting++; drawMic();
+  const asked = fetch('/api/voice', {method: 'POST', headers: {authorization: 'Bearer ' + TOKEN, 'content-type': 'application/octet-stream'}, body: Dictation.pcm(samples), signal: AbortSignal.timeout(60000)})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j.text; });
+  // the texts go in in the order you said them, whichever answer comes first
+  dict.chain = dict.chain.then(() => asked).then(text => putDictated(key, text), e => { stopDictation(); toast(e.message, true); checkVoice(); })
+    .finally(() => { dict.waiting--; drawMic(); });
+}
+function putDictated(key, text) {
+  if (!text) return;
+  const join = (a, b) => a + (a && !/\s$/.test(a) ? ' ' : '') + b, el = $('#msg');
+  if ((st.id ? chatKey() : '') === key) { el.value = join(el.value, text); grow(); saveDrafts(); el.scrollTop = el.scrollHeight; }
+  else if (key) { const d = drafts[key] ||= {text: '', att: []}; d.text = join(d.text, text); saveDrafts(); }
+}
+
 /* ---------- actions ---------- */
 // mode: while the agent works, 'followUp' waits until it is done (Enter), 'steer' goes in after its current tool calls (Alt+Enter)
 // pi only loads a skill when /skill:name opens the message; one written mid-sentence is moved to the front, the rest becomes its request
@@ -1991,6 +2117,13 @@ function skillFirst(text) {
   return `/skill:${m[2]}${rest ? ' ' + rest : ''}`;
 }
 async function send(mode = 'followUp') {
+  if (dict.on || dict.waiting) { // sending ends a Dictation, and what you said last goes with the message
+    if (dict.sending) return; // Enter again while that is read: it is already on its way
+    const key = chatKey(); dict.sending = true;
+    try { await finishDictation(); } finally { dict.sending = false; }
+    if (chatKey() !== key) return; // you went to another chat meanwhile: the text waits in this one's draft
+  }
+  if (!st.id) return startSend(mode);
   const el = $('#msg'), text = el.value.trim(), imgs = att;
   if ((!text && !imgs.length) || !st.id) return;
   if (!imgs.length && runSlash(text)) { el.value = ''; grow(); saveDrafts(); return; }
@@ -2039,12 +2172,16 @@ async function newChat(mi, cwd, label) {
 document.addEventListener('click', async ev => {
   if (mp.open && !ev.target.closest('#mpop,[data-act=models]')) closeModels();
   if (cpop.open && !ev.target.closest('#cpop,#msg')) closeCpop();
+  if (sv.open && !ev.target.closest('.sfold')) startOpen(false);
   const t = ev.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act, d = t.dataset, chatPath = `/api/chats/${encodeURIComponent(st.id)}`;
   if (a === 'fold') { if (d.k.startsWith('m:')) { st.col[d.k] = !st.col[d.k]; drawSide(); } else toggleFolder(d.k); }
   else if (a === 'more') { st.more[d.k] = true; drawSide(); }
   else if (a === 'sess') openChat(d.m, d.id);
   else if (a === 'new') { ev.stopPropagation(); newChat(d.m, d.cwd); }
+  else if (a === 'startpick') startOpen(!sv.open);
+  else if (a === 'startin') { const f = startFolders().find(x => x.m === d.m && x.cwd === d.cwd); if (f) startIn(f); }
+  else if (a === 'startother') { startOpen(false); startOther(d.m); }
   else if (a === 'plan') { planOpen = !planOpen; LS.set('planOpen', planOpen); drawPlan(); }
   else if (a === 'job') { jb.open = jb.open === d.id ? null : d.id; jb.text = ''; drawJobs(); pollJobs(true); }
   else if (a === 'jobstop') stopJob(d.id);
@@ -2090,6 +2227,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'pickmodel') { const m = mp.data?.models.find(x => x.provider === d.p && x.id === d.id); closeModels(); setModel({provider: d.p, modelId: d.id}, `Model: ${m?.name || d.id}. Takes effect from the next message.`); }
   else if (a === 'think') setModel({thinking: d.l});
   else if (a === 'attach') $('#file').click();
+  else if (a === 'dictate') dictate();
   else if (a === 'unatt') { const [g] = att.splice(+d.i, 1); if (g) URL.revokeObjectURL(g.url); drawAtts(); }
   else if (a === 'img') { $('#lb').innerHTML = `<img src="${esc(d.src)}">`; $('#lb').style.display = 'grid'; }
   else if (a === 'tab') { st.tab = d.t; drawPanel(); }
@@ -2172,16 +2310,12 @@ $('#mpop').addEventListener('keydown', e => {
   const ms = modelMatches();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mp.nav = true; mp.kb = Math.max(0, Math.min(ms.length - 1, mp.kb + (e.key === 'ArrowDown' ? 1 : -1))); drawModels(); $('#mlist .kb')?.scrollIntoView({block: 'nearest'}); }
   else if (e.key === 'Enter') { e.preventDefault(); const m = ms[mp.kb]; if (m) $(`#mlist [data-id="${CSS.escape(m.id)}"][data-p="${CSS.escape(m.provider)}"]`)?.click(); }
-  if (sv.open && !ev.target.closest('.sfold')) startOpen(false);
 });
 // attachments: file picker, paste, drag and drop onto the chat
 $('#file').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 $('#msg').addEventListener('paste', e => {
   const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
-  else if (a === 'startpick') startOpen(!sv.open);
-  else if (a === 'startin') { const f = startFolders().find(x => x.m === d.m && x.cwd === d.cwd); if (f) startIn(f); }
-  else if (a === 'startother') { startOpen(false); startOther(d.m); }
   if (!e.clipboardData.types.includes('text/plain')) e.preventDefault();
   addFiles(files);
 });
@@ -2216,6 +2350,7 @@ function markRead() {
 }
 // back on the page after it was hidden (another tab, the app in the background): a line above what came meanwhile
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkVoice(); // the Speech service may have started or stopped meanwhile
   if (document.hidden || !st.id || st.conn !== 'online') return;
   const from = Unread.since([...st.items.values()], readTo[chatKey()]);
   if (from) { st.unread = from; draw(); }
@@ -2242,7 +2377,7 @@ function fuzzy(q, s) {
 }
 
 /* ---------- settings: kept in this browser, except the keeper's own (titles), which are saved on that machine ---------- */
-const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last', planBar: true, running: 'below', figma: true, board: true, terminal: true, cats: true};
+const PREFS0 = {zoom: 100, chatSize: 15, sendKey: 'enter', think: '', sound: Chime.CHOICES[0][0], notify: true, tabCount: true, autoCanvas: 'open', cost: true, replyTime: false, replyTokens: false, replyCost: false, summaries: false, theme: 'system', panel: 'last', planBar: true, running: 'below', figma: true, board: true, terminal: true, cats: true, voice: true, dictSound: true};
 const prefs = Object.assign({}, PREFS0, LS.get('prefs', {}));
 prefs.sound = Chime.resolve(prefs.sound); // true or false, from before there was a choice
 const ZF = () => (prefs.zoom || 100) / 100;
@@ -2303,7 +2438,11 @@ function drawPrefs(keep) {
       row('Chat text size', 'The messages in the chat.', sel('chatSize', [13, 14, 15, 16, 17, 18, 20].map(s => [s, s + ' px' + (s === 15 ? ' (default)' : '')]))),
     ])
     + grp('Message box', [
-      row('Send with', '', sel('sendKey', [['enter', 'Enter · Shift+Enter for a new line'], ['mod', `${KEYS('Mod+Enter')} · Enter for a new line`]])),
+      // on a phone there is no Ctrl: the same choice, said as a phone keyboard knows it
+      row('Send with', 'Saved in this browser, so a phone and a computer can each have their own.', sel('sendKey', TOUCH
+        ? [['enter', 'Enter sends'], ['mod', 'Enter makes a new line · send with the button']]
+        : [['enter', 'Enter · Shift+Enter for a new line'], ['mod', `${KEYS('Mod+Enter')} · Enter for a new line`]])),
+      row('Dictation sounds', 'Two short notes: up when the microphone starts listening, down when it stops.', chk('dictSound')),
       row('Thinking level for new chats', 'Set right after a chat starts; pi\'s own default otherwise.', sel('think', [['', 'pi\'s default'], ...['off', 'minimal', 'low', 'medium', 'high', 'xhigh'].map(t => [t, t])])),
     ])
     + grp('Canvas', [
@@ -2416,7 +2555,7 @@ $('#exts').addEventListener('input', e => { if (e.target.dataset.x === 'idea') e
 $('#exts').addEventListener('change', e => {
   const el = e.target, d = el.dataset, on = el.checked, did = name => `${name} is ${on ? 'on' : 'off'}.`, label = el.getAttribute('aria-label');
   if (d.ex === 'machine') { exs.m = el.value; exs.open = {}; loadExts(); }
-  else if (d.ex === 'feature') { setPref(d.id, on); drawPanel(); }
+  else if (d.ex === 'feature') { setPref(d.id, on); if (!on) stopDictation(); drawPanel(); drawHead(); }
   else if (d.ex === 'package') exChange({package: d.s, on}, 'Saving…', did(label));
   else if (d.ex === 'part') exChange({part: {source: d.s, type: d.t, rel: d.r}, on}, 'Saving…', did(label));
   else if (d.ex === 'own') exChange({own: d.p, on}, 'Saving…', did(label));
@@ -3445,6 +3584,7 @@ const CMDS = [
   {g: 'Message box', t: 'Next thinking level', k: 'Mod+Shift+.', when: has, run: cycleThinking},
   {g: 'Message box', t: 'Thinking level…', when: has, run: pickThinking},
   {g: 'Message box', t: 'Attach images', k: 'Mod+U', when: has, run: () => $('#file').click()},
+  {g: 'Message box', t: () => dict.on ? 'Stop dictating' : 'Dictate', k: 'Mod+Shift+Space', when: () => dict.on || (canDictate() && !$('#msg').disabled), run: dictate},
   {g: 'Layout', t: 'Toggle the sidebar', k: 'Mod+B', run: () => toggle('left')},
   {g: 'Layout', t: 'Switch to the dark theme', when: () => Theme.current === 'light', run: () => setPref('theme', 'dark')},
   {g: 'Layout', t: 'Switch to the light theme', when: () => Theme.current === 'dark', run: () => setPref('theme', 'light')},
@@ -3503,6 +3643,7 @@ document.addEventListener('keydown', e => {
 });
 // Esc closes the innermost thing; with nothing open it leaves the message box, and twice in a row stops a working agent
 function onEsc() {
+  if (dict.on) return stopDictation();
   if (cpop.open) return closeCpop();
   if (cvt.ann || cvt.pick) return cvStop();
   if (mp.open) { closeModels(); return $('#msg').focus(); }
@@ -3671,7 +3812,7 @@ function openFromHash() {
 }
 addEventListener('hashchange', openFromHash);
 function boot() {
-  drawAll();
+  drawAll(); checkVoice();
   pollAll().then(() => { if (!st.id) openFromHash(); });
 }
 drawAll();

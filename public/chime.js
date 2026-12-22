@@ -1,5 +1,5 @@
-// The Chime: the short sound the page plays when the open chat finishes. Loaded by index.html as a plain script
-// (Chime is a global there); imported by test/chime.test.mjs. See GLOSSARY.md.
+// The Chime: the short sound the page plays when the open chat finishes, and the two cues of a Dictation. Loaded by
+// index.html as a plain script (Chime is a global there); imported by test/chime.test.mjs. See GLOSSARY.md.
 //
 // Every chime is synthesized with WebAudio, no audio files. The choice is the `sound` pref: a chime's id, or ''
 // for none. Prefs saved before there was a choice hold true or false, which resolve to the marimba and to none.
@@ -45,12 +45,21 @@
     })],
   ];
   const byId = new Map(CHIMES.map(([id, , play]) => [id, play]));
+  // a Dictation's cues: two quick notes, up when it starts listening, down when it stops. Soft and short, so the
+  // microphone does not take them for a Phrase
+  const CUES = {listen: [880, 1319], stop: [1319, 880]};
 
   const Chime = root.Chime = {
     // [id, name] for the settings, the default first
     CHOICES: CHIMES.map(([id, name]) => [id, name]),
     // the chime id a saved pref means, or '' for none: true (an older pref) is the default, anything unknown is none
     resolve: pref => pref === true ? CHIMES[0][0] : byId.has(pref) ? pref : '',
+    CUES: Object.keys(CUES),
+    // plays a Dictation's cue ('listen' or 'stop') on an AudioContext, now
+    cue(ac, name) {
+      const t = ac.currentTime + .02;
+      (CUES[name] || []).forEach((f, i) => tone(ac, ac.destination, f, t + i * .08, .14, .09));
+    },
     // plays the chime a pref means on an AudioContext, now; nothing for none
     play(ac, pref) {
       const play = byId.get(Chime.resolve(pref));

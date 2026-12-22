@@ -1,0 +1,15 @@
+{
+  "name": "pidrassil-voice",
+  "private": true,
+  "description": "pidrassil's Speech service: Dictation phrases to text with Parakeet, on this machine (docs/adr/0011)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -26,6 +26,13 @@ Everything the UI does today, and what it does not do yet. The [README](../READM
 - Board panel, per chat: a pen, lines, arrows, boxes, text, an eraser, eight colours, undo. The keeper keeps it
   (`/api/chats/<id>/board`), so it is there after a reload and on your phone, and it goes to the trash with the chat.
   "Send to chat" attaches it to your next message as a picture; pi does not see it otherwise.
+- Dictation: the microphone button beside Send (or Ctrl+Shift+Space; Esc stops) listens, with a strip on the message
+  box that draws your voice as a wave and says whether it hears you or is reading what you said. Two short notes say when it starts and stops
+  listening (Settings → Dictation sounds). Sending the message stops it, and waits the
+  moment it takes for what you said last, so that goes too. The text of each phrase goes into the box when you pause, in the order you said it, for the chat you started in. Parakeet TDT
+  0.6B v3 reads it on the keeper's machine through the Speech service in `voice/` (`/api/voice`); 25 languages,
+  with punctuation. The button only shows while the keeper can reach the service, and needs an https or localhost
+  page. It can be switched off in the Extensions menu (docs/adr/0011).
 - A short marimba run plays when the open chat finishes (after you have clicked or typed once in the page), but not
   when the run was stopped or its pi exited; the same goes for the "Chat finished" notification.
 - Canvas panel: shows pi-monet artifacts from `<project>/.pi/monet/<chat-id>/`. pi-monet's own viewer only runs on the

@@ -12,6 +12,7 @@
     {id: 'terminal', name: 'Terminal', about: 'A shell in the chat\'s folder.', tab: 'terminal'},
     {id: 'planBar', name: 'Plan above the chat', about: 'What the agent is doing now in work with several steps, and every step when you click it.'},
     {id: 'cats', name: 'Cats', about: 'The pixel cat, and what it says, while pi works.'},
+    {id: 'voice', name: 'Dictation', about: 'A microphone in the message box: speak, and the text goes in at each pause. Needs the Speech service beside the keeper.'},
   ];
   const Extensions = root.Extensions = {
     TABS, FEATURES,

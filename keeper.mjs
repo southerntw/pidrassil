@@ -27,6 +27,7 @@ import { createNews } from './lib/news.mjs';
 import { createBoards } from './lib/board.mjs';
 import { createRestart } from './lib/restart.mjs';
 import { createPiPackages } from './lib/pi-packages.mjs';
+import { createVoice, MAX_PHRASE_BYTES } from './lib/voice.mjs';
 import { bad } from './lib/util.mjs';
 
 const PORT = +(process.env.PIDRASSIL_PORT || 4747);
@@ -42,9 +43,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = path.join(os.homedir(), '.config/pidrassil');
 const DATA = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'pidrassil');
 const IDLE_KILL_MS = 10 * 60 * 1000;
-// a chat without a name gets one generated after its first reply, with the chat's own model
 // a new chat left empty leaves the sidebar at once, and the keeper after a while: long enough for a reload to find it
 const ABANDONED_HIDE_MS = 3000, ABANDONED_DROP_MS = 60 * 1000;
+// a chat without a name gets one generated after its first reply, with the chat's own model
 // the env vars are the defaults; the settings page writes ~/.config/pidrassil/settings.json, which wins
 const SETTINGS_FILE = path.join(CONFIG, 'settings.json');
 const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '', plan: process.env.PIDRASSIL_PLAN !== '0' };
@@ -87,6 +88,8 @@ const workspaces = createWorkspaces({ ssh });
 const folders = createProjectFolders({ workspaces, ssh });
 const machines = createMachines({ ssh, workspaces, file: path.join(CONFIG, 'machines.json'), source: () => keeperSource(HERE) });
 const chats = new Map();
+// Dictation: the Speech service beside this keeper (docs/adr/0011)
+const voice = createVoice({ url: process.env.PIDRASSIL_VOICE_URL || 'http://127.0.0.1:4749' });
 const boards = createBoards(path.join(DATA, 'boards'));
 // what a notification says about a chat: the machine as the page names it, the chat's title, the gist of pi's reply
 const news = createNews({ boot: BOOT, async describe(c) {
@@ -291,10 +294,13 @@ setInterval(async () => {
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 // for the About dialog; an agent machine's keeper is shipped without package.json and has none
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version; } catch { return null; } })();
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
+// no-store: a proxy (Cloudflare) would otherwise keep answers, even a 404 for a page script the keeper does not serve yet
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS }); res.end(JSON.stringify(body)); };
+// a body of bytes, up to cap; a bigger one is read to its end and refused, so the answer still reaches the page
+const readBytes = (req, cap) => new Promise((res, rej) => { const parts = []; let n = 0; req.on('data', c => { n += c.length; if (n <= cap) parts.push(c); }); req.on('end', () => n > cap ? rej(bad('Too big', 413)) : res(Buffer.concat(parts))); req.on('error', rej); });
 const readBody = req => new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > 6e7) req.destroy(); }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); req.on('error', rej); });
 
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js', '/extensions.js': 'extensions.js', '/trace.js': 'trace.js', '/board.js': 'board.js', '/start.js': 'start.js',
+const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/chat-status.js': 'chat-status.js', '/pending.js': 'pending.js', '/theme.js': 'theme.js', '/layout.js': 'layout.js', '/swipe.js': 'swipe.js', '/unread.js': 'unread.js', '/chime.js': 'chime.js', '/canvas-files.js': 'canvas-files.js', '/jobs.js': 'jobs.js', '/figma.js': 'figma.js', '/cats.js': 'cats.js', '/reply-details.js': 'reply-details.js', '/plan.js': 'plan.js', '/extensions.js': 'extensions.js', '/trace.js': 'trace.js', '/board.js': 'board.js', '/start.js': 'start.js', '/dictation.js': 'dictation.js',
   // xterm.js for the Terminal tab, loaded when it is first shown (public/vendor/XTERM-LICENSE)
   '/vendor/xterm.js': 'vendor/xterm.js', '/vendor/xterm-addon-fit.js': 'vendor/xterm-addon-fit.js', '/vendor/xterm.css': 'vendor/xterm.css' };
 
@@ -323,6 +329,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/version') return json(res, 200, { version: VERSION });
     // news after a cursor, waiting up to `wait` seconds for some (under the 100 s a proxy like Cloudflare allows)
     if (p === '/api/news') return json(res, 200, await news.wait(url.searchParams.get('after') || '', Math.min(Math.max(+url.searchParams.get('wait') || 0, 0), 50) * 1000));
+    // a Phrase of a Dictation in, its text out; GET: whether the Speech service is there
+    if (p === '/api/voice') return json(res, 200, req.method === 'POST' ? await voice.phrase(await readBytes(req, MAX_PHRASE_BYTES)) : await voice.status());
     if (p === '/api/tailnet') return json(res, 200, { peers: await tailnetPeers() });
     if (p === '/api/tree') return json(res, 200, { host: os.hostname(), home: os.homedir(), projects: await tree(url.searchParams.get('host') || '') });
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }
@@ -431,7 +439,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'answer') { const { rid, ...rest } = body; return json(res, chat.answer(rid, rest) ? 200 : 409, {}); }
   } catch (e) {
     if (res.headersSent) return res.end();
-    json(res, [400, 404, 409, 413].includes(e.code) ? e.code : 500, { error: e.message });
+    json(res, [400, 404, 409, 413, 503].includes(e.code) ? e.code : 500, { error: e.message });
   }
 });
 if (CHECK) {

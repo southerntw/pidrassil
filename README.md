@@ -64,6 +64,22 @@ Without root, bind the keeper to the machine's tailnet address instead. This is 
 PIDRASSIL_HOST=$(tailscale ip -4) node keeper.mjs
 ```
 
+### Dictation
+
+The microphone button in the message box turns what you say into text, a sentence at a time: the text of each
+phrase goes into the box when you pause, for you to read and send. A speech model (Parakeet) does it on the
+keeper's machine, so no key or account is needed and nothing leaves your machines. It needs the Speech service
+beside the keeper, started once:
+
+```bash
+npm install --prefix voice
+npm start --prefix voice   # downloads the model (about 640 MB) on the first start; listens on 127.0.0.1:4749
+```
+
+The button shows once the keeper can reach the service (`PIDRASSIL_VOICE_URL` if it runs elsewhere). Browsers
+only give a page the microphone on https or localhost, so open pidrassil through `tailscale serve`, not a plain
+http tailnet address.
+
 ## Other machines
 
 Click **+ Add machine**, pick a tailnet machine or type an ssh destination (`host` or `user@host`), and choose

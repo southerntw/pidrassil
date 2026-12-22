@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -35,8 +36,8 @@ import kotlin.concurrent.thread
 /**
  * The app's one screen: a WebView on the keeper's page. It starts on the setup screen (the desktop app's, see
  * setup-shim.js), which connects with the saved keeper or asks for one. What the page cannot do in a WebView is here:
- * the back button (the page's pidrassilBack, public/layout.js), picking images, opening a chat from a notification,
- * and starting the watcher.
+ * the back button (the page's pidrassilBack, public/layout.js), picking images, the microphone for Dictation, opening
+ * a chat from a notification, and starting the watcher.
  */
 class MainActivity : ComponentActivity() {
     companion object {
@@ -61,6 +62,12 @@ class MainActivity : ComponentActivity() {
     private val pickImages = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         fileCallback?.onReceiveValue(uris.toTypedArray())
         fileCallback = null
+    }
+    /** The keeper's page asked for the microphone (Dictation): it gets it once Android's permission is there. */
+    private var micRequest: PermissionRequest? = null
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micRequest?.let { if (granted) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
+        micRequest = null
     }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askBattery() }
 
@@ -121,6 +128,16 @@ class MainActivity : ComponentActivity() {
                 fileCallback = callback
                 pickImages.launch(params.acceptTypes.firstOrNull { it.isNotBlank() } ?: "image/*")
                 return true
+            }
+
+            // the microphone, and nothing else, for the keeper's own page
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val keeper = store.keeper?.origin
+                if (keeper == null || request.origin.toString().trimEnd('/') != keeper.trimEnd('/') || !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))) return request.deny()
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return request.grant(request.resources)
+                micRequest?.deny()
+                micRequest = request
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {

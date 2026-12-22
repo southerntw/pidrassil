@@ -4,6 +4,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { sessionBuilder, tmp } from './helpers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(HERE);
 const home = tmp(), proj = path.join(home, 'proj'), sessions = path.join(home, 'sessions');
-let keeper, base, token;
+let keeper, base, token, speech;
 
 const call = async (p, body, method = body ? 'POST' : 'GET') => {
   const r = await fetch(base + p, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
@@ -46,7 +47,12 @@ before(async () => {
   b.e('message', { message: { role: 'system', sections: { base: 'You are pi.' }, toolsAdded: [{ name: 'bash', description: 'Run a command' }] } });
   b.user('seeded question'); b.say([{ type: 'text', text: 'seeded answer' }, { type: 'toolCall', id: 'call-1', name: 'bash', arguments: { command: 'ls' } }]); b.result('call-1', 'a.txt');
   b.write(path.join(sessions, 'seed-1.jsonl'));
-  const port = await freePort(), env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(home, 'data'), PATH: `${path.join(home, 'bin')}:${process.env.PATH}`, PIDRASSIL_PORT: String(port),
+  // a stand-in Speech service: it answers with how many samples it heard
+  speech = await new Promise(r => { const s = http.createServer(async (req, res) => {
+    let n = 0; for await (const c of req) n += c.length;
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { text: `heard ${n / 2} samples`, ms: 1 }));
+  }).listen(0, '127.0.0.1', () => r(s)); });
+  const port = await freePort(), env = { PIDRASSIL_VOICE_URL: `http://127.0.0.1:${speech.address().port}`, ...process.env, HOME: home, XDG_DATA_HOME: path.join(home, 'data'), PATH: `${path.join(home, 'bin')}:${process.env.PATH}`, PIDRASSIL_PORT: String(port),
     PI_BIN: path.join(HERE, 'bin/fake-pi.mjs'), PIDRASSIL_SSH: path.join(HERE, 'bin/fake-ssh.mjs'), PI_CODING_AGENT_SESSION_DIR: sessions, PIDRASSIL_AUTO_TITLE: '0' };
   for (const k of ['PIDRASSIL_TOKEN', 'PIDRASSIL_HOST', 'PIDRASSIL_SOCK', 'PI_REMOTE_CONFIG', 'PI_CODING_AGENT_DIR', 'PI_REMOTE_ANCHOR_DIR']) delete env[k];
   keeper = spawn(process.execPath, [path.join(ROOT, 'keeper.mjs')], { env, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -54,6 +60,7 @@ before(async () => {
   base = url[1]; token = url[2];
 });
 after(async () => {
+  speech?.close();
   spawnSync('pkill', ['-f', path.join(home, '.cache/pidrassil/keeper.mjs')]); // the keeper it started "on the other machine"
   if (keeper && keeper.exitCode === null) { const gone = new Promise(r => keeper.once('exit', r)); keeper.kill(); await gone; }
   // both keepers are gone, or going: retry, since one may still be writing its last lines
@@ -62,9 +69,11 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs'], ['extensions.js', 'Extensions']]) {
-    const js = await fetch(base + '/' + file);
-    assert.ok(html.includes(`<script src="${file}"></script>`), file);
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs'], ['extensions.js', 'Extensions'], ['dictation.js', 'Dictation']]) {
+    // a query on the address (?v=1) only gets around a cache, as for dictation.js
+    const src = html.match(new RegExp(`<script src="(${file.replace('.', '\\.')}(?:\\?v=\\d+)?)"></script>`))?.[1];
+    assert.ok(src, file);
+    const js = await fetch(base + '/' + src);
     assert.match(js.headers.get('content-type'), /javascript/);
     assert.match(await js.text(), new RegExp(`root\\.${global} =`));
   }
@@ -80,6 +89,21 @@ test('a keeper that nothing would start again says so and refuses to restart', a
 test('the keeper tells the page its version, from package.json', async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.deepEqual((await call('/api/version')).body, { version: pkg.version });
+});
+
+test('no answer may be kept by a proxy: not even a 404 for a script the keeper does not serve', async () => {
+  for (const p of ['/not-a-script.js', '/api/version']) {
+    const r = await fetch(base + p, { headers: { authorization: 'Bearer ' + token } });
+    assert.equal(r.headers.get('cache-control'), 'no-store', p);
+  }
+});
+
+test('Dictation: the keeper says the Speech service is there, and passes a Phrase to it', async () => {
+  assert.deepEqual((await call('/api/voice')).body, { on: true });
+  const r = await fetch(base + '/api/voice', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/octet-stream' }, body: new Uint8Array(32000) });
+  assert.deepEqual(await r.json(), { text: 'heard 16000 samples', ms: 1 });
+  const big = await fetch(base + '/api/voice', { method: 'POST', headers: { authorization: 'Bearer ' + token }, body: new Uint8Array(60 * 32000 + 2) });
+  assert.equal(big.status, 413);
 });
 
 test('the chat list is built from pi\'s session files', async () => {

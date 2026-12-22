@@ -10,6 +10,11 @@ A remote-first web UI for the pi coding agent: one page that shows and drives pi
 The program that runs on a **Machine**, owns its **pi processes**, and serves the page and the **Event stream**.
 _Avoid_: server, backend, daemon, hub
 
+**Speech service**:
+A small program beside the **Keeper**, on the same machine, that turns spoken audio into text with a speech model
+that runs there (Parakeet). The keeper passes it each **Phrase** of a **Dictation**; without it, dictation is off.
+_Avoid_: voice server, STT server, transcriber
+
 **Machine**:
 A place where a **Chat**'s work happens, as the sidebar lists them. Either this machine, a **Workspace machine**, or an **Agent machine**.
 _Avoid_: host, remote, node
@@ -99,17 +104,17 @@ The part of the sidebar that lists every **Chat**, from any **Machine**, that is
 below or above the pinned chats, or leaves it out. A pinned chat stays with the pinned ones.
 _Avoid_: active chats, in progress
 
-### What a chat shows
-
-**Chat transcript**:
-The **Items** of a **Chat**'s **Branch** in order: what is on screen. The same whether it was read from the **Session file** or watched during a **Run**.
-_Avoid_: history, messages, log
 **Start**:
 What the page shows when no **Chat** is open: the message box in the middle, under the project folder it will work in.
 Sending the first message starts a **Chat** in that folder. An open **Chat** with nothing in it yet shows it too, for its
 own folder. Such a chat, once you leave it, leaves the sidebar, and the **Keeper** lets it go.
 _Avoid_: home, landing, welcome screen
 
+### What a chat shows
+
+**Chat transcript**:
+The **Items** of a **Chat**'s **Branch** in order: what is on screen. The same whether it was read from the **Session file** or watched during a **Run**.
+_Avoid_: history, messages, log
 
 **Gist**:
 The start of pi's last reply in a **Chat**, on one line without markdown marks: what a notification about the chat says.
@@ -214,6 +219,19 @@ _Avoid_: responsive mode, view
 **Theme**:
 The page's palette: Light, Dark, or Match system, which follows the operating system. A setting saved in the browser; shell items, code blocks and the **Terminal** stay dark in both.
 _Avoid_: dark mode, skin, color scheme
+
+**Dictation**:
+Typing into the message box by speaking: the microphone button listens until you press it again or send, and the
+text of each **Phrase** goes into the box as it is ready, for you to read and send. Sending waits for the last
+**Phrase**, so what you said just before goes with the message. Two short notes, up and down, say when it starts and
+stops listening. It goes through the **Keeper** the page
+came from, whichever **Machine** the **Chat** is on.
+_Avoid_: voice mode, voice input, speech-to-text, transcription
+
+**Phrase**:
+What you say in a **Dictation** between two pauses. The page hears the pause and sends the phrase, so its text arrives
+while you keep talking.
+_Avoid_: utterance, segment, chunk
 
 **Chime**:
 The short sound the page plays when the open chat finishes, picked in the settings (or none). Synthesized in the page, no audio files. A stopped run gets no chime.
