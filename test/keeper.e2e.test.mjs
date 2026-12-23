@@ -69,7 +69,7 @@ after(async () => {
 
 test('the page and its scripts load without a token; the API does not', async () => {
   const html = await (await fetch(base + '/')).text();
-  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs'], ['extensions.js', 'Extensions'], ['dictation.js', 'Dictation']]) {
+  for (const [file, global] of [['chat-status.js', 'ChatStatus'], ['pending.js', 'Pending'], ['theme.js', 'Theme'], ['layout.js', 'Layout'], ['swipe.js', 'Swipe'], ['chime.js', 'Chime'], ['unread.js', 'Unread'], ['canvas-files.js', 'CanvasFiles'], ['figma.js', 'Figma'], ['cats.js', 'Cats'], ['reply-details.js', 'ReplyDetails'], ['plan.js', 'Plan'], ['jobs.js', 'Jobs'], ['subagents.js', 'Subagents'], ['extensions.js', 'Extensions'], ['dictation.js', 'Dictation']]) {
     // a query on the address (?v=1) only gets around a cache, as for dictation.js
     const src = html.match(new RegExp(`<script src="(${file.replace('.', '\\.')}(?:\\?v=\\d+)?)"></script>`))?.[1];
     assert.ok(src, file);

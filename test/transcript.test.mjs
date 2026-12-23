@@ -259,3 +259,59 @@ test('a message an extension showed is in the chat when it is read back from the
   const b = sessionBuilder(); b.user('hi'); saveAs(b, { role: 'custom', customType: 'memo', display: true, content: 'remember this' }); saveAs(b, { role: 'custom', customType: 'memo', display: false, content: 'hidden' });
   assert.deepEqual([...fresh().replay(b.entries()).items.values()].map(it => it.txt), ['hi', 'memo: remember this']);
 });
+
+// what pi's subagent extension (the example shipped with pi 1.8.0) sent for a parallel call, cut down to the fields read
+const child = (task, { status = 'completed', calls = [], said = '', ...more } = {}) => ({
+  agent: 'scout', agentSource: 'user', task, status, exitCode: status === 'running' ? null : 0, stderr: '', model: 'claude-haiku-4-5', stopReason: 'stop',
+  usage: { input: 36, output: 398, cacheRead: 10194, cacheWrite: 5422, cost: 0.0098, contextTokens: 5527, turns: calls.length + 1 },
+  messages: [{ role: 'user', content: [{ type: 'text', text: `Task: ${task}` }] },
+    ...calls.flatMap(([name, args, isError], i) => [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'hm' }, { type: 'toolCall', id: 't' + i, name, arguments: args }] },
+      { role: 'toolResult', toolCallId: 't' + i, toolName: name, content: [{ type: 'text', text: 'ok' }], isError: !!isError }]),
+    ...(said ? [{ role: 'assistant', content: [{ type: 'text', text: said }] }] : [])],
+  ...more,
+});
+const subDetails = results => ({ mode: 'parallel', results, isError: false });
+
+test('a subagent call carries what each Subagent did, the same live and saved', () => {
+  const args = { tasks: [{ agent: 'scout', task: 'count files in agents' }, { agent: 'scout', task: 'count files in prompts' }] };
+  const final = subDetails([
+    child('count files in agents', { calls: [['bash', { command: 'find agents -type f | wc -l' }], ['ls', { path: '/work/agents' }, true]], said: '**4 files**\nplanner, scout…' }),
+    child('count files in prompts', { calls: [['ls', { path: '/work/prompts' }]], said: '3 files' }),
+  ]);
+  const content = [{ type: 'text', text: 'Parallel: 2/2 succeeded' }];
+  const res = { role: 'toolResult', toolCallId: 'call-s', toolName: 'subagent', content, details: final, isError: false, durationMs: 9000 };
+  const live = new Map(), t = fresh();
+  collect(live, t.apply({ type: 'tool_execution_start', toolCallId: 'call-s', toolName: 'subagent', args }));
+  collect(live, t.apply({ type: 'tool_execution_update', toolCallId: 'call-s', toolName: 'subagent', args,
+    partialResult: { content: [{ type: 'text', text: '(running...)' }], details: subDetails([child('count files in agents', { status: 'running', calls: [['bash', { command: 'find agents -type f | wc -l' }]] }), child('count files in prompts', { status: 'pending' })]) } }));
+  // while it runs: who is doing what
+  assert.deepEqual(live.get('call-s').sub.agents.map(a => [a.status, a.calls.map(c => c.tool)]), [['running', ['bash']], ['pending', []]]);
+  assert.equal(live.get('call-s').run, true);
+  collect(live, t.apply({ type: 'tool_execution_end', toolCallId: 'call-s', toolName: 'subagent', result: { content, details: final }, isError: false, durationMs: 9000 }));
+  collect(live, t.apply({ type: 'message_end', message: res }));
+
+  const b = sessionBuilder();
+  b.say([{ type: 'toolCall', id: 'call-s', name: 'subagent', arguments: args }]);
+  b.e('message', { message: res });
+  const saved = fresh().replay(b.entries()).items.get('call-s');
+
+  assert.deepEqual(live.get('call-s').sub, saved.sub);
+  assert.deepEqual(saved.sub, { mode: 'parallel', agents: [
+    { agent: 'scout', task: 'count files in agents', status: 'completed', model: 'claude-haiku-4-5', turns: 3, use: { in: 15652, out: 398, cost: 0.0098 },
+      calls: [{ tool: 'bash', arg: 'find agents -type f | wc -l' }, { tool: 'ls', arg: 'agents', err: true }], said: '**4 files**\nplanner, scout…' },
+    { agent: 'scout', task: 'count files in prompts', status: 'completed', model: 'claude-haiku-4-5', turns: 2, use: { in: 15652, out: 398, cost: 0.0098 },
+      calls: [{ tool: 'ls', arg: 'prompts' }], said: '3 files' },
+  ] });
+});
+
+test('a Subagent that failed says why; other tools\' details are not read as subagents', () => {
+  const t = fresh(), items = new Map();
+  collect(items, t.apply({ type: 'tool_execution_start', toolCallId: 'call-f', toolName: 'subagent', args: { agent: 'worker', task: 'x' } }));
+  collect(items, t.apply({ type: 'tool_execution_end', toolCallId: 'call-f', toolName: 'subagent', isError: true,
+    result: { content: [{ type: 'text', text: 'Agent failed' }], details: { mode: 'single', isError: true, results: [child('x', { status: 'failed', agent: 'worker', exitCode: 1, stderr: 'boom\nModel not found: claude-sonnet-4-5\n', errorMessage: '' })] } } }));
+  const a = items.get('call-f').sub.agents[0];
+  assert.deepEqual([a.agent, a.status, a.err], ['worker', 'failed', 'boom\nModel not found: claude-sonnet-4-5']);
+  collect(items, t.apply({ type: 'tool_execution_start', toolCallId: 'call-o', toolName: 'codemode', args: {} }));
+  collect(items, t.apply({ type: 'tool_execution_end', toolCallId: 'call-o', toolName: 'codemode', result: { content: [], details: { mode: 'single', results: [] } } }));
+  assert.equal(items.get('call-o').sub, undefined);
+});

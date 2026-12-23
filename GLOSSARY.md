@@ -79,6 +79,18 @@ A box in a **Chat** for a **Background job** that is over, where pi reported it:
 last line it printed. A click opens everything it printed, while the machine still keeps that.
 _Avoid_: job note, job result
 
+**Subagent**:
+A separate pi that pi starts during a **Run**, through the `subagent` tool, to do one task in a context of its own:
+an agent such as scout, planner, reviewer or worker (`~/.pi/agent/agents`). One call starts one, several in parallel,
+or a chain where each gets the last one's answer. It ends before the call does and is not a **pi process** of the chat.
+pi can do this when pi's subagent extension is installed (`~/.pi/agent/extensions/subagent`).
+_Avoid_: child agent, sub-chat, worker (that is one agent's name)
+
+**Subagent card**:
+A box in a **Chat** for a `subagent` call, in place of its line among the tool calls: a row per **Subagent** with what
+it was asked and how it stands, live while it runs. A click opens each one's tool calls and what it said.
+_Avoid_: agent card, nested run
+
 **Chat status**:
 What a **Chat** is doing now: idle, running (a **Run** is under way), or needs you (pi is waiting for an answer).
 When no **pi process** of the **Keeper**'s has the chat, its status is guessed from when the **Session file** was last written (another pi may be writing it), and a change in a guessed status is never news.

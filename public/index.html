@@ -229,6 +229,20 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing iframe{pointer-ev
 .jcard .ft span.bad{color:var(--bad)}
 .jcard pre{margin:0;background:var(--term);color:var(--termink);font:12px/1.55 var(--mono);padding:10px 14px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .jcard .jgone{padding:10px 14px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line)}
+/* a Subagent card: a subagent call, a row per Subagent it started (public/subagents.js), opened to what each did */
+.scard .fi.running{background:var(--goldbg);color:var(--goldink);border-color:var(--goldline)}
+.scard .fi.running svg{animation:pulse 1.6s infinite}
+.scard .sbrow{display:grid;grid-template-columns:10px auto 1fr;column-gap:8px;align-items:baseline;padding:7px 14px;border-top:1px solid var(--line);font-size:13px}
+.scard .sbrow>i{width:7px;height:7px;border-radius:50%;background:var(--line2);align-self:center}
+.scard .sbrow.running>i{background:var(--gold);animation:pulse 1.2s infinite}.scard .sbrow.done>i{background:var(--leaf)}.scard .sbrow.failed>i{background:var(--bad)}
+.scard .sbrow .st{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.scard .sbrow .sl{grid-column:2/4;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard .sbrow.failed .sl{color:var(--bad)}
+.scard .sdet{grid-column:2/4;margin-top:6px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.scard .sdet .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+.scard .sdet pre{border-radius:8px;max-height:220px}
+.scard .sdet .say{font-size:13px;overflow-wrap:anywhere}
+.scard .sdet .tl{padding:2px 0;cursor:default}.scard .sdet .tl:hover{background:none}
 @media (max-width:520px){.fcard{gap:10px;padding:10px 12px}.fcard .fgo{font-size:0}.fcard .fgo::after{content:'›';font-size:18px}}
 .shot{width:300px;max-width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:var(--sh);cursor:zoom-in}
 .shot.mini{width:180px}
@@ -750,6 +764,7 @@ kbd{font:500 10.5px var(--mono);color:var(--dim);background:var(--surface);borde
 <script src="reply-details.js"></script>
 <script src="plan.js"></script>
 <script src="jobs.js"></script>
+<script src="subagents.js"></script>
 <script src="trace.js"></script>
 <script src="board.js"></script>
 <script src="extensions.js"></script>
@@ -762,6 +777,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const dur = ms => ms == null ? '' : ms < 1000 ? Math.round(ms) + 'ms' : (ms / 1000).toFixed(1) + 's';
 const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 172800 ? 'yest.' : s < 1209600 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 604800) + 'w'; };
 const ICO = {
+  agents: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8.5v3M12 11.5l-5 4.2M12 11.5l5 4.2"/></svg>',
   job: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></svg>',
   page: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18M6 6.3h.01M8.5 6.3h.01M7 12.5l-2 2 2 2M17 12.5l2 2-2 2M13.5 11.5l-3 6"/></svg>',
   github: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>',
@@ -1420,7 +1436,10 @@ const shellHTML = e => `<div class="shell${e.err ? ' err' : ''}${e.run ? ' run' 
   + `<pre data-shell="${esc(e.id)}"${e.txt ? '' : ' hidden'}>${esc(e.txt || '')}</pre></div>`;
 const imgURL = k => `${cur().base}/api/chats/${encodeURIComponent(st.id)}/image?k=${encodeURIComponent(k)}&token=${TOKEN}`;
 function chatHTML() {
-  const items = [...st.items.values()], live = st.meta?.status === 'running' && st.conn === 'online', isTool = e => e.k === 'tool';
+  // a subagent call is a Subagent card of its own, not a line in a group of tool calls. A keeper started before
+  // subagents.js existed does not serve it: subagent calls stay lines until it restarts
+  const isSub = e => !!window.Subagents && Subagents.is(e);
+  const items = [...st.items.values()], live = st.meta?.status === 'running' && st.conn === 'online', isTool = e => e.k === 'tool' && !isSub(e);
   // a skill you invoked is a chip, not the whole skill file pi was given
   const userHTML = e => !e.skill ? esc(e.txt) : `<span class="skchip" title="pi was given this skill's instructions">/skill:${esc(e.skill)}</span>${esc(e.txt.slice(`/skill:${e.skill}`.length).trimStart())}`;
   const shots = (e, mini) => !e.img ? '' : Array.from({length: e.img}, (_, i) => `<div class="shot${mini ? ' mini' : ''}${e.run ? ' live' : ''}" data-act="img" data-src="${esc(imgURL(e.id + '/' + i))}"><img loading="lazy" src="${esc(imgURL(e.id + '/' + i))}"><span>${e.k === 'user' ? 'attached' : esc(e.arg)}</span></div>`).join('');
@@ -1436,6 +1455,16 @@ function chatHTML() {
       + `<span class="ft"><b>${esc(c.title)}</b><span class="${c.kind === 'failed' ? 'bad' : ''}">${esc(c.sub)}</span></span><span class="fgo">${open ? 'Hide output ▴' : 'Output ›'}</span></button>`
       + (!open ? '' : !h ? `<div class="jgone">Reading what it printed…</div>` : h.gone ? `<div class="jgone">What it printed is gone: pi-background keeps it in the temp folder, which the machine has cleared since.</div>`
         : `<pre class="scroll">${esc(h.text || 'It printed nothing.')}</pre>`) + `</div>`;
+  };
+  const subCardHTML = e => {
+    const c = Subagents.card(e), key = st.id + ':' + e.id, open = !!st.open[key], agents = e.sub?.agents || [];
+    const det = a => `<div class="sdet"><div class="lbl">Asked</div><pre class="scroll">${esc(a.task)}</pre>`
+      + (a.calls.length ? `<div class="lbl">Tool calls</div>${a.calls.map(x => `<div class="tl${x.err ? ' err' : ''}">${badge({k: 'tool', tool: x.tool, err: x.err})}<b>${esc(x.tool)}</b><span class="mono">${esc(x.arg)}</span></div>`).join('')}` : '')
+      + (a.said ? `<div class="lbl">Said</div><div class="say">${md(a.said)}</div>` : '') + (a.err ? `<div class="lbl">Why it failed</div><pre class="scroll">${esc(a.err)}</pre>` : '') + `</div>`;
+    return `<div class="jcard scard"><button type="button" class="fcard" data-act="subcard" data-k="${esc(key)}" aria-expanded="${open}" title="${esc(e.args || '')}"><span class="fi ${c.kind}">${ICO.agents}</span>`
+      + `<span class="ft"><b>${esc(c.title)}</b><span class="${c.kind === 'failed' ? 'bad' : ''}">${esc(c.sub)}</span></span><span class="fgo">${open ? 'Hide ▴' : 'Details ›'}</span></button>`
+      + c.rows.map((r, k) => `<div class="sbrow ${r.state}" title="${esc(r.meta)}"><i></i><b>${esc(r.name)}</b><span class="st">${esc(r.task)}</span>`
+        + (r.line && !open ? `<span class="sl mono">${esc(r.line)}</span>` : '') + (open ? det(agents[k]) : '') + `</div>`).join('') + `</div>`;
   };
   const cardHTML = c => `<button type="button" class="fcard" data-act="fcard" data-f="${esc(c.key)}" title="Show ${esc(c.label)} in the canvas"><span class="fi">${ICO.page}</span>`
     + `<span class="ft"><b>${esc(c.title || c.label.split('/').pop())}</b><span>${c.kind === 'monet' ? 'Canvas page' : /\.svg$/i.test(c.label) ? 'Drawing' : 'Page'} · ${c.made} · ${esc(c.label)}</span></span><span class="fgo">Show in canvas ›</span></button>`;
@@ -1461,6 +1490,7 @@ function chatHTML() {
       else if (e.k === 'note') out += `<div class="note${e.bad ? ' bad' : ''}">${esc(e.txt)}</div>` + detailHTML(e.id, true);
       else if (e.k === 'shell') out += shellHTML(e);
       else if (e.k === 'job' && window.Jobs) out += jobCardHTML(e);
+      else if (isSub(e)) out += subCardHTML(e) + detailHTML(e.id, true);
       else if (e.k === 'ask') out += `<div class="ask"><h4>${ICO.ask}${esc(e.title || 'The agent needs an answer')}</h4>${e.message ? `<div class="msgtxt">${esc(e.message)}</div>` : ''}` + (e.res ? `<div class="res">${esc(e.res)}</div>`
         : e.method === 'confirm' ? `<div class="btns"><button class="btn go" data-act="ans" data-rid="${esc(e.rid)}" data-c="1">Yes${kb('Y', 0)}</button><button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-c="0">No${kb('N', 0)}</button></div>`
         : e.method === 'select' ? `<div class="btns">${(e.options || []).map((o, k) => `<button class="btn${k ? '' : ' go'}" data-act="ans" data-rid="${esc(e.rid)}" data-v="${esc(o)}">${esc(o)}${kb(k + 1, k)}</button>`).join('')}<button class="btn" data-act="ans" data-rid="${esc(e.rid)}" data-x="1">Cancel</button></div>`
@@ -1480,7 +1510,7 @@ function chatHTML() {
   }
   for (const p of pend[chatKey()] || []) if (p.into === 'chat') out += pendingHTML(p);
   if (st.conn === 'reconnecting') out += `<div class="note">Connection to ${esc(cur().name)} lost. The agent keeps running on the machine; this view catches up when the link is back.</div>`;
-  else if (live && (!items.length || !isTool(items[items.length - 1]))) out += `<div class="standalone">${whimHTML()}</div>`;
+  else if (live && (!items.length || !isTool(items[items.length - 1])) && !(isSub(items[items.length - 1]) && items[items.length - 1].run)) out += `<div class="standalone">${whimHTML()}</div>`;
   return `<div class="chat">${out}</div>`;
 }
 
@@ -2204,6 +2234,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'job') { jb.open = jb.open === d.id ? null : d.id; jb.text = ''; drawJobs(); pollJobs(true); }
   else if (a === 'jobstop') stopJob(d.id);
   else if (a === 'jobcard') openJobCard(d.id);
+  else if (a === 'subcard') { st.open[d.k] = !st.open[d.k]; draw(); }
   else if (a === 'jobfold') { jb.folded = !jb.folded; LS.set('jobsFolded', jb.folded); drawJobs(); }
   else if (a === 'projdlg') { ev.stopPropagation(); projOpen(d.m, d.cwd); }
   else if (a === 'projclose') projClose();
