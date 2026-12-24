@@ -7,7 +7,8 @@
   while it is on screen opens that chat (not once it has moved to the Action Center),
 - a first-run screen that asks for the keeper URL with its token and checks it before saving,
 - no Windows title bar: the app draws its own minimize, maximize and close buttons (`src-tauri/src/winctl.js`,
-  injected into every page) and the page headers marked `data-drag` move the window. Double-click one to maximize.
+  injected into every page) and the page headers marked `data-drag` move the window. Double-click one to maximize,
+- links in a chat open in your default browser.
 
 The keeper's page may only minimize, maximize, close and move the window (a capability added at runtime for the
 keeper's origin when you connect); only the bundled setup page (`dist/index.html`) can call the app's two commands. The keeper URL, token included, is saved in `%APPDATA%\dev.southerntw.pidrassil\keeper.json`.

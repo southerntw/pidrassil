@@ -21,6 +21,7 @@ use tauri::{
     ipc::CapabilityBuilder,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    webview::NewWindowResponse,
     AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_notification::NotificationExt;
@@ -165,6 +166,16 @@ fn open_chat(app: &AppHandle, chat: Option<ChatRef>) {
         // the setup page is showing: load the keeper's page on that chat
         u.set_fragment(Some(&hash));
         let _ = w.navigate(u);
+    }
+}
+
+/// A link that wants a new window (every link in a chat) opens in the default browser. The webview drops such
+/// links on its own. Only web and mail addresses: a page must not start other programs on this computer.
+fn open_outside(url: &Url) {
+    if matches!(url.scheme(), "http" | "https" | "mailto") {
+        if let Err(e) = open::that_detached(url.as_str()) {
+            eprintln!("could not open {url}: {e}");
+        }
     }
 }
 
@@ -329,7 +340,11 @@ fn main() {
                 .inner_size(1400.0, 900.0)
                 .min_inner_size(900.0, 600.0)
                 .center()
-                .disable_drag_drop_handler();
+                .disable_drag_drop_handler()
+                .on_new_window(|url, _| {
+                    open_outside(&url);
+                    NewWindowResponse::Deny
+                });
             if cfg!(windows) {
                 // no system title bar: the pages draw their own buttons (winctl.js); the shadow keeps resize edges
                 win = win.decorations(false).shadow(true).initialization_script(WINCTL);
