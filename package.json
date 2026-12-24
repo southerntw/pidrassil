@@ -1,6 +1,6 @@
 {
   "name": "pidrassil",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "private": true,
   "description": "Remote-first web UI for the pi coding agent (alpha)",
   "type": "module",
