@@ -48,6 +48,10 @@ test('change: a run that was stopped, or whose pi exited, is not news', () => {
   assert.equal(change({ status: 'running' }, { status: 'idle', ended: 'exited' }), 'stopped');
 });
 
+test('change: a run that ended to wait for its background job is not finished yet', () => {
+  assert.equal(change({ status: 'running' }, { status: 'idle', ended: 'waiting' }), 'waiting');
+});
+
 test('change: a question is news from any state; answering it is not', () => {
   assert.equal(change({ status: 'running' }, { status: 'needs-you' }), 'needs-you');
   assert.equal(change({ status: 'idle' }, { status: 'needs-you' }), 'needs-you');

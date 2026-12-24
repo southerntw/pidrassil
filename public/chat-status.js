@@ -5,7 +5,8 @@
 // `watcher`: change both together, until it asks the keeper (GET /api/news) instead.
 //
 // A status is 'idle' | 'running' | 'needs-you'. A snapshot is { status, ended, guessed }, where the keeper sets
-// `ended` to how the last run finished: 'done', 'aborted' (the user stopped it) or 'exited' (its pi went away), and
+// `ended` to how the last run finished: 'done', 'waiting' (it left a Background job it started running, and pi goes on
+// when that ends), 'aborted' (the user stopped it) or 'exited' (its pi went away), and
 // `guessed` when no pi process of its own has the chat, so the status is only a guess from the session file's last
 // write (another pi, in a terminal, may be writing it; a long tool call looks like the end of its run).
 (function (root) {
@@ -22,12 +23,13 @@
     // activity would shuffle the rows while several chats work
     byUrgency: (a, b) => BUSY.indexOf(a.status) - BUSY.indexOf(b.status) || a.title.localeCompare(b.title),
     // what going from one snapshot to the next means: 'needs-you', 'finished' (a run ended by itself: worth a
-    // chime and a notification), 'stopped' (it was stopped or its pi exited: not news), or null. A guessed status
+    // chime and a notification), 'waiting' (it ended to wait for a Background job: not news, the run that follows is),
+    // 'stopped' (it was stopped or its pi exited: not news), or null. A guessed status
     // is never news: the keeper did not see that run, so it cannot say when it ended.
     change(was, now) {
       if (!was || !now || now.guessed || was.status === now.status) return null;
       if (now.status === 'needs-you') return 'needs-you';
-      if (was.status === 'running' && now.status === 'idle' && !was.guessed) return ['aborted', 'exited'].includes(now.ended) ? 'stopped' : 'finished';
+      if (was.status === 'running' && now.status === 'idle' && !was.guessed) return ['aborted', 'exited'].includes(now.ended) ? 'stopped' : now.ended === 'waiting' ? 'waiting' : 'finished';
       return null;
     },
     // follows looks at many chats and returns the news in each: a function (chats, at) -> [{ chat, news }], where

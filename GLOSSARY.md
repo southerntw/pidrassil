@@ -93,7 +93,7 @@ _Avoid_: agent card, nested run
 
 **Chat status**:
 What a **Chat** is doing now: idle, running (a **Run** is under way), or needs you (pi is waiting for an answer).
-When no **pi process** of the **Keeper**'s has the chat, its status is guessed from when the **Session file** was last written (another pi may be writing it), and a change in a guessed status is never news.
+When no **pi process** of the **Keeper**'s has the chat, its status is guessed from when something was last said in the **Session file** (another pi may be writing it), and a change in a guessed status is never news.
 _Avoid_: state
 
 **Extension**:
@@ -138,7 +138,8 @@ group of the **Run** that made or changed it, shown once that run is done. It op
 _Avoid_: artifact card, attachment
 
 **Unread**:
-What arrived in a **Chat** since you last had it on screen on this device. The sidebar marks such a chat, and
+What was said in a **Chat** since you last had it on screen on this device. What pi writes to the **Session file** by
+itself, such as keeping an idle chat's prompt cache warm, is not something said. The sidebar marks such a chat, and
 the chat shows a line, "New since you last looked", above its first unread **Item**.
 _Avoid_: unseen, new messages
 
@@ -187,7 +188,8 @@ which attaches it to your next message as a picture.
 _Avoid_: whiteboard, blackboard, sketch, drawing, canvas (the **Canvas** shows what the agent made)
 
 **News**:
-A change in a **Chat status** worth telling you about: a chat that needs you, or a **Run** that ended by itself. The
+A change in a **Chat status** worth telling you about: a chat that needs you, or a **Run** that ended by itself. A Run
+that leaves a **Background job** it started running is not news: pi is waiting, and the Run that follows is. The
 **Keeper** that sees the run decides it and keeps the latest, so an app that was away asks for what it missed. A
 notification is how an app shows news.
 _Avoid_: alert, event, update
@@ -198,7 +200,8 @@ it as notifications. Android only lets it run with a quiet notification of its o
 _Avoid_: daemon, poller, background service
 
 **Event stream**:
-The resumable feed of changes to one **Chat** that the page follows. A dropped link replays only what was missed.
+The resumable feed of changes to one **Chat** that the page follows. A dropped link replays only what was missed. A long
+chat you open sends its latest **Items** first, so the end is on screen while the older ones still come in.
 _Avoid_: socket, feed, subscription
 
 **Terminal**:

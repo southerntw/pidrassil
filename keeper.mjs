@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chat } from './lib/chat.mjs';
-import { startPi, oneShot, askPackages, piCommand } from './lib/pi-process.mjs';
+import { startPi, oneShot, listModels, askPackages, piCommand } from './lib/pi-process.mjs';
 import { sessionMeta, forgetSession } from './lib/session-file.mjs';
 import { createSsh } from './lib/ssh.mjs';
 import { createWorkspaces } from './lib/workspaces.mjs';
@@ -48,11 +48,12 @@ const ABANDONED_HIDE_MS = 3000, ABANDONED_DROP_MS = 60 * 1000;
 // a chat without a name gets one generated after its first reply, with the chat's own model
 // the env vars are the defaults; the settings page writes ~/.config/pidrassil/settings.json, which wins
 const SETTINGS_FILE = path.join(CONFIG, 'settings.json');
-const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '', plan: process.env.PIDRASSIL_PLAN !== '0' };
-try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (typeof s.autoTitle === 'boolean') settings.autoTitle = s.autoTitle; if (typeof s.titleModel === 'string') settings.titleModel = s.titleModel; if (typeof s.plan === 'boolean') settings.plan = s.plan; } catch {}
+const settings = { autoTitle: process.env.PIDRASSIL_AUTO_TITLE !== '0', titleModel: process.env.PIDRASSIL_TITLE_MODEL || '', defaultModel: '', plan: process.env.PIDRASSIL_PLAN !== '0' };
+try { const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (typeof s.autoTitle === 'boolean') settings.autoTitle = s.autoTitle; if (typeof s.titleModel === 'string') settings.titleModel = s.titleModel; if (typeof s.defaultModel === 'string') settings.defaultModel = s.defaultModel; if (typeof s.plan === 'boolean') settings.plan = s.plan; } catch {}
 async function saveSettings(b) {
   if (typeof b.autoTitle === 'boolean') settings.autoTitle = b.autoTitle;
   if (typeof b.titleModel === 'string') settings.titleModel = b.titleModel.trim().slice(0, 200);
+  if (typeof b.defaultModel === 'string') settings.defaultModel = b.defaultModel.trim().slice(0, 200);
   if (typeof b.plan === 'boolean') settings.plan = b.plan;
   await fsp.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
   await fsp.writeFile(SETTINGS_FILE, JSON.stringify(settings, null, 2) + '\n');
@@ -125,9 +126,9 @@ async function allChats() {
     const m = await scanMeta(file).catch(() => null);
     if (!m?.id || !m.cwd) continue;
     const live = chats.get(m.id);
-    // no pi process of ours: guess. The file just changed, so a pi running in a terminal is writing it
-    const guessed = !live?.live, status = !guessed ? live.status : Date.now() - m.mtime < 8000 ? 'running' : 'idle';
-    out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.mtime, status, ended: live?.ended || undefined, guessed: guessed || undefined, gist: m.gist || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
+    // no pi process of ours: guess. Something was just said, so a pi running in a terminal is at work
+    const guessed = !live?.live, status = !guessed ? live.status : Date.now() - m.at < 8000 ? 'running' : 'idle';
+    out.push({ cwd: m.cwd, chat: { id: m.id, title: live?.name || m.name || m.title || 'Untitled chat', mtime: m.at, status, ended: live?.ended || undefined, guessed: guessed || undefined, gist: m.gist || undefined, cost: +m.spent.cost.toFixed(4), summary: summaries.get(m.id)?.text || '' } });
   }
   for (const c of chats.values()) if (!fileById.has(c.id) && !c.abandoned(ABANDONED_HIDE_MS)) out.push({ cwd: c.cwd, chat: { id: c.id, title: c.name || c.firstText() || 'New chat', mtime: c.born, status: c.status } });
   return out;
@@ -336,6 +337,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/workspaces' && req.method === 'POST') { const b = await readBody(req); return json(res, 200, await workspaces.add(String(b.host || ''), String(b.path || ''))); }
     if (p === '/api/chats' && req.method === 'POST') { const c = await newChat((await readBody(req)).cwd || ''); return json(res, 200, c.meta()); }
     if (p === '/api/settings') return json(res, 200, req.method === 'POST' ? await saveSettings(await readBody(req)) : settings);
+    if (p === '/api/models') return json(res, 200, { models: await listModels({ bin: PI }) });
     if (p === '/api/restart') return json(res, 200, req.method === 'POST' ? await restart.restart() : restart.info());
     if (p === '/api/extensions') return json(res, 200, req.method === 'POST' ? { ...await packages.change(await readBody(req)), ...await refreshChats() } : await packages.list());
     if (p === '/api/extensions/reload' && req.method === 'POST') return json(res, 200, { ...await packages.list(), ...await refreshChats() });
@@ -351,15 +353,10 @@ const server = http.createServer(async (req, res) => {
 
     if (m[2] === 'events') {
       await chat.ensureLoaded();
-      const [ep, sq] = String(req.headers['last-event-id'] || url.searchParams.get('after') || '').split('.');
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', ...CORS });
       res.write('retry: 1500\n\n');
       const ev = (type, data, id) => res.write(`${id ? `id: ${id}\n` : ''}event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
-      let from = +sq || 0, sent = 0;
-      if (ep !== chat.epoch) { ev('reset', {}); from = 0; }
-      ev('meta', chat.meta());
-      for (const it of chat.items.values()) if (it.seq > from) { ev('item', it); sent++; }
-      ev('synced', { replayed: sent, resumed: from > 0 }, `${chat.epoch}.${chat.seq}`); // the id only moves once the whole replay is out
+      for (const e of chat.replay(req.headers['last-event-id'] || url.searchParams.get('after'), url.searchParams.has('latest'))) ev(...e);
       chat.join(res);
       const beat = setInterval(() => res.write(': beat\n\n'), 20000);
       req.on('close', () => { clearInterval(beat); chat.leave(res); });

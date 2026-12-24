@@ -201,7 +201,7 @@ async fn connect(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 /// What the keeper says about one chat: its status (idle, running, needs-you), how its last run ended
-/// (done, aborted, exited), and whether the status is only a guess from its session file.
+/// (done, waiting, aborted, exited), and whether the status is only a guess from its session file.
 struct Seen {
     status: String,
     ended: String,
@@ -254,7 +254,7 @@ async fn snapshot(origin: &str, token: &str) -> Result<HashMap<String, Seen>, St
 
 /// Which change from one look at a chat to the next is worth a notification. A copy of `ChatStatus.change`
 /// in public/chat-status.js (this app cannot load that file): change both together. A guessed status is never
-/// news, and a run that was stopped or whose pi exited is not news either.
+/// news, and a run that was stopped, whose pi exited, or that waits for a background job is not news either.
 fn news(was: Option<&Seen>, now: &Seen) -> Option<&'static str> {
     let was = was?;
     if now.guessed || was.status == now.status {
@@ -262,7 +262,9 @@ fn news(was: Option<&Seen>, now: &Seen) -> Option<&'static str> {
     }
     match (was.status.as_str(), now.status.as_str()) {
         (_, "needs-you") => Some("A chat needs you"),
-        ("running", "idle") if !was.guessed && now.ended != "aborted" && now.ended != "exited" => Some("Chat finished"),
+        ("running", "idle") if !was.guessed && !matches!(now.ended.as_str(), "aborted" | "exited" | "waiting") => {
+            Some("Chat finished")
+        }
         _ => None,
     }
 }

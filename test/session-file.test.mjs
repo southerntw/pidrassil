@@ -70,6 +70,17 @@ test('sessionMeta: id, folder, title, name and cost, refreshed when the file cha
   assert.equal(m.name, 'Named');
 });
 
+test('sessionMeta: pi keeping the prompt cache warm costs, but is nothing said and no reply', async () => {
+  const { b, file } = forked(), was = await sessionMeta(file);
+  b.e('usage', { kind: 'cache_warm', usage: { cacheRead: 1000, cost: { total: 0.05 } } }); b.write(file);
+  const m = await sessionMeta(file);
+  assert.equal(m.at, was.at);
+  assert.equal(m.spent.replies, was.spent.replies);
+  assert.ok(Math.abs(m.spent.cost - was.spent.cost - 0.05) < 1e-9);
+  b.user('and now?'); b.write(file);
+  assert.equal((await sessionMeta(file)).at, Date.parse(b.entries().at(-1).timestamp));
+});
+
 test('sessionMeta: the gist of the last reply with text, on one line and cut at a word', async () => {
   const { b, file } = forked();
   assert.equal((await sessionMeta(file)).gist, 'new answer');

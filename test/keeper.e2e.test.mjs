@@ -129,6 +129,14 @@ test('the keeper\'s settings: the Plan tool is on until you turn it off, and sta
   assert.equal((await call('/api/settings', { plan: true })).body.plan, true);
 });
 
+test('the keeper\'s settings: a default model, picked from the models pi has', async () => {
+  assert.deepEqual((await call('/api/models')).body.models, [{ provider: 'fake', id: 'fake-1', name: 'Fake One' }]);
+  assert.equal((await call('/api/settings')).body.defaultModel, '');
+  assert.equal((await call('/api/settings', { defaultModel: 'fake/fake-1' })).body.defaultModel, 'fake/fake-1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.config/pidrassil/settings.json'), 'utf8')).defaultModel, 'fake/fake-1');
+  await call('/api/settings', { defaultModel: '' });
+});
+
 test('the Extensions menu: install a package, switch it off, and a folder for your own', async () => {
   assert.deepEqual((await call('/api/extensions')).body.packages, []);
   assert.deepEqual((await call('/api/extensions', { install: 'npm:demo' })).body.packages.map(p => [p.source, p.on]), [['npm:demo', true]]);

@@ -22,7 +22,7 @@ test('a run that ends by itself is news, and so is a chat that needs you', async
 test('a stopped run, a pi that exited, a first look and a chat no pi of ours has are not news', async () => {
   const news = make(), { cursor } = news.since('');
   await news.saw(chat('first', 'needs-you')); // nothing to compare with
-  for (const ended of ['aborted', 'exited']) { await news.saw(chat(ended, 'running')); await news.saw(chat(ended, 'idle', { ended })); }
+  for (const ended of ['aborted', 'exited', 'waiting']) { await news.saw(chat(ended, 'running')); await news.saw(chat(ended, 'idle', { ended })); }
   await news.saw(chat('far', 'running', { live: false }));
   await news.saw(chat('far', 'idle', { live: false }));
   await news.saw(chat('a', 'running')); await news.saw(chat('a', 'running')); // the same status again

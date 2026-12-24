@@ -1475,7 +1475,7 @@ function chatHTML() {
     const l = details.get(id), p = l ? ReplyDetails.parts(l, want, hhmm) : [];
     return p.length ? `<div class="rdet${alone ? ' alone' : ''}" title="${esc([l.at ? new Date(l.at).toLocaleString() : '', ReplyDetails.title(l)].filter(Boolean).join(' · '))}">${esc(p.join(' · '))}</div>` : '';
   };
-  let out = '', i = 0, afterUser = true, nUser = 0;
+  let out = st.held ? '<div class="note">Loading earlier messages…</div>' : '', i = 0, afterUser = true, nUser = st.held?.users || 0;
   const kb = (k, n) => n < 9 ? `<kbd>${k}</kbd>` : '';
   const unreadLine = '<div class="unreadline">New since you last looked</div>';
   while (i < items.length) {
@@ -1818,7 +1818,7 @@ function drawQueue() {
     + sending.map(p => `<div class="q"><b>sending</b><span>${esc(p.text || (p.imgs.length === 1 ? 'an image' : `${p.imgs.length} images`))}</span><i class="spin"></i></div>`).join('');
 }
 // a pending message stops showing once the keeper shows it back (public/pending.js)
-const userItems = () => [...st.items.values()].filter(e => e.k === 'user').length;
+const userItems = () => (st.held?.users || 0) + [...st.items.values()].filter(e => e.k === 'user').length; // held: older items still coming in
 function settlePending() {
   const k = chatKey(), was = pend[k]; if (!was?.length) return;
   const now = Pending.settle(was, userItems()); if (now.length === was.length) return;
@@ -1922,12 +1922,14 @@ function drawPlan() {
 }
 function drawChat() {
   drawPlan();
-  const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight;
+  const c = $('#chat'), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 120, h = c.scrollHeight, top = c.scrollTop, above = st.above;
+  st.above = false;
   const fresh = chatEmpty();
   $('main').classList.toggle('start', !st.id || fresh);
   if (!st.id || fresh) { const html = fresh ? freshHTML() : startHTML(); if (html !== sv.html || !c.firstChild) c.innerHTML = sv.html = html; return; }
   c.innerHTML = chatHTML(); sv.html = null;
   if (stick) c.scrollTop = c.scrollHeight;
+  else if (above) c.scrollTop = top + c.scrollHeight - h; // older items went in above what you are reading
   else if (st.id && c.scrollHeight > h + 4) $('#newpill').hidden = false; // something arrived below where you are reading
 }
 const drawAll = () => { drawSide(); drawHead(); drawPanel(); drawChat(); };
@@ -1959,7 +1961,7 @@ function openChat(mi, id, {keepFocus} = {}) {
   if (st.id) saveDrafts();
   closeModels(); closeCpop();
   st.es?.close();
-  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: [], outs: [], outBase: {}}, renaming: false, synced: false});
+  Object.assign(st, {m: mi, id, items: new Map(), meta: null, sel: null, lastId: '', conn: 'connecting', unread: null, held: null, above: false, placed: 0, mark: null, cv: {files: [], file: null, mtime: 0, sig: null, ready: false, polled: false, base: null, extra: [], outs: [], outBase: {}}, renaming: false, synced: false});
   Object.assign(ui, Layout.show(vw(), ui, 'chat')); layout(false);
   if (tm.key !== chatKey()) termClose();
   fx.reset();
@@ -1982,11 +1984,19 @@ function closeChat() {
 }
 function connect() {
   const m = cur(), my = ++st.gen;
-  const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}`);
+  const es = st.es = new EventSource(`${m.base}/api/chats/${encodeURIComponent(st.id)}/events?token=${TOKEN}&after=${st.lastId}&latest=1`);
   const on = (type, fn) => es.addEventListener(type, e => { if (my !== st.gen) return; if (e.lastEventId) st.lastId = e.lastEventId; fn(JSON.parse(e.data)); });
-  on('reset', () => { st.items.clear(); draw(); });
+  on('reset', () => { st.items.clear(); Object.assign(st, {held: null, placed: 0, mark: readTo[chatKey()]}); draw(); });
+  const place = () => requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.unreadline'); if (l) l.scrollIntoView({block: 'center'}); else $('#chat').scrollTop = 1e9; }));
+  // a long chat's latest items are here: show them, and hold the older ones that follow until all have come, so they
+  // go in above in one step (drawChat keeps what you are reading in place)
+  on('latest', d => {
+    Object.assign(st, {held: {users: d.users, items: []}, unread: Unread.since([...st.items.values()], st.mark), placed: performance.now()});
+    if (st.conn === 'connecting') st.conn = 'online';
+    markRead(); drawHead(); draw(); place();
+  });
   on('meta', d => { if (st.meta?.id === d.id && ChatStatus.change(st.meta, d) === 'finished') doneSound(); /* no chime for a stopped run */ if (d.status !== st.meta?.status) loadHarness(); st.meta = d; markSeen(); drawHead(); draw(); if (mp.open) drawModels(); maybeSummarize(); });
-  on('item', d => { st.items.set(d.id, d); markRead(); if (d.k === 'user') settlePending(); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
+  on('item', d => { if (st.held) return void st.held.items.push(d); st.items.set(d.id, d); markRead(); if (d.k === 'user') settlePending(); if (d.k === 'tool' && hx.data && ![d, ...(d.nested || [])].every(c => hx.data.tools.some(t => t.name === c.tool))) loadHarness(); draw(); });
   on('delta', d => {
     const it = st.items.get(d.id); if (!it) return;
     it.txt += d.d;
@@ -1999,10 +2009,16 @@ function connect() {
   on('canvas', () => pollCanvas());
   on('synced', d => {
     if (st.conn === 'reconnecting') toast(`Reconnected to ${m.name}. Caught up on ${d.replayed} update${d.replayed === 1 ? '' : 's'}.`);
-    if (!d.resumed) st.unread = Unread.since([...st.items.values()], readTo[chatKey()]);
+    const h = st.held, line = st.unread;
+    if (h) {
+      if (hx.cur != null) hx.cur += h.items.filter(e => e.k !== 'note').length; // a step is known by its place
+      Object.assign(st, {items: new Map([...h.items, ...st.items.values()].map(e => [e.id, e])), held: null, above: true});
+    }
+    if (!d.resumed) st.unread = Unread.since([...st.items.values()], st.mark);
     st.conn = 'online'; st.synced = true; markRead(); settlePending(); drawHead(); draw(); requestAnimationFrame(() => { st.cv.ready = true; maybeSummarize(); });
-    // opened: start at what is new, or at the end
-    if (d.replayed && !d.resumed) requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.unreadline'); if (l) l.scrollIntoView({block: 'center'}); else $('#chat').scrollTop = 1e9; }));
+    // opened: start at what is new, or at the end. When the latest items came first that is done, unless what is new
+    // turns out to start before them; then go there, but not when you have been reading for a while
+    if (d.replayed && !d.resumed && (!h || (st.unread !== line && performance.now() - st.placed < 1500))) place();
   });
   es.onerror = () => {
     if (my !== st.gen) return;
@@ -2444,13 +2460,25 @@ function setPref(k, v) {
   if (k === 'notify' && v) askNotify();
   if (k === 'panel' && v !== 'last') relayout(Layout.opening(ui, v)); // and now, not only next time
 }
-const kset = {m: null, data: null, err: '', restart: false};
+const kset = {m: null, data: null, err: '', restart: false, models: null};
+// the models for the default model's menu. pi is started to ask for them, so they come after the rest of the settings
+function modelOptions() {
+  const now = kset.data?.defaultModel || '', by = Object.groupBy(kset.models || [], x => x.provider);
+  const known = (kset.models || []).some(x => `${x.provider}/${x.id}` === now);
+  return `<option value="">pi's default</option>` + (now && !known ? `<option selected>${esc(now)}</option>` : '')
+    + (kset.models ? '' : '<option disabled>Asking pi for its models…</option>')
+    + Object.entries(by).map(([p, l]) => `<optgroup label="${esc(p)}">${l.map(x => `<option value="${esc(`${p}/${x.id}`)}"${`${p}/${x.id}` === now ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+}
 async function loadKset() {
-  const m = cur() || machines.find(x => !x.key); Object.assign(kset, {m, data: null, err: '', restart: false});
+  const m = cur() || machines.find(x => !x.key); Object.assign(kset, {m, data: null, err: '', restart: false, models: null});
   try { kset.data = await api(m, '/api/settings'); } catch (e) { kset.err = e.message; }
   // only a keeper that something starts again offers it; an older one has no such route
   try { kset.restart = (await api(m, '/api/restart')).can; } catch {}
   if (!$('#prefs').hidden) drawPrefs(true);
+  if (kset.data?.defaultModel == null) return; // an older keeper has no default model
+  let models = []; try { models = (await api(m, '/api/models')).models; } catch (e) { toast(`Could not list pi's models: ${e.message}`, true); }
+  const el = $('#prefs [data-kset=defaultModel]');
+  if (kset.m === m) { kset.models = models; if (el) el.innerHTML = modelOptions(); }
 }
 async function saveKset(k, v) {
   try { kset.data = await api(kset.m, '/api/settings', {[k]: v}); toast(`Saved on ${kset.m.name}.`); } catch (e) { toast(e.message, true); }
@@ -2510,6 +2538,7 @@ function drawPrefs(keep) {
       row('Chat summaries', 'One or two lines under the title, rewritten every few messages by the title model. Each one is a small model call.', chk('summaries')),
     ])
     + grp(`Keeper on ${k?.name || 'this machine'}`, kset.err ? [`<p class="pnote">${/not found/i.test(kset.err) ? 'This machine runs an older keeper without settings. Update it to change these.' : esc(kset.err)}</p>`] : !kd ? ['<p class="pnote">Loading…</p>'] : [
+      ...(kd.defaultModel == null ? [] : [row('Default model', 'What new chats on this machine start with. You can still switch in each chat.', `<select data-kset="defaultModel">${modelOptions()}</select>`)]),
       row('Name new chats after their first reply', '', chk('autoTitle', kd.autoTitle, 'kset')),
       row('Give pi the Plan tool', 'So the agent can show its plan for work with several steps. A few hundred tokens of prompt per chat; changes chats whose pi starts after this.', chk('plan', kd.plan !== false, 'kset')),
       row('Model for titles and summaries', 'provider/model, such as anthropic/claude-haiku-4-5. Empty: the chat\'s own model.', `<input type="text" data-kset="titleModel" value="${esc(kd.titleModel)}" placeholder="the chat's model" spellcheck="false">`),
@@ -2640,7 +2669,7 @@ function drawSum() {
 const sumAsked = new Set();
 function maybeSummarize() {
   const s = st.meta; if (!prefs.summaries || !s || s.status !== 'idle' || s.summarizing || st.conn !== 'online') return;
-  const turns = [...st.items.values()].filter(e => e.k === 'user').length;
+  const turns = userItems();
   if (turns < 2 || (s.summary && turns - s.summary.turns < 3)) return;
   const key = chatKey() + ':' + turns; if (sumAsked.has(key)) return;
   sumAsked.add(key); summarize(false);
@@ -3120,7 +3149,7 @@ async function forkAt(n, text) {
     toast('Forked into a new chat. Edit the message and send it.');
   } catch (e) { toast(e.message, true); }
 }
-function forkLast() { const us = [...st.items.values()].filter(e => e.k === 'user'); if (us.length) forkAt(us.length - 1, us[us.length - 1].txt); }
+function forkLast() { const us = [...st.items.values()].filter(e => e.k === 'user'); if (us.length) forkAt(userItems() - 1, us[us.length - 1].txt); }
 function copyLast() { const say = [...st.items.values()].filter(e => e.k === 'say').pop(); say ? copyText(say.txt, 'Last reply copied') : toast('No reply to copy yet.'); }
 async function copyText(t, msg) {
   const prev = document.activeElement;

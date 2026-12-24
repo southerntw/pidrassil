@@ -47,6 +47,59 @@ test('a prompt starts pi on the session file and the run shows up as items', asy
   assert.equal(chat.spent.replies, 2);
 });
 
+test('a new chat starts on the default model from the settings; a saved one keeps its own', async () => {
+  const answers = { set_model: c => { Object.assign(deps.state, { model: { id: c.modelId, provider: c.provider } }); } };
+  const deps = chatDeps({ answers }); deps.settings.defaultModel = 'router/vendor/big-1';
+  const c = await Chat.create('/work', deps);
+  assert.deepEqual(c.pi.sent.find(x => x.type === 'set_model'), { type: 'set_model', provider: 'router', modelId: 'vendor/big-1' });
+  assert.deepEqual([c.provider, c.model], ['router', 'vendor/big-1']);
+  const { chat, deps: d2 } = saved(); d2.settings.defaultModel = 'router/vendor/big-1';
+  await chat.prompt('go');
+  assert.ok(!chat.pi.sent.some(x => x.type === 'set_model'));
+});
+
+test('a default model pi cannot use is said in the new chat, which goes on with pi\'s own', async () => {
+  const deps = chatDeps({ answers: { set_model: () => new Error('Model not found: x/gone') } }); deps.settings.defaultModel = 'x/gone';
+  const c = await Chat.create('/work', deps);
+  assert.equal(c.model, 'fake-1');
+  assert.match([...c.items.values()].at(-1).txt, /default model.*x\/gone/);
+});
+
+test('a client that opens a long chat can have its latest items first, from a message of yours on', async () => {
+  const b = sessionBuilder('sess-1', '/work');
+  for (let i = 0; i < 100; i++) { b.user(`q${i}`); b.say(`a${i}`); }
+  const chat = new Chat('sess-1', '/work', b.write(path.join(tmp(), 'sess-1.jsonl')), chatDeps());
+  await chat.ensureLoaded();
+  const ids = ev => ev.filter(e => e[0] === 'item').map(e => e[1].id), all = [...chat.items.keys()];
+  const plain = chat.replay('', false), ev = chat.replay('', true), at = ev.findIndex(e => e[0] === 'latest');
+  assert.deepEqual(ids(plain), all);
+  const latest = ids(ev.slice(0, at)), older = ids(ev.slice(at));
+  assert.deepEqual([...older, ...latest], all);
+  assert.equal(chat.items.get(latest[0]).k, 'user');
+  assert.ok(latest.length >= 30 && latest.length <= 100);
+  assert.deepEqual(ev[at][1], { older: older.length, users: older.length / 2 });
+  // only the last event moves the stream position, and from there nothing is sent again
+  assert.deepEqual(ev.filter(e => e[2]).map(e => e[0]), ['synced']);
+  assert.deepEqual(chat.replay(ev.at(-1)[2], true).map(e => e[0]), ['meta', 'synced']);
+});
+
+test('latest items first: a short chat comes whole, and one very long run is cut', async () => {
+  const { chat } = saved(); await chat.ensureLoaded();
+  assert.ok(!chat.replay('', true).some(e => e[0] === 'latest'));
+  const b = sessionBuilder('sess-2', '/work'); b.user('go'); for (let i = 0; i < 300; i++) b.say(`step ${i}`);
+  const long = new Chat('sess-2', '/work', b.write(path.join(tmp(), 'sess-2.jsonl')), chatDeps()); await long.ensureLoaded();
+  assert.equal(long.replay('', true).findIndex(e => e[0] === 'latest'), 102); // reset, meta, 100 items
+});
+
+test('pi keeping the prompt cache warm adds to what the chat cost, and nothing else', async () => {
+  const { chat } = saved(); await chat.prompt('go');
+  const items = chat.items.size, { cost, replies } = chat.spent, events = listen(chat);
+  chat.pi.emit({ type: 'entry_appended', entry: { type: 'usage', kind: 'cache_warm', usage: { cacheRead: 1000, cost: { total: 0.05 } } } });
+  assert.ok(Math.abs(chat.spent.cost - cost - 0.05) < 1e-9);
+  assert.deepEqual([chat.spent.replies, chat.items.size, chat.status], [replies, items, 'idle']);
+  assert.deepEqual(events.map(e => e.type), ['meta']);
+});
+
 test('while the agent works, a message steers it or waits, as asked', async () => {
   const { chat } = saved();
   await chat.prompt('go');
@@ -318,6 +371,17 @@ test('a chat tells its clients about the background jobs that run; one that is o
   chat.pi.emit(bgOver('bg1 exited 1 · 12s'));
   assert.deepEqual(events.filter(e => e.type === 'meta').at(-1).data.jobs, []);
   assert.deepEqual((({ k, job, how, code }) => [k, job, how, code])([...chat.items.values()].at(-1)), ['job', 'bg1', 'exited', 1]);
+});
+
+test('a run that leaves a background job it started running is waiting; the next one is done', async () => {
+  const { chat } = saved();
+  await chat.prompt('run the tests');
+  const pi = chat.pi, run = (...events) => { for (const r of [{ type: 'agent_start' }, ...events, { type: 'agent_settled' }]) pi.emit(r); return chat.meta().ended; };
+  assert.equal(run(...bgStart('bg1', { command: 'npm test' }, '/tmp/x.log')), 'waiting');
+  assert.equal(run(), 'done'); // you asked something else meanwhile: its answer is news
+  assert.equal(run(bgOver('bg1 exited 0 · 12s')), 'done');
+  assert.equal(run(...bgStart('bg2', { command: 'ls' }, '/tmp/y.log'), bgOver('bg2 exited 0 · 1s')), 'done'); // over before the run was
+  assert.equal(run(...bgStart('bg3', { command: 'make' }, '/tmp/z.log'), { type: 'agent_start' }), 'waiting'); // a retry within the run
 });
 
 test('a Job card\'s history: what the job printed, read from pi-background\'s log while the machine keeps it', async () => {
